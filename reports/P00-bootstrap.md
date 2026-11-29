@@ -82,7 +82,13 @@ pathspec==1.1.1, colorama==0.4.6, typing_extensions==4.16.0.
 
 ## Limits / honesty
 
-- **CI not yet evidenced**: `origin` remote was added and `main` + `p00-bootstrap`
+- **CI green evidenced (2026-11-29 follow-up)**: workflow `CI` succeeded on the push
+`f4d814ef8c119a3c47082c12c171924f1a7e7200` of `p00-bootstrap` (run
+https://github.com/pietropassantini/asso-ai/actions/runs/46270327620) —
+jobs: Secret scan ✓ · Quality (3.12) ✓ · Quality (3.14) ✓ · Dependency inventory ✓.
+The branch/PR `p00-bootstrap` is pushed and CI is verifiable now.
+
+*Pre-push limit (superseded)*: `origin` remote was added and `main` + `p00-bootstrap`
   pushed on 2026-11-29 (`origin` = https://github.com/pietropassantini/asso-ai.git).
   The workflow triggers on all branches (`.github/workflows/ci.yml`), so the push
   to `p00-bootstrap` should trigger a run of all three jobs (quality × 3.12/3.14,
