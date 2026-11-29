@@ -484,43 +484,98 @@ def _check_complete_history(obs: Observation) -> None:
 
 
 def _check_history_suffix(obs: Observation) -> None:
-    """Locally decidable checks for a history that does not start at move 1.
+    """Every locally decidable check for a history that does not start at move 1.
 
     Earlier moves are unknown (e.g. a P01 mid-hand snapshot), so the table
-    before the suffix cannot be rebuilt; the checks are limited to
-    single use of each card inside the suffix, deposit-before-capture order,
-    no scopa on move 40 and consistency of the last move with the current
-    table and last capturing team.
+    before the suffix is only partly known. The checks use public data only:
+
+    - each card is played at most once and captured at most once; a card
+      played in the suffix can be captured later only if it was deposited;
+    - capture arithmetic: the captured values sum to the played card's value
+      (a single card of equal value, or a sum combination — §4);
+    - the cards deposited in the suffix and not yet captured are *known* to
+      be on the table: a deposit or a sum capture is illegal if those known
+      cards already offer an equal-value capture, and a deposit is illegal if
+      they offer any capture; a scopa must take every known table card;
+    - after a scopa the whole table is known, so from then on legality is
+      exact (§4 priority) and the advertised table must equal it;
+    - cards known to be on the table must still be on it (unless the hand is
+      over: residuals were collected);
+    - no scopa on move 40; the scopas of the suffix never exceed the
+      advertised scope of each team;
+    - the last capturing team is the team of the latest capture in the suffix.
     """
     played: set[Card] = set()
     captured: set[Card] = set()
     deposited: set[Card] = set()
+    known_table: list[Card] = []
+    table_complete = False
+    last_capture_team: Team | None = None
+    scopas = [0, 0]
     for move in obs.history:
         action = move.action
-        if action.card in played or action.card in captured:
-            raise ProtocolError(f"history move {move.move}: {action.card.id} was already used")
-        played.add(action.card)
-        for card in action.capture:
-            if card in captured or (card in played and card not in deposited):
-                raise ProtocolError(f"history move {move.move}: {card.id} cannot be captured")
-            captured.add(card)
+        card = action.card
+        label = f"history move {move.move}"
+        if card in played or card in captured:
+            raise ProtocolError(f"{label}: {card.id} was already used")
+        played.add(card)
+        for taken in action.capture:
+            if taken in captured or (taken in played and taken not in deposited):
+                raise ProtocolError(f"{label}: {taken.id} cannot be captured")
         if action.capture:
-            captured.add(action.card)
+            total = sum(taken.capture_value for taken in action.capture)
+            if total != card.capture_value:
+                raise ProtocolError(
+                    f"{label}: {action.action_id} captures value {total}, not {card.capture_value}"
+                )
+        if table_complete:
+            for taken in action.capture:
+                if taken not in known_table:
+                    raise ProtocolError(f"{label}: {taken.id} is not on the known table")
+            if action.capture not in legal_captures(known_table, card):
+                raise ProtocolError(f"{label}: {action.action_id} is not legal on the known table")
         else:
-            deposited.add(action.card)
+            available = legal_captures(known_table, card)
+            equal_known = any(other.capture_value == card.capture_value for other in known_table)
+            if not action.capture and available != ((),):
+                raise ProtocolError(f"{label}: deposit while a capture is available")
+            if equal_known and len(action.capture) != 1:
+                raise ProtocolError(f"{label}: an equal-value card must be captured (§4.1)")
+        team = team_of_position(move.position)
+        if action.capture:
+            taken_set = set(action.capture)
+            if move.scopa and not set(known_table) <= taken_set:
+                raise ProtocolError(f"{label}: a scopa must take every card on the table")
+            known_table = [other for other in known_table if other not in taken_set]
+            captured.update(action.capture)
+            captured.add(card)
+            last_capture_team = team
+            if move.scopa:
+                table_complete = True
+                scopas[0 if team == "team_a" else 1] += 1
+            elif table_complete and not known_table and move.move != MOVES_PER_HAND:
+                raise ProtocolError(f"{label}: emptying the table must be a scopa")
+        else:
+            deposited.add(card)
+            known_table.append(card)
         if move.scopa and move.move == MOVES_PER_HAND:
             raise ProtocolError("a capture on move 40 is never a scopa")
     if not obs.history:
         return
-    last_move = obs.history[-1]
-    last_action = last_move.action
-    if last_action.capture:
-        if obs.last_capturing_team != team_of_position(last_move.position):
-            raise ProtocolError("last_capturing_team must be the team of the last capture")
-        if last_move.scopa and obs.table:
-            raise ProtocolError("the table must be empty right after a scopa")
-    elif not obs.hand_over and (not obs.table or obs.table[-1] != last_action.card):
-        raise ProtocolError("the last deposited card must be the last card on the table")
+    if scopas[0] > obs.scope[0] or scopas[1] > obs.scope[1]:
+        raise ProtocolError("scope are lower than the scopas of the history")
+    if last_capture_team is not None and obs.last_capturing_team != last_capture_team:
+        raise ProtocolError("last_capturing_team must be the team of the latest capture")
+    if obs.hand_over:
+        return
+    if table_complete:
+        if tuple(known_table) != obs.table:
+            raise ProtocolError("table does not match the history after the last scopa")
+    else:
+        if not set(known_table) <= set(obs.table):
+            raise ProtocolError("a card deposited in the history is missing from the table")
+        if known_table and obs.table[-len(known_table) :] != tuple(known_table):
+            raise ProtocolError("the deposited cards must be the most recent table cards")
 
 
 def _check_history_against_state(history: tuple[PublicMove, ...], state: GameState) -> None:

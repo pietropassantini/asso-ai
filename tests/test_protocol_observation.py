@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import dataclasses
 import hashlib
+import random
 from typing import Any
 
 import pytest
@@ -18,8 +19,9 @@ from asso.protocol import (
     PublicMove,
     observe,
 )
+from asso.sdk import HandRecord, MultiAgentAdapter
 from tests.engine_support import LcgRandom, fixture_state, load_fixtures
-from tests.protocol_support import random_position
+from tests.protocol_support import first_legal, random_position
 
 # Regression pin: observations of every seat for every approved P01 fixture.
 FIXTURE_OBSERVATION_DIGEST = "d16a70ce8b8caa281cf2f95359dd5d0612e8298414e8075501b6fd44d1de496f"
@@ -445,7 +447,7 @@ def test_suffix_last_capture_must_set_last_capturer() -> None:
     )
     current = message["hand"]["last_capturing_team"]
     message["hand"]["last_capturing_team"] = "team_b" if current == "team_a" else "team_a"
-    with pytest.raises(ProtocolError, match="last capture"):
+    with pytest.raises(ProtocolError, match="latest capture"):
         Observation.from_dict(message)
 
 
@@ -459,7 +461,7 @@ def test_suffix_last_deposit_must_be_last_table_card() -> None:
     )
     table = message["hand"]["table"]
     table[-1], table[0] = table[0], table[-1]
-    with pytest.raises(ProtocolError, match="last deposited"):
+    with pytest.raises(ProtocolError, match=r"most recent|after the last scopa"):
         Observation.from_dict(message)
 
 
@@ -468,3 +470,135 @@ def test_suffix_scopa_on_move_40_is_rejected() -> None:
     message["hand"]["history"][-1]["scopa"] = True
     with pytest.raises(ProtocolError, match="move 40"):
         Observation.from_dict(message)
+
+
+# --- B3 re-check regression: remaining locally decidable suffix facts -------
+
+
+def _first_legal_record(seed: int) -> HandRecord:
+    return MultiAgentAdapter.clone(first_legal).play_hand(deal_hand(random.Random(seed)))
+
+
+def test_recheck_suffix_capture_arithmetic_is_enforced() -> None:
+    """Reviewer re-check example 1: move 40 `8S:8C` forged as `8S:AC` (8 != 1)."""
+    record = _first_legal_record(0)
+    message = observe(record.final_state, 1, record.history[-1:]).to_dict()
+    assert message["hand"]["history"][0]["action"] == "8S:8C"
+    assert Observation.from_dict(message).history[0].action_id == "8S:8C"
+    message["hand"]["history"][0]["action"] = "8S:AC"
+    with pytest.raises(ProtocolError, match="captures value 1, not 8"):
+        Observation.from_dict(message)
+
+
+def test_recheck_suffix_last_capturer_comes_from_latest_capture() -> None:
+    """Reviewer re-check example 2: capture by pos3 then a final deposit by pos4."""
+    record = _first_legal_record(2)
+    message = observe(record.final_state, 1, record.history[-2:]).to_dict()
+    assert [(e["position"], e["action"]) for e in message["hand"]["history"]] == [
+        (3, "10S:10D"),
+        (4, "10B:-"),
+    ]
+    assert message["hand"]["last_capturing_team"] == "team_a"
+    assert Observation.from_dict(message).last_capturing_team == "team_a"  # positive control
+    message["hand"]["last_capturing_team"] = "team_b"
+    with pytest.raises(ProtocolError, match="latest capture"):
+        Observation.from_dict(message)
+
+
+def test_valid_suffixes_ending_in_a_deposit_are_accepted() -> None:
+    rng = LcgRandom(31)
+    accepted = 0
+    for index in range(200):
+        moves = index % 38 + 3
+        state, history = random_position(rng, moves)
+        drop = index % moves
+        if history[-1].action.is_capture:
+            continue
+        for seat in POSITIONS:
+            obs = observe(state, seat, history[drop:])
+            assert Observation.from_dict(obs.to_dict()) == obs
+        accepted += 1
+    assert accepted > 50
+
+
+def test_every_valid_suffix_of_random_hands_is_accepted() -> None:
+    """No false positives: every suffix of real hands passes, at every length."""
+    rng = LcgRandom(32)
+    for _ in range(12):
+        state, history = random_position(rng, 40)
+        for drop in range(1, 40):
+            obs = observe(state, 1, history[drop:])
+            assert Observation.from_dict(obs.to_dict()) == obs
+        mid, mid_history = random_position(rng, 23)
+        for drop in range(1, 23):
+            obs = observe(mid, 2, mid_history[drop:])
+            assert Observation.from_dict(obs.to_dict()) == obs
+
+
+def _forge_suffix(edit: Any, moves: int = 24, drop: int = 4) -> None:
+    """Assert that at least one real suffix forged by `edit` is rejected, none accepted."""
+    rejected = 0
+    for seed in range(300):
+        state, history = random_position(LcgRandom(seed), moves)
+        message = observe(state, 1, history[drop:]).to_dict()
+        if not edit(message):
+            continue
+        with pytest.raises(ProtocolError):
+            Observation.from_dict(message)
+        rejected += 1
+        if rejected >= 5:
+            return
+    assert rejected > 0
+
+
+def test_suffix_deposit_while_known_table_offers_capture_is_rejected() -> None:
+    """A capture re-spelled as a deposit of a card matching a card deposited in the suffix."""
+
+    def edit(message: dict[str, Any]) -> bool:
+        history = message["hand"]["history"]
+        for index, entry in enumerate(history):
+            card, _, capture = entry["action"].partition(":")
+            if capture != "-" and "+" not in capture and not entry["scopa"]:
+                earlier = [e["action"] for e in history[:index]]
+                if f"{capture}:-" in earlier:
+                    entry["action"] = f"{card}:-"
+                    return True
+        return False
+
+    _forge_suffix(edit)
+
+
+def test_suffix_scopa_must_take_known_table_cards() -> None:
+    """Turning a non-emptying capture into a scopa contradicts the known table."""
+
+    def edit(message: dict[str, Any]) -> bool:
+        history = message["hand"]["history"]
+        for index, entry in enumerate(history):
+            if entry["action"].endswith(":-") or entry["scopa"] or entry["move"] == 40:
+                continue
+            deposited = {
+                e["action"].split(":")[0] for e in history[:index] if e["action"].endswith(":-")
+            }
+            taken = set(entry["action"].split(":")[1].split("+"))
+            captured_before = {
+                c for e in history[:index] for c in e["action"].split(":")[1].split("+")
+            }
+            if deposited - captured_before - taken:
+                entry["scopa"] = True
+                return True
+        return False
+
+    _forge_suffix(edit)
+
+
+def test_suffix_table_after_scopa_is_exact() -> None:
+    """After a scopa inside the suffix the whole table is known."""
+
+    def edit(message: dict[str, Any]) -> bool:
+        history = message["hand"]["history"]
+        if not any(e["scopa"] for e in history) or not message["hand"]["table"]:
+            return False
+        message["hand"]["table"] = list(reversed(message["hand"]["table"]))
+        return len(message["hand"]["table"]) >= 2
+
+    _forge_suffix(edit, moves=30, drop=2)
