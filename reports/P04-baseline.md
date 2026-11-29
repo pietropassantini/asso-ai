@@ -97,10 +97,11 @@ comparison above runs in ~15 s total for the three pairings.
 
 ### CI
 
-Not yet recorded: the branch has not been pushed at submission time. The
-reviewer must push `p04-baseline` (or the human owner must) and attach the
-CI run link/number before the gate; the four local commands above are the
-submission evidence.
+- Branch `p04-baseline` pushed to `origin` (2026-11-29).
+- Run **#39 (`46301795289`)** on commit `b0b0718` (exact HEAD): conclusion
+  **success**; jobs `Quality (Python 3.12)`, `Quality (Python 3.14)`,
+  `Secret scan`, `Dependency inventory` — all success (verified via the
+  GitHub API).
 
 ## Pinned digests
 
@@ -174,7 +175,7 @@ engine/protocol/rules/fixture change, no runtime/lab/bench/arena content
 - Crafted test positions are valid engine states observed with an empty
   suffix history (a legal mid-hand protocol view); history *reachability*
   of such snapshots is not verified (same limit already recorded in P03).
-- CI is not yet recorded for the branch (not pushed at submission time);
-  the reviewer must attach the run before the gate.
+- CI: green on the exact HEAD `b0b0718` (run #39 `46301795289`, see
+  above); no evidence gap there.
 - `.asso` export, technical-forfeit policy, Elo/rating and the official
   bench remain P05/P10/P11 scope.

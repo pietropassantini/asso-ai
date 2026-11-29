@@ -77,7 +77,8 @@ descriptive stats, pinned digests — NOT the P10 protocol). CP04 evidence in
 `reports/P04-baseline.md`: conformance (all moves legal) on every baseline,
 reproducibility pinned by digests, paired comparison on dev seeds 0..63,
 no strength claim anywhere. Suite 389 passed, lint/format/mypy green; CI
-not yet recorded (branch not pushed). ADR-0006 (Proposed) freezes the
+run #39 (`46301795289`) on the exact HEAD `b0b0718` success (Quality
+3.12/3.14, secret scan, dependency inventory). ADR-0006 (Proposed) freezes the
 baseline contracts, so this step needs independent review PASS **and human
 sign-off** before merge. Status **WAITING_INDEPENDENT_REVIEW**; the
 implementer does not self-approve.
