@@ -1,9 +1,10 @@
 # Regolamento Scopone scientifico — specifica P01
 
-Stato: **DRAFT — in attesa di approvazione esperto** (gate PRD §7: "Regolamento
-locale: approvazione esperto P01; nessuna variante implicita").
+Stato: **APPROVATO (gate esperto attraversato il 2026-11-29, ADR-0003)**.
 
-Rules version proposta: `scopone-0.1.0-draft`.
+Rules version: **`scopone-0.1.0` (congelata)** — approvata con tutte le
+decisioni locali di §11 così come definite; ogni modifica futura richiede una
+nuova `rules_version` e una nuova approvazione umana (ADR + sign-off).
 
 Questa specifica formalizza la variante **Scopone scientifico** per l'engine
 (P02) e il protocollo (P03). Lo Scopone scientifico è un gioco di **presa**
@@ -11,9 +12,6 @@ Questa specifica formalizza la variante **Scopone scientifico** per l'engine
 tavolo per pari valore o per somma; se non cattura, si deposita sul tavolo.
 Il tavolo parte **vuoto**: tutte e 40 le carte sono distribuite prima della
 prima mossa (PRD §2: "tavolo inizialmente vuoto").
-
-Le sezioni marcate **[DRAFT]** sono decisioni locali da approvare; l'elenco
-completo delle decisioni aperte è in §11. Nessuna variante implicita.
 
 ## 1. Materiale e mazzo
 
@@ -30,10 +28,10 @@ completo delle decisioni aperte è in §11. Nessuna variante implicita.
 
 ## 2. Posti, rotazione e mazziere
 
-- L'ordine di gioco è **antiorario** (tradizione italiana) [DRAFT]:
+- L'ordine di gioco è **antiorario** (tradizione italiana, §11.2):
   il turno passa 1 → 2 → 3 → 4 → 1.
 - Prima smazzata: mazziere = **pos 4**; il mazziere avanza di un posto per ogni
-  smazzata successiva (4 → 1 → 2 → 3 → 4 …) [DRAFT].
+  smazzata successiva (4 → 1 → 2 → 3 → 4 …) (§11.3).
 - La mano inizia dal giocatore **a destra del mazziere** (posizione successiva
   a quella del mazziere nell'ordine di gioco): nella prima smazzata è **pos 1**.
 - Il mazziere **distribuisce** le carte; non conduce necessariamente il gioco.
@@ -67,7 +65,7 @@ cattura, in ordine di priorità:
 3. **Deposizione.** Altrimenti la carta giocata si deposita scoperta sul
    tavolo.
 
-**La cattura è obbligatoria** [DRAFT]: se per una carta esiste almeno una
+**La cattura è obbligatoria** (§11.9): se per una carta esiste almeno una
 cattura possibile, depositarla è una mossa illegale.
 
 ## 5. Scope
@@ -75,7 +73,7 @@ cattura possibile, depositarla è una mossa illegale.
 - **Scopa**: cattura che **svuota il tavolo** (la carta giocata cattura tutte
   le carte presenti su un tavolo non vuoto). Vale **1 punto** per la squadra,
   registrato immediatamente come contatore di scope.
-- **Scope finali [DRAFT]**: la cattura che vuota il tavolo con l'**ultima
+- **Scope finali** (§11.4): la cattura che vuota il tavolo con l'**ultima
   carta della smazzata** (mossa 40) **non vale scopa**: le carte si catturano
   normalmente, ma il punto scope non è assegnato.
 - La raccolta delle carte residue a fine smazzata (§6) **non è** una scopa.
@@ -104,7 +102,7 @@ una sola squadra e a **parità nella categoria nessun punto**:
 | **Scope** | una per ciascuna scopa (§5) | 1 per scopa |
 
 **Tabella primiera** — per ogni seme si somma il valore della migliore carta
-catturata dalla squadra in quel seme; **seme mancante → 0** [DRAFT]:
+catturata dalla squadra in quel seme; **seme mancante → 0** (§11.5):
 
 | Carta | 7 | 6 | Asso | 5 | 4 | 3 | 2 | Fante/Cavallo/Re |
 |---|---|---|---|---|---|---|---|---|
@@ -116,12 +114,12 @@ catturata dalla squadra in quel seme; **seme mancante → 0** [DRAFT]:
 
 ## 8. Partita: obiettivo e pareggi
 
-- **Target [DRAFT]**: la partita termina quando una squadra raggiunge **21
+- **Target** (§11.1): la partita termina quando una squadra raggiunge **21
   punti** cumulati di smazzata (alternative comuni da confermare: 11, 16, 31).
 - Se entrambe le squadre raggiungono o superano il target alla fine della
   stessa smazzata (**pareggio a target**), si giocano smazzate aggiuntive
   (**a oltranza**) finché a fine smazzata una squadra non è **strettamente in
-  vantaggio** sull'altra [DRAFT].
+  vantaggio** sull'altra (§11.10).
 
 ## 9. Casi limite
 
@@ -159,7 +157,7 @@ Valori di presa: A=1, 2…7 come da rango, 8=8, 9=9, 10=10.
 
 ```json
 {
-  "rules_version": "scopone-0.1.0-draft",
+  "rules_version": "scopone-0.1.0",
   "match": {
     "hand_number": 1,
     "target_score": 21,
@@ -186,19 +184,21 @@ mossa cattura → `last_capturing_team = squadra`; a fine smazzata le eventuali
 residue del tavolo vanno alla pila di `last_capturing_team` e si calcola il
 punteggio di §7.
 
-## 11. Decisioni DRAFT (gate esperto)
+## 11. Decisioni locali approvate (gate esperto 2026-11-29)
 
-1. Target partita: 21 (alternative 11/16/31).
-2. Ordine di gioco antiorario con posti numerati in ordine di gioco.
-3. Mazziere della prima smazzata: pos 4; rotazione di un posto per smazzata.
-4. Scope sull'ultima carta (mossa 40): non conta (alternativa: conta).
-5. Primiera con seme mancante: 0 (alternativa: squadra esclusa dalla primiera).
+Ogni voce è stata approvata con il valore indicato; una modifica futura
+richiede una nuova `rules_version` + ADR + approvazione umana:
+
+1. Target partita: **21** (alternative 11/16/31 — non adottate).
+2. Ordine di gioco **antiorario** con posti numerati in ordine di gioco.
+3. Mazziere della prima smazzata: **pos 4**; rotazione di un posto per smazzata.
+4. Scope sull'ultima carta (mossa 40): **non conta**.
+5. Primiera con seme mancante: **0**.
 6. **Asso piglia tutto**: escluso.
 7. **Napola/Napoletana** (A-2-3 di denari, punti extra): esclusa.
 8. **Re bello**: escluso.
-9. Cattura obbligatoria quando possibile: sì (alternativa: deposizione
-   volontaria — rompe l'invariante §12).
-10. Pareggio a target: oltranza (alternative: spareggio o divisione).
+9. Cattura obbligatoria quando possibile: **sì**.
+10. Pareggio a target: **oltranza**.
 
 ## 12. Invarianti (verificabili in P02)
 
@@ -233,6 +233,6 @@ partita giocata dall'inizio: servono da vettori di test puntuali per l'engine
 P02. Coprono: prese multiple, priorità del pari valore, combinazioni, scope,
 ultima mossa (scope finali), carte residue, primiera e pareggi. Ogni campo
 `expected` è verificabile a macchina (numeri, elenchi di ID carta, booleani;
-niente prosa libera). Le fixture sono **DRAFT** con `approved_by` /
-`approved_at` nulli finché il gate esperto non è attraversato; il
-congelamento di `rules_version` (CP01) avviene solo dopo l'approvazione.
+niente prosa libera). Le fixture sono **APPROVATE** (gate esperto
+2026-11-29, ADR-0003): `approved_by` / `approved_at` valorizzati;
+`rules_version` congelata a `scopone-0.1.0` (CP01).

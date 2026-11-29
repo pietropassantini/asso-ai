@@ -276,16 +276,20 @@ def test_fixtures_file_is_valid_json() -> None:
     assert isinstance(data["fixtures"], list) and data["fixtures"]
 
 
-def test_metadata_is_draft_with_explicit_approval_fields() -> None:
+def test_metadata_is_approved_with_frozen_rules_version() -> None:
     data = _load()
-    assert data["fixture_version"] == "scopone-0.2.0-draft"
-    assert data["status"] == "DRAFT"
-    assert data["rules_version"] == "scopone-0.1.0-draft"
+    assert data["fixture_version"] == "scopone-0.2.0"
+    assert data["status"] == "APPROVED"
+    assert data["rules_version"] == "scopone-0.1.0"
     for fx in data["fixtures"]:
-        assert fx["status"] == "DRAFT"
-        assert fx["rules_version"] == "scopone-0.1.0-draft"
-        assert fx["approved_by"] is None, "approval gate not yet crossed"
-        assert fx["approved_at"] is None, "approval gate not yet crossed"
+        assert fx["status"] == "APPROVED"
+        assert fx["rules_version"] == "scopone-0.1.0"
+        assert isinstance(fx["approved_by"], str) and fx["approved_by"], (
+            f"{fx['id']}: approval gate must be recorded"
+        )
+        assert isinstance(fx["approved_at"], str) and fx["approved_at"], (
+            f"{fx['id']}: approval date must be recorded"
+        )
         for key in ("id", "title", "category", "summary", "initial", "moves", "expected"):
             assert key in fx, f"missing required key: {key}"
 

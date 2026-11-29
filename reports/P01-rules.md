@@ -33,27 +33,49 @@ stati riscritti da zero. Lo stato resta `WAITING_INDEPENDENT_REVIEW`
   posti/rotazione/mazziere, distribuzione (tavolo vuoto), cattura e priorità,
   scope e scope finali, fine smazzata/ultima presa/carte residue, punteggio
   (carte, denari, settebello, primiera, scope) e pareggi, partita a target,
-  casi limite, contratti minimi (carta/stato/azione), decisioni DRAFT
+  casi limite, contratti minimi (carta/stato/azione), decisioni locali
   (target, antiorario, mazziere iniziale, scope su ultima carta, primiera
   seme mancante, asso piglia tutto/napola/re bello esclusi, cattura
-  obbligatoria, oltranza), invarianti, terminologia, fixture e approvazione.
-- `docs/rules/fixtures/fixtures.json` — 8 fixture DRAFT con snapshot
-  consistenti (partizione 40 carte, mani coerenti con move_number) e attese
-  machine-checkable; `fixture_version` → `scopone-0.2.0-draft`.
+  obbligatoria, oltranza — approvate al sign-off, §11), invarianti,
+  terminologia, fixture e approvazione.
+- `docs/rules/fixtures/fixtures.json` — 8 fixture (snapshot
+  consistenti: partizione 40 carte, mani coerenti con move_number) e attese
+  machine-checkable; `fixture_version` `scopone-0.2.0` (congelata al
+  sign-off).
 - `tests/test_fixtures.py` — 27 test (strutturali, contenuto, negativi,
   regressione); i test validano i DATI delle fixture contro le regole della
   spec (deck canonico, partizione, replay, priorità, scope, residue,
   punteggio): non sono l'engine, che arriva in P02.
-- `docs/steps/P01-rules.md` — checkpoint aggiornato alle categorie reali.
-- `BACKLOG.md` — nota di rilavorazione post-FAIL; stato invariato.
+- `docs/steps/P01-rules.md` — checkpoint aggiornato alle categorie reali e
+  allo stato del gate.
+- `BACKLOG.md` — nota di rilavorazione post-FAIL + sign-off esperto.
+- `docs/ADR/0003-scopone-rules-approval.md` — ADR del sign-off esperto
+  (approvazione regolamento + congelamento `rules_version`).
+
+## Approvazione esperta (sign-off 2026-11-29)
+
+- **Gate esperto attraversato** ("Ok APPROVATO da esperto"): regolamento e
+  fixture approvati — ADR-0003, status Accepted.
+- **`rules_version` congelata**: `scopone-0.1.0` (suffisso `-draft` rimosso
+  in spec, fixture, contratto di stato §10 e test).
+- **Fixture congelate**: `fixture_version` `scopone-0.2.0`; `status`
+  `APPROVED`; `approved_by` / `approved_at` valorizzati in tutte le 8 fixture.
+- Le decisioni locali §11 della spec sono approvate con i valori di default
+  (target 21, antiorario, mazziere pos 4, no scopa su ultima carta, primiera
+  seme mancante 0, asso piglia tutto/napola/re bello esclusi, cattura
+  obbligatoria, oltranza); ogni modifica futura richiede nuova
+  `rules_version` + ADR + approvazione umana.
+- **Il merge resta bloccato** in attesa del PASS del re-check della review
+  indipendente (`docs/review/P01-rules.md`, attualmente FAIL sul commit
+  ff5d9b7): AGENTS.md vieta merge su FAIL e auto-approvazioni.
 
 ## Evidence
 
-### Commands (eseguiti dopo la rilavorazione, output reali)
+### Commands (eseguiti dopo la rilavorazione + sign-off, output reali)
 
 | Command | Outcome |
 |---|---|
-| `.venv/Scripts/python -m pytest` | `35 passed in 1.14s` (8 preesistenti + 27 nuovi) |
+| `.venv/Scripts/python -m pytest` | `35 passed in 0.42s` (8 preesistenti + 27 nuovi) |
 | `.venv/Scripts/python -m ruff check .` | `All checks passed!` |
 | `.venv/Scripts/python -m ruff format --check .` | `12 files already formatted` |
 | `.venv/Scripts/python -m mypy` | `Success: no issues found in 12 source files` |
@@ -64,12 +86,13 @@ rimosso dal working tree): ha evidenziato e corretto 4 errori di trascrizione
 nelle pile attese e 1 errore aritmetico di primiera (6C=18 > AC=16) prima
 del commit; la stessa logica vive ora in `tests/test_fixtures.py`.
 
-### SHA256 (snapshot post-rilavorazione)
+### SHA256 (snapshot post-rilavorazione + sign-off)
 
-- `docs/rules/001-scopone-rules.md` → `f717c40c84281be77a428a3d2e7dbda157208dd41b2de0afd5595481c495fb89`
-- `docs/rules/fixtures/fixtures.json` → `8167b7238597a31b6e73aea1064719a3ff6fcc407821fc771a7dca46acb5dfeb`
-- `tests/test_fixtures.py` → `ad426b8d69a194402ac3bc0e989eb7d7d1404402578e0cb4fb1a1cee18341298`
-- `docs/steps/P01-rules.md` → `7e975c8312dc8a0dc5ad0b89f97229faf31ff49cfe0945401d6810756c6e2183`
+- `docs/rules/001-scopone-rules.md` → `7e7ed5b716567947f516bf62fee0509bc8baab7132218cdc949b8954ba6d3a0c`
+- `docs/rules/fixtures/fixtures.json` → `26c510989377e05da5f219514c391855dadb6c44c1e3e143a2cb56cc43bc295e`
+- `tests/test_fixtures.py` → `4750c5750110b9ca7f5d3fde7055a308a6ceeed53e621b23e1a46d03e4bbb872`
+- `docs/steps/P01-rules.md` → `1bac0a39948a5109a73e8452b25b9f4b80cfbd7cc3814731676e82d1e6e4ea93`
+- `docs/ADR/0003-scopone-rules-approval.md` → `37f77482961703db2f1ac59855aef0bb6f10b1b137f65e416e40f572877fe820`
 
 ### CI (via API GitHub, nessun `gh` CLI disponibile)
 
@@ -80,25 +103,24 @@ del commit; la stessa logica vive ora in `tests/test_fixtures.py`.
 
 ## Limits
 
-- **Fixture non approvate**: nessun gate esperto attraversato; fixture e
-  specifica sono PROPOSTE DRAFT, non verificate da un esperto umano.
-- **`rules_version` NON congelata**: resta `scopone-0.1.0-draft` fino al gate.
-- **Snapshot non necessariamente raggiungibili**: le fixture partizionano le
-  40 carte in modo consistente, ma non derivano da partite giocate
-  dall'inizio (scelta dichiarata in `001-scopone-rules.md` §14).
-- **Nessuna verifica engine**: i test validano i dati delle fixture contro la
-  spec; la validazione del motore di gioco (mosse legali, replay, RNG) è P02.
+- **Regolamento approvato, engine non ancora verificato**: i test validano i
+  dati delle fixture contro la spec; la validazione del motore di gioco
+  (mosse legali, replay, RNG) è P02.
 - **Scoring implementato nei test di validazione fixture** (tabelle §7): è
   logica di validazione dei dati, non l'engine; P02 la reimplementa in
   `src/asso/engine`.
+- **Snapshot non necessariamente raggiungibili**: le fixture partizionano le
+  40 carte in modo consistente, ma non derivano da partite giocate
+  dall'inizio (scelta dichiarata in `001-scopone-rules.md` §14).
+- **Merge bloccato**: la review indipendente deve registrare PASS sul re-check
+  prima del merge su `main` (AGENTS.md).
 - Secret scan: nessun segreto aggiunto (diff docs/JSON/test, ispezionato
   manualmente); i test `test_secrets.py` continuano a passare in CI e in
   locale.
 
 ## Not done
 
-- Congelamento `rules_version` (richiede gate esperto).
-- Approvazione umana BACKLOG (richiede gate umano).
-- Merge su `main`: bloccato finché la review non registra PASS.
+- Merge su `main`: bloccato finché la review indipendente non registra PASS
+  sul re-check (verdetto attuale: FAIL su ff5d9b7).
 - Fixture di flusso partita completo (deal → 40 mosse → match): rimandate a
   P02 come test di integrazione dell'engine.

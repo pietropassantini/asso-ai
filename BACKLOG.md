@@ -27,8 +27,8 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P18 | Release Course Ready | CP18 | 17 | TODO |
 
 Note P01 (2026-11-29): la review indipendente `docs/review/P01-rules.md` ha
-giudicato FAIL (rilievi B1–B6: gioco sbagliato, fixture invalide, lint rosso,
-attestazioni non riproducibili). La rilavorazione dello step corregge tutti i
-rilievi bloccanti e non bloccanti; lo stato resta
-`WAITING_INDEPENDENT_REVIEW` in attesa di re-check del revisore. Nessun merge
-su `main`.
+giudicato FAIL (rilievi B1–B6); la rilavorazione dello step ha corretto tutti
+i rilievi. **Gate esperto attraversato il 2026-11-29 (ADR-0003):** fixture
+APPROVATE e `rules_version` congelata a `scopone-0.1.0`. Lo stato resta
+`WAITING_INDEPENDENT_REVIEW` in attesa del re-check del revisore (PASS)
+prima di APPROVED e merge. Nessun merge su `main`.
