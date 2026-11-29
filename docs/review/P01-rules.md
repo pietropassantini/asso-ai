@@ -9,16 +9,16 @@ review.
 | Reviewer | Claude Code — independent review session (distinct from the implementer "pi coding agent") |
 | Step | P01 |
 | Branch | p01-rules |
-| Commit | ff5d9b7800ca2c7d90581333df022bb5dab483b1 (also `origin/p01-rules`) |
-| Date | 2026-11-29 |
+| Commit | 2a7c33a (re-check, branch HEAD = `origin/p01-rules`); original review targeted `ff5d9b7` |
+| Date | 2026-11-29 (first review) · 2026-11-29 (re-check) |
 
 ## Verdict
 
-- [ ] PASS
-- [x] FAIL
+- [x] PASS *(after re-check — see "Re-check" section; original FAIL preserved below and in git history)*
+- [ ] FAIL
 - [ ] WAITING_INDEPENDENT_REVIEW (re-check)
 
-The step cannot proceed to the expert gate in its current form: the
+*Original verdict (ff5d9b7):* the step cannot proceed to the expert gate in its current form: the
 specification does not describe Scopone scientifico (PRD §1/§2), the fixtures
 contradict the specification and the deck, and the report claims a green lint
 that is not reproducible.
@@ -139,8 +139,70 @@ tests should include a fixture with a duplicate card being rejected.
 4. Add content-level tests (deck validity, no duplicates, schema of expected).
 5. Make ruff check / ruff format green; correct the report with real outputs.
 
+
+## Re-check (commits 534d03d, 2a7c33a)
+
+### Evidence (repeated by reviewer)
+
+| Check | Outcome |
+|---|---|
+| `.venv/Scripts/python -m pytest -q` | 35 passed — **OK** |
+| `.venv/Scripts/python -m ruff check .` | All checks passed! — **OK** |
+| `.venv/Scripts/python -m ruff format --check .` | 12 files already formatted — **OK** |
+| `.venv/Scripts/python -m mypy` | Success, 12 source files — **OK** |
+| `sha256sum` of the 4 files in the report | all 4 match (`f717c40c…`, `8167b723…`, `ad426b8d…`, `7e975c83…`) |
+| CI (GitHub Actions API, reviewer query) | run #7 `ff5d9b7` failure · run #8 `534d03d` **success** · run #9 `2a7c33a` **success** |
+| Scope | `ff5d9b7..HEAD` touches only the declared P01 files + this review file |
+| Secrets | none: diff is Markdown/JSON/test only, inspected |
+
+**Independent reference simulation.** The reviewer wrote a separate
+replay/scoring script (outside the repo, not derived from
+`tests/test_fixtures.py`) implementing spec §4–§8: 40-card partition,
+distinct table values, hand size vs `move_number`, turn order, equal-value
+priority, sum combinations, mandatory capture, scopa (not on move 40),
+residuals to last capturer, carte/denari/settebello/primiera/scope, game
+points and match end. Result on all 8 fixtures: **ALL FIXTURES CONSISTENT
+WITH REFERENCE**, including `legal_actions`/`forbidden` of FIX-002/003.
+
+**Mutation check of the in-repo validator:** sum capture chosen over an
+equal-value card (FIX-002), an invalid sum (FIX-005) and a tampered `scopa`
+flag (FIX-004) are all detected.
+
+### Findings disposition
+
+| Finding | Status |
+|---|---|
+| B1 wrong game | **Resolved** — spec is Scopone scientifico (capture game, empty table) |
+| B2 PRD topics | **Resolved** — priority, combinations, scope/scope finali, ultima presa, residue, primiera table, carte/denari/settebello, ties, target, contracts (§10), invariants (§12); local variants listed in §11 |
+| B3 deck | **Resolved** — Italian deck D/C/S/B, A=1…Re=10, canonical `rank+suit` ID |
+| B4 fixtures | **Resolved** — 8 fixtures, exact partitions, explicit moves, machine-checkable expectations, verified by reference sim |
+| B5 report honesty | **Resolved** — report outputs reproduced exactly |
+| B6 content tests | **Resolved** — replay + scoring validation, 8 negative tests with `pytest.raises` |
+| N1–N6 | **Resolved** |
+
+### New non-blocking findings (fix before the expert gate, not merge-blocking)
+
+- R1: FIX-007 `summary` says team B has the "7 di coppe" — wrong, `7C` is in
+  team A; B's coppe best is `6C` = 18. Numbers (78) are correct; text only.
+- R2: FIX-008 `summary` says "Punti partita 20-20: entrambe raggiungono il
+  target" — 20-20 is the *initial* score; the target is reached at 22-22.
+- R3: spec §8 wording is ambiguous for e.g. 22-21 (both over target, one
+  ahead). Tests treat it as `match_over` (strict lead at end of hand); state
+  this explicitly in §8 for the expert.
+- R4: no fixture exercises `match_over: true` / `reason: "target_reached"`;
+  that path in the validator is untested. Add one (e.g. 20-18 → 23-19).
+- R5: no explicit negative test for "sum chosen instead of equal-value
+  card"; validator catches it (verified by mutation), add a pinned test.
+
+### Re-check verdict
+
+**PASS** for the implementation review. CP01 itself is **not** yet met: PRD
+requires fixtures *approved by an expert* and `rules_version` frozen. Both
+are human gates.
+
 ## Merge gate
 
-- [ ] At least one independent reviewer PASS recorded — **no (FAIL)**
-- [ ] Human sign-off — expert approval of rules + `rules_version` freeze (PRD §7, CP01)
-- [ ] PR/merge only after APPROVED — **do not merge**
+- [x] At least one independent reviewer PASS recorded (re-check)
+- [ ] Human sign-off — expert approval of rules/fixtures (incl. §11 DRAFT
+      decisions) + `rules_version` freeze (PRD §7, CP01)
+- [ ] PR/merge only after APPROVED — **do not merge before the expert gate**
