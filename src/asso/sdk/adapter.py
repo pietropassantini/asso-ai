@@ -7,8 +7,9 @@ action id, checks the id against the legal actions and applies it. It never
 substitutes a fallback move: any agent failure raises :class:`AgentError`.
 
 State separation (PRD §2): a fresh agent is created through the seat's
-factory for every ``(seat, hand)``; the adapter refuses a factory that hands
-the same object to two seats, or re-uses an object from the previous hand.
+factory for every ``(seat, hand)``; an :class:`AgentLifetimeGuard` (owned by
+the adapter, or shared by the caller across adapters) refuses any object
+already issued for another seat or for *any* earlier hand.
 """
 
 from __future__ import annotations
@@ -42,7 +43,7 @@ from asso.protocol import (
     parse_action_id,
 )
 
-from .agent import Agent, AgentError, AgentFactory, SeatContext
+from .agent import Agent, AgentError, AgentFactory, AgentLifetimeGuard, SeatContext
 
 RECORD_VERSION: Final[str] = "asso-hand-record-0.1.0"
 RECORD_KEYS: Final[frozenset[str]] = frozenset(
@@ -129,21 +130,34 @@ class MatchRecord:
 class MultiAgentAdapter:
     """Plays hands and matches with one :data:`AgentFactory` per seat."""
 
-    def __init__(self, factories: Mapping[int, AgentFactory]) -> None:
+    def __init__(
+        self,
+        factories: Mapping[int, AgentFactory],
+        *,
+        guard: AgentLifetimeGuard | None = None,
+    ) -> None:
         if set(factories) != set(POSITIONS):
             raise ValueError(f"factories must cover exactly seats 1..4, got {sorted(factories)}")
         self._factories = dict(factories)
-        self._previous: tuple[Agent, ...] = ()
+        self.guard = guard if guard is not None else AgentLifetimeGuard()
 
     @classmethod
-    def clone(cls, factory: AgentFactory) -> MultiAgentAdapter:
+    def clone(
+        cls, factory: AgentFactory, *, guard: AgentLifetimeGuard | None = None
+    ) -> MultiAgentAdapter:
         """Same factory on every seat (a fresh agent per seat and hand)."""
-        return cls(dict.fromkeys(POSITIONS, factory))
+        return cls(dict.fromkeys(POSITIONS, factory), guard=guard)
 
     @classmethod
-    def teams(cls, team_a: AgentFactory, team_b: AgentFactory) -> MultiAgentAdapter:
+    def teams(
+        cls,
+        team_a: AgentFactory,
+        team_b: AgentFactory,
+        *,
+        guard: AgentLifetimeGuard | None = None,
+    ) -> MultiAgentAdapter:
         """`team_a` on seats 1/3 and `team_b` on seats 2/4 (clone A+A vs B+B)."""
-        return cls({1: team_a, 2: team_b, 3: team_a, 4: team_b})
+        return cls({1: team_a, 2: team_b, 3: team_a, 4: team_b}, guard=guard)
 
     def play_hand(self, state: GameState) -> HandRecord:
         """Play `state`'s hand to completion; raises :class:`AgentError` on any violation."""
@@ -215,14 +229,13 @@ class MultiAgentAdapter:
                 raise AgentError(seat, move_number, f"factory raised {exc!r}") from exc
             if not isinstance(agent, Agent):
                 raise AgentError(seat, move_number, "factory did not return an Agent")
-            if any(agent is other for other in (*agents.values(), *self._previous)):
+            if not self.guard.admit(agent):
                 raise AgentError(
                     seat,
                     move_number,
                     "factory re-used an agent object: state must be separate per seat and hand",
                 )
             agents[seat] = agent
-        self._previous = tuple(agents.values())
         return agents
 
     @staticmethod

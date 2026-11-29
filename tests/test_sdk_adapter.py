@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import gc
 import hashlib
 import json
 
@@ -21,6 +22,7 @@ from asso.protocol import Observation, ProtocolError
 from asso.sdk import (
     Agent,
     AgentError,
+    AgentLifetimeGuard,
     HandRecord,
     MultiAgentAdapter,
     SeatContext,
@@ -193,6 +195,50 @@ def test_agent_reused_across_hands_is_rejected() -> None:
     adapter.play_hand(_state(1))
     with pytest.raises(AgentError, match="separate per seat and hand"):
         adapter.play_hand(_state(2, hand_number=2))
+
+
+def test_alternating_agent_pools_are_rejected_on_non_adjacent_hands() -> None:
+    """B1 regression: hand 3 re-using hand 1's objects must be refused."""
+    pools = [[FirstLegalAgent() for _ in POSITIONS] for _ in range(2)]
+
+    def rotating(context: SeatContext) -> Agent:
+        return pools[(context.hand_number - 1) % 2][context.seat - 1]
+
+    adapter = MultiAgentAdapter.clone(rotating)
+    adapter.play_hand(_state(1, hand_number=1))
+    adapter.play_hand(_state(2, hand_number=2))
+    with pytest.raises(AgentError, match="separate per seat and hand"):
+        adapter.play_hand(_state(3, hand_number=3))
+
+
+def test_guard_shared_across_adapters_catches_reuse() -> None:
+    cache: dict[int, Agent] = {}
+
+    def cached(context: SeatContext) -> Agent:
+        return cache.setdefault(context.seat, FirstLegalAgent())
+
+    guard = AgentLifetimeGuard()
+    MultiAgentAdapter.clone(cached, guard=guard).play_hand(_state(1))
+    with pytest.raises(AgentError, match="separate per seat and hand"):
+        MultiAgentAdapter.clone(cached, guard=guard).play_hand(_state(2))
+
+
+def test_guard_identity_semantics() -> None:
+    guard = AgentLifetimeGuard()
+    agent = FirstLegalAgent()
+    assert guard.admit(agent)
+    assert not guard.admit(agent)
+    assert len(guard) == 1
+    del agent
+    gc.collect()
+    assert len(guard) == 0  # weak: a dead agent's recycled id is never "reuse"
+
+
+def test_fresh_agents_over_many_hands_never_trip_the_guard() -> None:
+    adapter = MultiAgentAdapter.clone(first_legal)
+    for hand_number in range(1, 31):
+        adapter.play_hand(_state(hand_number, hand_number=hand_number))
+    assert len(adapter.guard) <= 4 * 30
 
 
 def test_factory_errors_are_reported() -> None:

@@ -5,7 +5,8 @@
 - :mod:`asso.sdk.encoder`: official encoder ``asso-canonical@0.1.0``
   (observation + candidate action -> 257 finite floats, batched over N moves);
 - :class:`MultiAgentAdapter`: plays hands/matches through the engine, never
-  substitutes a fallback move;
+  substitutes a fallback move; :class:`AgentLifetimeGuard` rejects any agent
+  object issued twice across seats or hands;
 - :class:`HandRecord`, :func:`verify_record`, :func:`seat_observations`:
   replayable logs and per-seat decision traces;
 - :func:`check_agent`: conformance kit.
@@ -17,7 +18,7 @@ The engine does not depend on the SDK; the SDK does not depend on a runtime.
 from __future__ import annotations
 
 from .adapter import RECORD_VERSION, HandRecord, MatchRecord, MultiAgentAdapter, record_from_actions
-from .agent import Agent, AgentError, AgentFactory, SeatContext
+from .agent import Agent, AgentError, AgentFactory, AgentLifetimeGuard, SeatContext
 from .conformance import ConformanceReport, check_agent
 from .encoder import (
     ENCODER_NAME,
@@ -44,6 +45,7 @@ __all__ = [
     "Agent",
     "AgentError",
     "AgentFactory",
+    "AgentLifetimeGuard",
     "ConformanceReport",
     "EncodedBatch",
     "EncoderError",

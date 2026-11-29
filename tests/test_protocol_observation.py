@@ -303,3 +303,168 @@ def test_cards_in_observation_are_card_values() -> None:
     state, history = _mid_hand()
     obs = observe(state, 1, history)
     assert all(isinstance(card, Card) for card in obs.my_hand + obs.table)
+
+
+# --- B3 regression: public history must be consistent with the view ---------
+
+
+def _complete(seed: int) -> dict[str, Any]:
+    state, history = random_position(LcgRandom(seed), 40)
+    return observe(state, 1, history).to_dict()
+
+
+def _find(predicate: Any, moves: int = 40) -> dict[str, Any]:
+    for seed in range(500):
+        state, history = random_position(LcgRandom(seed), moves)
+        message = observe(state, 1, history).to_dict()
+        if predicate(message):
+            return message
+    raise AssertionError("no LCG seed satisfies the predicate")  # pragma: no cover
+
+
+def test_forged_duplicate_play_in_complete_history_is_rejected() -> None:
+    """Reviewer probe: move 1 re-spelled as the card played on move 2."""
+    message = _find(
+        lambda m: (
+            m["hand"]["history"][0]["action"].split(":")[0]
+            != m["hand"]["history"][1]["action"].split(":")[0]
+            and not m["hand"]["history"][0]["scopa"]
+        )
+    )
+    history = message["hand"]["history"]
+    history[0]["action"] = history[1]["action"].split(":")[0] + ":-"
+    with pytest.raises(ProtocolError):
+        Observation.from_dict(message)
+
+
+def test_completed_hand_with_null_last_capturer_is_rejected() -> None:
+    message = _complete(0)
+    message["hand"]["last_capturing_team"] = None
+    with pytest.raises(ProtocolError, match="last capturing team"):
+        Observation.from_dict(message)
+
+
+def test_illegal_capture_in_history_is_rejected() -> None:
+    """A mandatory capture re-spelled as a deposit is not legal on the replayed table."""
+    message = _find(
+        lambda m: any(
+            not entry["action"].endswith(":-") and not entry["scopa"]
+            for entry in m["hand"]["history"][:-1]
+        )
+    )
+    entry = next(
+        e
+        for e in message["hand"]["history"][:-1]
+        if not e["action"].endswith(":-") and not e["scopa"]
+    )
+    entry["action"] = entry["action"].split(":")[0] + ":-"
+    with pytest.raises(ProtocolError, match="not legal"):
+        Observation.from_dict(message)
+
+
+def test_scopa_flag_on_move_40_is_rejected() -> None:
+    message = _find(lambda m: not m["hand"]["history"][-1]["action"].endswith(":-"))
+    message["hand"]["history"][-1]["scopa"] = True
+    with pytest.raises(ProtocolError, match="scopa"):
+        Observation.from_dict(message)
+
+
+def test_missing_scopa_flag_is_rejected() -> None:
+    message = _find(lambda m: any(e["scopa"] for e in m["hand"]["history"]))
+    entry = next(e for e in message["hand"]["history"] if e["scopa"])
+    entry["scopa"] = False
+    with pytest.raises(ProtocolError, match="scopa"):
+        Observation.from_dict(message)
+
+
+def test_wrong_final_last_capturer_is_rejected() -> None:
+    message = _find(lambda m: all(m["hand"]["captured"].values()))
+    current = message["hand"]["last_capturing_team"]
+    message["hand"]["last_capturing_team"] = "team_b" if current == "team_a" else "team_a"
+    with pytest.raises(ProtocolError, match="last_capturing_team"):
+        Observation.from_dict(message)
+
+
+def test_wrong_final_piles_are_rejected() -> None:
+    message = _find(lambda m: all(m["hand"]["captured"].values()))
+    piles = message["hand"]["captured"]
+    moved = piles["team_a"].pop(0)
+    piles["team_b"] = sorted(
+        [*piles["team_b"], moved], key=lambda card_id: Card.from_id(card_id).sort_key
+    )
+    with pytest.raises(ProtocolError, match="piles"):
+        Observation.from_dict(message)
+
+
+def test_wrong_mid_hand_table_order_is_rejected() -> None:
+    message = _find(lambda m: len(m["hand"]["table"]) >= 2, moves=17)
+    message["hand"]["table"] = list(reversed(message["hand"]["table"]))
+    with pytest.raises(ProtocolError, match="table"):
+        Observation.from_dict(message)
+
+
+def test_valid_complete_histories_are_accepted_at_every_move() -> None:
+    rng = LcgRandom(12)
+    for moves in range(41):
+        state, history = random_position(rng, moves)
+        for seat in POSITIONS:
+            obs = observe(state, seat, history)
+            assert Observation.from_dict(obs.to_dict()) == obs
+
+
+def _suffix(moves: int, drop: int, predicate: Any) -> dict[str, Any]:
+    for seed in range(500):
+        state, history = random_position(LcgRandom(seed), moves)
+        message = observe(state, 1, history[drop:]).to_dict()
+        if predicate(message):
+            return message
+    raise AssertionError("no LCG seed satisfies the predicate")  # pragma: no cover
+
+
+def test_valid_suffix_history_is_accepted() -> None:
+    message = _suffix(20, 6, lambda _m: True)
+    assert Observation.from_dict(message).history[0].move == 7
+
+
+def test_suffix_card_played_twice_is_rejected() -> None:
+    message = _suffix(20, 6, lambda m: not m["hand"]["history"][1]["scopa"])
+    history = message["hand"]["history"]
+    history[1]["action"] = history[0]["action"].split(":")[0] + ":-"
+    with pytest.raises(ProtocolError):
+        Observation.from_dict(message)
+
+
+def test_suffix_last_capture_must_set_last_capturer() -> None:
+    message = _suffix(
+        20,
+        6,
+        lambda m: (
+            not m["hand"]["history"][-1]["action"].endswith(":-")
+            and all(m["hand"]["captured"].values())
+        ),
+    )
+    current = message["hand"]["last_capturing_team"]
+    message["hand"]["last_capturing_team"] = "team_b" if current == "team_a" else "team_a"
+    with pytest.raises(ProtocolError, match="last capture"):
+        Observation.from_dict(message)
+
+
+def test_suffix_last_deposit_must_be_last_table_card() -> None:
+    message = _suffix(
+        20,
+        6,
+        lambda m: (
+            m["hand"]["history"][-1]["action"].endswith(":-") and len(m["hand"]["table"]) >= 2
+        ),
+    )
+    table = message["hand"]["table"]
+    table[-1], table[0] = table[0], table[-1]
+    with pytest.raises(ProtocolError, match="last deposited"):
+        Observation.from_dict(message)
+
+
+def test_suffix_scopa_on_move_40_is_rejected() -> None:
+    message = _suffix(40, 30, lambda m: not m["hand"]["history"][-1]["action"].endswith(":-"))
+    message["hand"]["history"][-1]["scopa"] = True
+    with pytest.raises(ProtocolError, match="move 40"):
+        Observation.from_dict(message)

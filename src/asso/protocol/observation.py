@@ -380,6 +380,8 @@ def validate_observation(observation: Observation) -> None:
         raise ProtocolError("scope exceed the moves played")
     if obs.last_capturing_team is not None and not obs.pile_of(obs.last_capturing_team):
         raise ProtocolError("last_capturing_team has an empty pile")
+    if obs.hand_over and obs.last_capturing_team is None:
+        raise ProtocolError("a completed hand must have a last capturing team (rules §6)")
 
     _check_history(obs.history, obs.move_number, first)
     public_cards = set(obs.table).union(*obs.captured)
@@ -388,12 +390,9 @@ def validate_observation(observation: Observation) -> None:
         if not {action.card, *action.capture} <= public_cards:
             raise ProtocolError(f"history move {move.move} references a card not yet public")
     if obs.history and obs.history[0].move == 1:
-        scopas = [0, 0]
-        for move in obs.history:
-            if move.scopa:
-                scopas[0 if team_of_position(move.position) == "team_a" else 1] += 1
-        if tuple(scopas) != obs.scope:
-            raise ProtocolError("scope do not match the scopas of the complete history")
+        _check_complete_history(obs)
+    else:
+        _check_history_suffix(obs)
 
     expected_legal = _legal_for(obs.my_hand, obs.table) if obs.is_my_turn else ()
     if obs.legal_actions != expected_legal:
@@ -428,6 +427,100 @@ def _check_history(history: tuple[PublicMove, ...], move_number: int, first: int
         raise ProtocolError(
             f"history must end at the last played move {move_number - 1}, got {history[-1].move}"
         )
+
+
+def _check_complete_history(obs: Observation) -> None:
+    """Replay a history that starts at move 1 using public information only.
+
+    The table is empty before move 1 (rules §3), so the whole public trace is
+    decidable: every card is played once, every capture is legal for the
+    table at that moment (§4 priority), the scopa flag is exact (§5, never on
+    move 40) and the replayed table, piles, scope and last capturing team
+    must equal the advertised ones (with residuals collected at move 40, §6).
+    """
+    table: list[Card] = []
+    piles: tuple[list[Card], list[Card]] = ([], [])
+    scope = [0, 0]
+    last: Team | None = None
+    played: set[Card] = set()
+    for move in obs.history:
+        action = move.action
+        if action.card in played:
+            raise ProtocolError(f"history move {move.move}: {action.card.id} was already played")
+        played.add(action.card)
+        if action.capture not in legal_captures(table, action.card):
+            raise ProtocolError(
+                f"history move {move.move}: {action.action_id} is not legal on table "
+                f"{[card.id for card in table]}"
+            )
+        team = team_of_position(move.position)
+        slot = 0 if team == "team_a" else 1
+        if action.capture:
+            captured = set(action.capture)
+            table = [card for card in table if card not in captured]
+            piles[slot].extend((action.card, *action.capture))
+            last = team
+            is_scopa = not table and move.move != MOVES_PER_HAND
+        else:
+            table.append(action.card)
+            is_scopa = False
+        if move.scopa != is_scopa:
+            raise ProtocolError(f"history move {move.move}: scopa flag must be {is_scopa}")
+        if is_scopa:
+            scope[slot] += 1
+        if move.move == MOVES_PER_HAND and table:
+            if last is None:
+                raise ProtocolError("the hand ended without a capture")
+            piles[0 if last == "team_a" else 1].extend(table)
+            table = []
+    if tuple(table) != obs.table:
+        raise ProtocolError("table does not match the replayed public history")
+    if any(_canonical(pile) != obs.captured[slot] for slot, pile in enumerate(piles)):
+        raise ProtocolError("captured piles do not match the replayed public history")
+    if tuple(scope) != obs.scope:
+        raise ProtocolError("scope do not match the replayed public history")
+    if last != obs.last_capturing_team:
+        raise ProtocolError("last_capturing_team does not match the replayed public history")
+
+
+def _check_history_suffix(obs: Observation) -> None:
+    """Locally decidable checks for a history that does not start at move 1.
+
+    Earlier moves are unknown (e.g. a P01 mid-hand snapshot), so the table
+    before the suffix cannot be rebuilt; the checks are limited to
+    single use of each card inside the suffix, deposit-before-capture order,
+    no scopa on move 40 and consistency of the last move with the current
+    table and last capturing team.
+    """
+    played: set[Card] = set()
+    captured: set[Card] = set()
+    deposited: set[Card] = set()
+    for move in obs.history:
+        action = move.action
+        if action.card in played or action.card in captured:
+            raise ProtocolError(f"history move {move.move}: {action.card.id} was already used")
+        played.add(action.card)
+        for card in action.capture:
+            if card in captured or (card in played and card not in deposited):
+                raise ProtocolError(f"history move {move.move}: {card.id} cannot be captured")
+            captured.add(card)
+        if action.capture:
+            captured.add(action.card)
+        else:
+            deposited.add(action.card)
+        if move.scopa and move.move == MOVES_PER_HAND:
+            raise ProtocolError("a capture on move 40 is never a scopa")
+    if not obs.history:
+        return
+    last_move = obs.history[-1]
+    last_action = last_move.action
+    if last_action.capture:
+        if obs.last_capturing_team != team_of_position(last_move.position):
+            raise ProtocolError("last_capturing_team must be the team of the last capture")
+        if last_move.scopa and obs.table:
+            raise ProtocolError("the table must be empty right after a scopa")
+    elif not obs.hand_over and (not obs.table or obs.table[-1] != last_action.card):
+        raise ProtocolError("the last deposited card must be the last card on the table")
 
 
 def _check_history_against_state(history: tuple[PublicMove, ...], state: GameState) -> None:

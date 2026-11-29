@@ -5,11 +5,21 @@ from __future__ import annotations
 import hashlib
 import math
 import struct
+from dataclasses import replace
 
 import pytest
 
-from asso.engine import DECK_IDS, POSITIONS, Action, Card, apply_action
-from asso.protocol import observe
+from asso.engine import (
+    DECK_IDS,
+    POSITIONS,
+    Action,
+    Card,
+    GameState,
+    HandState,
+    MatchState,
+    apply_action,
+)
+from asso.protocol import PublicMove, observe
 from asso.sdk import (
     ENCODER_NAME,
     ENCODER_VERSION,
@@ -115,7 +125,7 @@ def test_scopa_flag_set_before_move_40_and_never_on_move_40() -> None:
             assert flags[-1] == 0.0
 
 
-def test_seat_relative_encoding_is_rotation_invariant() -> None:
+def test_self_hand_size_slot_matches_own_hand() -> None:
     """Every seat sees itself as 'self': the self hand-size slot equals its own size."""
     state, history = random_position(LcgRandom(19), 6)
     for seat in POSITIONS:
@@ -154,3 +164,68 @@ def test_regression_rows_digest_over_seeded_positions() -> None:
             hasher.update(action_id.encode("ascii"))
             hasher.update(struct.pack(f"<{FEATURE_DIM}f", *row))
     assert hasher.hexdigest() == ROWS_DIGEST
+
+
+def _rotate(state: GameState) -> GameState:
+    """Rotate every seat by +1 (pos p -> p % 4 + 1) and advance the dealer with it.
+
+    Rotating by one seat swaps the teams, so piles, scope, game points and the
+    last capturing team are swapped too; hand_number + 1 moves the dealer by
+    one seat (P01 §11.3). The result is the same situation seen one seat later.
+    """
+    hand = state.hand
+    match = state.match
+    swap = {"team_a": "team_b", "team_b": "team_a"}
+    hands = tuple(hand.hand_of((position - 2) % 4 + 1) for position in POSITIONS)
+    last = hand.last_capturing_team
+    rotated_hand = HandState(
+        dealer=hand.dealer % 4 + 1,
+        turn=None if hand.turn is None else hand.turn % 4 + 1,
+        move_number=hand.move_number,
+        hands=(hands[0], hands[1], hands[2], hands[3]),
+        table=hand.table,
+        captured=(hand.captured[1], hand.captured[0]),
+        scope=(hand.scope[1], hand.scope[0]),
+        last_capturing_team=None if last is None else swap[last],  # type: ignore[arg-type]
+    )
+    rotated_match = MatchState(
+        hand_number=match.hand_number + 1,
+        target_score=match.target_score,
+        game_points=(match.game_points[1], match.game_points[0]),
+    )
+    rotated = GameState(match=rotated_match, hand=rotated_hand)
+    rotated.validate()
+    return rotated
+
+
+def _rotate_history(history: tuple[PublicMove, ...]) -> tuple[PublicMove, ...]:
+    return tuple(
+        PublicMove(
+            move=move.move,
+            position=move.position % 4 + 1,
+            action_id=move.action_id,
+            scopa=move.scopa,
+        )
+        for move in history
+    )
+
+
+def test_metamorphic_seat_rotation_preserves_every_feature() -> None:
+    """N2: the same situation seen from the rotated seat encodes to identical rows."""
+    rng = LcgRandom(606)
+    checked = 0
+    for index in range(80):
+        moves = index % 41
+        state, history = random_position(rng, moves)
+        game_points = (index % 13, (index * 7) % 13)
+        state = replace(state, match=replace(state.match, game_points=game_points))
+        rotated = _rotate(state)
+        rotated_history = _rotate_history(history)
+        for seat in POSITIONS:
+            original = observe(state, seat, history)
+            turned = observe(rotated, seat % 4 + 1, rotated_history)
+            assert encode_state(turned) == encode_state(original)
+            assert turned.legal_action_ids == original.legal_action_ids
+            assert encode_batch(turned).rows == encode_batch(original).rows
+            checked += 1
+    assert checked == 320
