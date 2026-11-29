@@ -1,5 +1,13 @@
 # Independent review — P04 (Baseline)
 
+**Latest re-check (2026-11-29): PASS** at
+`5b4e7295b81d2469d101ed193c819a4bf8d54719`, implementation `3407334`.
+B1 and notes N1/N2 are resolved. The mixed generator and bounded sampler
+remove the reproduced low-bit/shuffle defect; 397 tests, lint, format,
+mypy and exact-HEAD CI pass. See the re-check below for evidence and two
+non-blocking follow-ups (ADR seed-prefix typo and oversized bound guard).
+Original FAIL evidence is retained for provenance.
+
 | Field | Value |
 |---|---|
 | Reviewer | Codex, independent session; authored none of the P04 implementation |
@@ -10,7 +18,7 @@
 | Base main | `e670280` |
 | Date | 2026-11-29 |
 
-## Verdict
+## Original verdict (superseded by re-check PASS)
 
 - [ ] PASS
 - [x] FAIL
@@ -209,7 +217,7 @@ PY
   exact-HEAD CI was independently verified green; this is documentation
   accuracy, not a CI blocker.
 
-## Merge gate
+## Original merge gate (superseded by re-check below)
 
 - [ ] B1 corrected and the finite acceptance checks above evidenced.
 - [ ] Independent review PASS recorded for the reworked code.
@@ -219,3 +227,125 @@ PY
 Keep P04 in WAITING_INDEPENDENT_REVIEW pending rework and re-check;
 ADR-0006 remains Proposed. No baseline strength claim, contract acceptance
 or merge is implied by this review.
+
+## Re-check — RNG rework `3407334`, submitted HEAD `5b4e729` (2026-11-29)
+
+| Field | Value |
+|---|---|
+| Reviewer | Codex, same independent reviewer; no implementation changes authored |
+| Reworked code | `3407334` |
+| Submitted HEAD | `5b4e7295b81d2469d101ed193c819a4bf8d54719` |
+| Verdict | **PASS**, no remaining blocking finding in P04's reviewed usage |
+
+- [x] PASS
+- [ ] FAIL
+- [ ] WAITING_INDEPENDENT_REVIEW (re-check)
+
+### Repeated checks and provenance
+
+| Check, Python 3.12.14 with pinned tools | Result |
+|---|---|
+| `.venv/bin/python -m pytest` | **397 passed in 42.00s** |
+| `.venv/bin/python -m ruff check .` | All checks passed! |
+| `.venv/bin/python -m ruff format --check .` | 51 files already formatted |
+| `.venv/bin/python -m mypy` | Success: no issues found in 51 source files |
+| `.venv/bin/python -m pip check` | No broken requirements found |
+| `git diff --check 2cd02c9..5b4e729` | Clean |
+| Report code-blob SHA-256 at `3407334` | **6/6 match** |
+
+All nine changed paths since the original review were inspected. Scope
+remains P04 SDK/exports/tests/docs/backlog; no engine, protocol, rules,
+fixture or dependency change. `3407334..5b4e729` changes only backlog,
+ADR-0006, step doc and report, so submitted HEAD tests the same code.
+
+Exact-HEAD CI independently checked using GitHub Actions API:
+[run 46305573755](https://github.com/pietropassantini/asso-ai/actions/runs/46305573755),
+`head_sha=5b4e7295b81d2469d101ed193c819a4bf8d54719`, success. Secret scan,
+Quality Python 3.12, Quality Python 3.14 and Dependency inventory all
+succeeded; every job step was individually inspected, none failed/skipped.
+
+### Independent B1 verification
+
+The rework replaces raw LCG state output with the specified SplitMix64
+finaliser and multiply-high bounded sampling with rejection. The arithmetic
+was inspected, including the rejection threshold and 64-bit masking.
+An independent scripted source returning first `0` then `2**64-1` confirms
+`randrange(3)` rejects the first draw, consumes the second and returns 2.
+This exercises the retry branch directly, rather than relying on its
+extremely small probability for ordinary small bounds.
+
+Original independent probes repeated on the unchanged reworked code:
+
+| Probe | Outcome |
+|---|---|
+| RandomAgent, same valid two-action observation, seeds 0/1/42 | All three 12-action sequences contain adjacent repeats; forced alternation gone |
+| Four-card shuffle, seeds 0..9999 | **24/24 permutations**, formerly 12/24 |
+| Forty-card shuffle, seeds 0..4095, first slot AB/2B/6S | **97 / 97 / 114**, formerly 408 / 411 / 16 |
+| First-slot counts across all 40 cards | **82..127**, balanced reference 102.4 |
+| Frozen weights mutation | Mapping assignment raises TypeError; mutating `safe_classic_weights()` copy does not affect baseline |
+
+The full suite additionally verifies versioned SplitMix64/bounded/shuffle
+reference vectors, fixed-seed binary and distribution regressions, valid
+argument ranges exercised by P04, baseline conformance/legal moves,
+pairing orientation and reproducibility. Statistical smoke counts are
+regressions for the earlier defect, not a formal certification of RNG
+quality or a statement of agent strength.
+
+Baseline set is now `asso-baselines-0.2.0`, generator
+`asso-splitmix64-1.0.0`, comparison `asso-paired-dev-0.2.0`. Version bumps
+and regenerated pins describe an actual algorithm correction, rather
+than simply replacing failed expected hashes.
+
+### Regenerated 64-seed development comparisons
+
+All three recomputed independently; exact statistics and full digests
+match the rework report:
+
+| A vs B | Hands | Wins A / draws / wins B | Mean diff | Range | Digest |
+|---|---:|---|---:|---|---|
+| Random vs Greedy | 128 | 7 / 5 / 116 | -4.6875 | -16..4 | `ac71b57b58de89ecc5ac230e3baa4d7a9aaabcc6b97f6fc9cf5a6491ace83308` |
+| Random vs Classic | 128 | 1 / 2 / 125 | -6.5625 | -16..1 | `e97e1df048db780f8f1e86ae4b0655daedfaaeb20c44ccbf9cbbaa0061201dc4` |
+| Greedy vs Classic | 128 | 48 / 4 / 76 | -0.9688 | -14..17 | `6dd51edc70279499df365a608608ca59eefde4e8f4d842de55811c2a8d1a97c4` |
+
+No inferential claim or playing-strength threshold applied.
+
+### Findings disposition and non-blocking follow-ups
+
+- **B1 resolved:** mixed output and bounded sampling remove the proven
+  degeneracy. Required binary/permutation/range/reference-vector controls,
+  legal play and paired comparison checks pass; report/pins regenerated.
+- **N1 resolved:** MappingProxyType exposes read-only reference weights;
+  independent mutation/copy probes passed.
+- **N2 resolved for submitted evidence:** rework CI is recorded and
+  independently confirmed at exact submitted HEAD.
+- **N3 — ADR seed-prefix typo; correct before contract sign-off.**
+  ADR-0006's Random bullet still spells the SHA-256 input as
+  `asso-baselines-0.1.0:random:<seed>:<seat>:<hand>`, while the code and
+  tests correctly use `asso-baselines-0.2.0`. Replace the ADR literal with
+  `asso-baselines-0.2.0:random:<seed>:<seat>:<hand>` (or explicitly
+  `<BASELINES_VERSION>:random:<seed>:<seat>:<hand>`). This is an editorial
+  mismatch with the intended version bump, not a new RNG defect.
+- **N4 — Explicit upper bound for the public bounded sampler.**
+  `randrange` validates positive integers but not `stop <= 2**64`.
+  For `stop=2**64+1`, threshold becomes `2**64`, larger than any masked
+  low word, so the rejection loop cannot accept. Independently reproduced
+  with an instrumented subclass aborting after 100 draws, without leaving
+  a hanging process. Add an upper-bound ValueError (or intentionally
+  support larger integers) and document/test the bound. Non-blocking for
+  P04: Random's legal-action counts and Fisher-Yates bounds on a 40-card
+  deck are far below this limit. Address before presenting the class as
+  an arbitrary-size public integer sampler. Also clarify the docstring's
+  `floor(2**64/n)` quantity as an accepted-input count per result, not an
+  acceptance probability.
+
+### Current merge gate
+
+- [x] Independent implementation review PASS at `5b4e729` / code `3407334`.
+- [ ] Correct the ADR seed-prefix typo before freezing that contract.
+- [ ] Human sign-off for ADR-0006 baseline/RNG/development-comparison contracts.
+- [ ] P04 APPROVED, then PR/merge only after those gates.
+
+No implementation or ADR change, human approval, backlog approval or merge
+was performed in this re-check. The technical PASS concerns the implemented
+P04 baselines and development harness; it does not freeze ADR-0006 or
+claim the official P10 statistical protocol is complete.
