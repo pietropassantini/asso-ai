@@ -8,7 +8,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 |------|-------|-----------|------------|--------|
 | P00 | Bootstrap e sanificazione | CP00 | — | APPROVED |
 | P01 | Regolamento e specifiche | CP01 | 00 | APPROVED |
-| P02 | Engine | CP02 | 01 | TODO |
+| P02 | Engine | CP02 | 01 | APPROVED |
 | P03 | Protocol e SDK | CP03 | 02 | TODO |
 | P04 | Baseline | CP04 | 03 | TODO |
 | P05 | Runtime e formato | CP05 | 03 | TODO |
@@ -32,3 +32,13 @@ il re-check ha registrato **PASS** (rilievi non bloccanti R1–R5 corretti prima
 del merge). **Gate esperto attraversato il 2026-11-29 (ADR-0003):** fixture
 APPROVATE e `rules_version` congelata a `scopone-0.1.0`. Entrambi i gate
 attraversati → **APPROVED**; merge su `main`.
+
+Note P02 (2026-11-29): engine implemented on branch `p02-engine` (commit
+`d018486`) against the frozen `scopone-0.1.0` rules and the 9 approved
+fixtures. CP02 evidence in `reports/P02-engine.md`: 10.000 random deals /
+400.000 moves with full invariant validation after every move, exactly 40
+moves per hand, every action log replayed to an identical state/digest, 9/9
+fixtures exact. Independent review PASS (no blocking findings, notes N1-N8);
+rework `dba8ee9` addressed N1-N7 and re-pinned the digests (suite 217 passed,
+CI #46287322750 green). **Human sign-off 2026-11-29 ("Ok P02 Approvato"):**
+ADR-0004 accepted, P02 **APPROVED**; merge `p02-engine` → `main`.
