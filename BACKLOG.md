@@ -114,3 +114,6 @@ accepted-input count per result (streams and digests unchanged; suite
 `398 passed`, lint, format, mypy green).
 **Human sign-off 2026-11-29 ("Ok review pass e approvo ADR 0006"):**
 ADR-0006 **Accepted**, P04 **APPROVED**; merge `p04-baseline` → `main`.
+Merge 2026-11-29: `p04-baseline` → `main` merge commit `45154c7`; CI run
+`46307992978` on the merge commit success (Quality 3.12/3.14, secret scan,
+dependency inventory). P04 **APPROVED**; ADR-0006 **Accepted**.

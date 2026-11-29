@@ -244,8 +244,10 @@ independent reviewer must reproduce the evidence above.
   clarified as an accepted-input count per result - streams and digests
   unchanged.
 - **Human sign-off 2026-11-29** ("Ok review pass e approvo ADR 0006"):
-  ADR-0006 **Accepted**, P04 **APPROVED**, merged `p04-baseline` -> `main`.
-  The implementer did not self-approve.
+  ADR-0006 **Accepted**, P04 **APPROVED**. Merge `p04-baseline` -> `main`
+  is merge commit `45154c7`; CI run `46307992978` on that merge commit is
+  green (Quality 3.12/3.14, secret scan, dependency inventory). The
+  implementer did not self-approve.
 
 ## Limits (explicit)
 
