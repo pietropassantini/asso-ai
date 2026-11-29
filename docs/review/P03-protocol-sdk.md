@@ -1,0 +1,294 @@
+# Independent review — P03 (Protocol e SDK)
+
+| Field | Value |
+|---|---|
+| Reviewer | Codex — independent session; authored none of the P03 implementation |
+| Step | P03 / CP03 |
+| Branch | `p03-protocol-sdk` |
+| Reviewed commit | `9be0ee2066b170311bb8ca8a1541372ad81746e6` (report-only follow-up to tested `5c9aed8`) |
+| Implementation commit | `f536d5b` |
+| Base main | `879abebfef0faa8b41970ed8f735fd811debebd6` |
+| Date | 2026-11-29 |
+
+## Verdict
+
+- [ ] PASS
+- [x] FAIL
+- [ ] WAITING_INDEPENDENT_REVIEW (re-check)
+
+The submitted tests and CI pass, but independent executable probes expose
+three contract defects. P03 is not ready for approval or merge. No engine,
+rule, fixture or implementation change was made during this review. Keep
+the backlog at `WAITING_INDEPENDENT_REVIEW` pending rework and re-check;
+ADR-0005 remains Proposed.
+
+## Required evidence (repeated independently)
+
+- [x] Fresh clone and install: Python 3.12.14 on Linux; new `.venv`;
+  `python -m pip install -e '.[dev]'` succeeded with the exact pinned
+  pytest 9.0.2, ruff 0.15.15 and mypy 2.4.1.
+- [x] `.venv/bin/python -m pytest` → **315 passed in 30.55s**.
+- [x] `.venv/bin/python -m ruff check .` → **All checks passed!**
+- [x] `.venv/bin/python -m ruff format --check .` → **46 files already formatted**.
+- [x] `.venv/bin/python -m mypy` → **Success: no issues found in 46 source files**.
+- [x] `.venv/bin/python -m pip check` → **No broken requirements found**.
+- [x] CI inspected directly through GitHub Actions API:
+  [run 46290395640](https://github.com/pietropassantini/asso-ai/actions/runs/46290395640)
+  on tested `5c9aed8` and
+  [run 46290627295](https://github.com/pietropassantini/asso-ai/actions/runs/46290627295)
+  on `9be0ee2066b170311bb8ca8a1541372ad81746e6`, both conclusion `success`.
+  Quality Python 3.12, Quality Python 3.14, Secret scan and Dependency
+  inventory all succeeded; install/lint/format/mypy/tests/gitleaks/inventory
+  steps were individually verified, not inferred from the implementer report.
+- [x] PRD §2 / §4 P03, AGENTS.md, accepted ADRs 0001–0004, proposed ADR-0005,
+  backlog, step document, report, implementation and relevant tests inspected.
+  P02 is APPROVED and merged into the branch base.
+- [x] Scope: 22 changed paths in `origin/main...5c9aed8`, confined to
+  protocol/SDK, their tests, P03 docs/ADR/report and backlog. No engine,
+  runtime, rules or fixture changes; no dependency changes.
+- [x] Secrets: independent scan of all 80 tracked files for private-key
+  headers, GitHub tokens, AWS access IDs and long literal password/API-key/
+  client-secret assignments found no matches. No secret values printed.
+  CI gitleaks also succeeded. Pattern scans are evidence, not a proof of absence.
+- [x] Report provenance: all **18/18 SHA-256 blob hashes** in
+  `reports/P03-protocol-sdk.md` recomputed with `git show f536d5b:<path>`
+  and matched. `f536d5b..5c9aed8` changes only BACKLOG.md, ADR-0005,
+  step document and report. The suite independently reproduced all six
+  pinned digests via their assertions. Runtime differs from the Windows
+  report, as expected; no false test-output claim identified.
+  During this review the branch advanced to `9be0ee2`: the entire follow-up
+  diff was inspected and changes only the report's CI evidence (8 diff
+  lines). Implementation and tests are byte-identical, so local test/probe
+  evidence remains applicable. The new HEAD's CI was independently checked.
+- [x] Additional probes below executed successfully on the unchanged
+  submitted implementation. They reproduce failures that the submitted
+  315 tests do not cover.
+
+## CP03 assessment
+
+| Requirement | Assessment |
+|---|---|
+| No hidden-hand/RNG leakage into observations or encoder | Submitted 4,800 hidden-hand redistribution comparisons and negative controls reproduced; inspection confirms the projected fields contain own hand plus public information. No direct hidden-card leak found. |
+| Stable canonical actions and encoder | Round-trips and regression digests reproduced; strict canonical action IDs and batch alignment verified. |
+| State separated by seat and hand | **Not met: B1.** Non-consecutive object reuse crosses hand boundaries. |
+| Protocol / SDK contract tests | **Incomplete: B2/B3.** Legal deterministic memory is rejected by conformance, while impossible public history passes parsing. |
+| Layering / scope | Maintained; pure stdlib implementation, no runtime dependency or engine change. |
+
+## Blocking findings (must fix before merge)
+
+### B1 — Agent state survives non-consecutive hands; conformance misses reuse [P1]
+
+Locations: `src/asso/sdk/adapter.py:218–225`,
+`src/asso/sdk/conformance.py:56–69`.
+
+`_spawn` compares a returned agent only with agents in the current hand and
+`self._previous`, then replaces `_previous`. A factory rotating two pools
+of four cached agents is accepted for hands 1, 2 and 3. Hand 3 reuses hand
+1's objects, including all accumulated private state. The independent probe
+records call counts **[10,10,10,10] → [10,10,10,10] → [20,20,20,20]**.
+This violates PRD §2 and ADR-0005's fresh-instance / per-hand separation
+contract, without requiring malicious introspection or process access.
+
+The conformance kit creates a new adapter for each seed and repeat. A
+factory caching one agent per seat therefore returns **passed=True** over
+two different deals (`require_deterministic=False`), with each cached agent
+accumulating 20 decisions. Turning off the optional determinism check must
+not disable the mandatory lifetime/separation check.
+
+Required correction: reject previously used live agent instances across
+the adapter's lifetime, including non-adjacent hands and failed/partial
+spawns where applicable; define the identity/lifetime guard explicitly.
+Exercise multiple hands through the same guarded lifecycle in conformance.
+Use a strategy that does not confuse recycled Python IDs with live-object
+reuse or silently permit factory caches.
+
+Acceptance: regression tests for alternating pools over at least three
+hands and a cached-per-seat factory in the conformance kit, including
+`require_deterministic=False`; fresh factories must continue to pass.
+
+### B2 — Deterministic stateful agents falsely fail conformance [P2]
+
+Location: `src/asso/sdk/conformance.py:79–97`.
+
+`_probe_fresh_agents` constructs a new agent for every decision and compares
+its first action with an in-hand agent's later action. Determinism of an
+agent with local memory requires identical prior inputs and state, not only
+the latest observation. The SDK expressly permits per-decision memory in
+the agent instance (`agent.py`), and the PRD requires its isolation rather
+than its prohibition.
+
+Independent example: a fresh agent increments a local counter and chooses
+`legal_action_ids[counter % len(legal_action_ids)]`. Two complete runs from
+the same deal produce identical action traces and legal moves throughout.
+Nevertheless `check_agent(..., seeds=[0])` returns **passed=False**, with
+**24 fresh-agent failures**. First example: move 5, fresh `AC:AS` versus
+in-hand `2B:2C`. This blocks valid stateful agents from the default kit.
+
+Required correction: replay the same ordered observation prefix into fresh
+agents per seat before comparing decisions, or expose a separately named,
+explicit stateless-only check. JSON round-trip conformance and determinism
+must remain usable for legal stateful agents. Preserve detection of actual
+illegal actions, nondeterminism (when required) and state sharing.
+
+Acceptance: a deterministic counter/memory agent passes the appropriate
+default conformance contract; genuine nondeterminism and illegal agents
+still fail. Document the treatment of stochastic agents and optional
+stateless checks in ADR-0005.
+
+### B3 — Strict parser accepts impossible complete public history [P2]
+
+Locations: `src/asso/protocol/observation.py:381–396` and `_check_history`.
+
+History checks enforce consecutive move numbers, expected seats, canonical
+action syntax, membership in the final public-card set and aggregate scopa
+counts. They do not verify chronological card use, legal captures or
+agreement of the trace with the advertised table, piles and last capturer.
+
+Independent reproduction from a real completed hand: actual move 1 is
+`AB:-`, move 2 is `AD:AB`. Replace only move 1 with `AD:-`, leaving all
+other state/history fields intact. `Observation.from_dict` accepts the
+message even though the same `AD` was played twice and the claimed capture
+of `AB` has no preceding deposit. It also accepts
+`last_capturing_team=None` on that completed hand. These are detectable
+contradictions using public information alone; no hidden-hand access is
+needed. This is not a request to prove reachability of arbitrary P01
+snapshot states or to authenticate a message's sender.
+
+Required correction: for complete history, replay the public table/capture
+effects from the known empty initial table, validate single use of played
+cards and capture legality/scopa, then compare final public fields (with
+the documented residual-card collection). For suffix histories, document
+the validation boundary and enforce all locally decidable constraints.
+Apply equivalent checks in `observe` and received-message parsing; do not
+weaken CP03 non-interference by depending on hidden hands.
+
+Acceptance: reject the forged duplicate-play example, illegal captures,
+incorrect final public piles/table/last capturer and final-move scopa;
+retain valid full histories and explicitly supported suffix snapshots.
+
+## Non-blocking findings
+
+- **N1 — Report CI evidence: resolved during review.** The report at
+  `5c9aed8` still said 'branch not pushed'. Follow-up `9be0ee2` correctly
+  cites run 46290395640; its claims were verified. Cite the new code SHA/run
+  again after reworking the blocking findings.
+- **N2 — Rotation-test name overstates its coverage.**
+  `test_seat_relative_encoding_is_rotation_invariant` checks only the
+  `hand_size:self` slot, not equivalence of all 257 features after a
+  consistent seat/dealer/team rotation. Add a real metamorphic rotation
+  test before using this as evidence of complete rotation invariance.
+
+## Re-check requirements / merge gate
+
+- [ ] B1, B2 and B3 corrected with positive, negative and regression tests.
+- [ ] Full suite, lint, formatting, mypy, independent probes and CI green
+  on the reworked commit; evidence report and hashes refreshed.
+- [ ] Independent reviewer PASS recorded for that commit.
+- [ ] Human sign-off for ADR-0005's protocol/encoder/SDK contracts.
+- [ ] Only after those gates: P03 APPROVED, then PR/merge. No merge was
+  performed by this review.
+
+## Reproducible independent probes
+
+Run from the repository root using its installed Python environment. The
+assertions below intentionally confirm the defects in **5c9aed8**; they
+should stop passing once the corresponding defects are fixed. They do not
+replace the regression tests required above.
+
+```bash
+.venv/bin/python - <<'PY'
+"""Independent reviewer probes for P03 @ 5c9aed8 (no implementation changes)."""
+import json
+import random
+from dataclasses import replace
+
+from asso.engine import deal_hand
+from asso.protocol import Observation, observe
+from asso.sdk import Agent, MultiAgentAdapter, check_agent
+
+
+class First(Agent):
+    def __init__(self):
+        self.calls = 0
+
+    def act(self, observation):
+        self.calls += 1
+        return observation.legal_action_ids[0]
+
+
+class Counter(Agent):
+    """Legal, deterministic, per-hand local state as supported by Agent."""
+    def __init__(self):
+        self.calls = 0
+
+    def act(self, observation):
+        index = self.calls % len(observation.legal_action_ids)
+        self.calls += 1
+        return observation.legal_action_ids[index]
+
+
+def alternating_reuse():
+    pools = [[First() for _ in range(4)] for _ in range(2)]
+    def factory(context):
+        return pools[(context.hand_number - 1) % 2][context.seat - 1]
+    adapter = MultiAgentAdapter.clone(factory)
+    counts = []
+    for hand in range(1, 4):
+        adapter.play_hand(deal_hand(random.Random(hand), hand_number=hand))
+        counts.append([a.calls for a in pools[(hand - 1) % 2]])
+    assert counts == [[10] * 4, [10] * 4, [20] * 4], counts
+    return counts
+
+
+def cached_conformance():
+    cache = {}
+    def factory(context):
+        if context.seat not in cache:
+            cache[context.seat] = First()
+        return cache[context.seat]
+    report = check_agent(factory, seeds=[0, 1], require_deterministic=False)
+    assert report.passed, report
+    assert [a.calls for a in cache.values()] == [20] * 4
+    return {"passed": report.passed, "hands": report.hands_played,
+            "calls": [a.calls for a in cache.values()]}
+
+
+def deterministic_memory():
+    factory = lambda _c: Counter()
+    state = deal_hand(random.Random(0))
+    first = MultiAgentAdapter.clone(factory).play_hand(state)
+    again = MultiAgentAdapter.clone(factory).play_hand(state)
+    assert first.action_ids == again.action_ids
+    report = check_agent(factory, seeds=[0])
+    assert not report.passed
+    assert all("fresh agent" in failure for failure in report.failures)
+    return {"identical_repeated_trace": True, "passed": report.passed,
+            "failure_count": len(report.failures), "first_failure": report.failures[0]}
+
+
+def forged_history():
+    record = MultiAgentAdapter.clone(lambda _c: First()).play_hand(deal_hand(random.Random(0)))
+    message = observe(record.final_state, 1, record.history).to_dict()
+    history = message["hand"]["history"]
+    original = history[0]["action"]
+    # First play falsely repeats the card played on move 2: legal syntax,
+    # impossible chronology. A complete hand cannot play the same card twice.
+    history[0]["action"] = history[1]["action"].split(":")[0] + ":-"
+    assert history[0]["action"] != original
+    parsed = Observation.from_dict(message)
+    assert parsed.history[0].action.card == parsed.history[1].action.card
+    no_last = replace(parsed, last_capturing_team=None).to_dict()
+    assert Observation.from_dict(no_last).last_capturing_team is None
+    return {"original_move1": original, "forged_move1": history[0]["action"],
+            "move2": history[1]["action"], "forged_full_history_accepted": True,
+            "completed_hand_with_null_last_capturer_accepted": True}
+
+
+if __name__ == "__main__":
+    print(json.dumps({"alternating_reuse_call_counts": alternating_reuse(),
+                      "cached_factory_conformance": cached_conformance(),
+                      "deterministic_memory": deterministic_memory(),
+                      "forged_history": forged_history()}, indent=2))
+
+PY
+```
