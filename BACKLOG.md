@@ -10,7 +10,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P01 | Regolamento e specifiche | CP01 | 00 | APPROVED |
 | P02 | Engine | CP02 | 01 | APPROVED |
 | P03 | Protocol e SDK | CP03 | 02 | APPROVED |
-| P04 | Baseline | CP04 | 03 | TODO |
+| P04 | Baseline | CP04 | 03 | WAITING_INDEPENDENT_REVIEW |
 | P05 | Runtime e formato | CP05 | 03 | TODO |
 | P06 | CLI e server | CP06 | 04, 05 | TODO |
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | TODO |
@@ -67,3 +67,17 @@ Third re-check 2026-11-29: **PASS** on `117d218` (code `fac1557`) —
 B1/B2/B3/N1/N2 all resolved; suite, lint, format, mypy and exact-HEAD CI
 green. **Human sign-off 2026-11-29 ("review pass e ADR-005 approvato")**:
 ADR-0005 accepted, P03 **APPROVED**; merge `p03-protocol-sdk` → `main`.
+
+Note P04 (2026-11-29): baselines implemented on branch `p04-baseline` (code
+commit `f3e6cc5`): `asso-baselines-0.1.0` (Random seed-controlled per
+seat/hand, Greedy material ranking, Classic weighted one-ply heuristic with
+the frozen `CLASSIC_WEIGHTS` table) and the development paired comparison
+`asso-paired-dev-0.1.0` (`compare_paired`: same deal played with team swap,
+descriptive stats, pinned digests — NOT the P10 protocol). CP04 evidence in
+`reports/P04-baseline.md`: conformance (all moves legal) on every baseline,
+reproducibility pinned by digests, paired comparison on dev seeds 0..63,
+no strength claim anywhere. Suite 389 passed, lint/format/mypy green; CI
+not yet recorded (branch not pushed). ADR-0006 (Proposed) freezes the
+baseline contracts, so this step needs independent review PASS **and human
+sign-off** before merge. Status **WAITING_INDEPENDENT_REVIEW**; the
+implementer does not self-approve.

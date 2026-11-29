@@ -44,9 +44,9 @@ seeds.
   digest). One shared `AgentLifetimeGuard`; every hand re-verified. NOT the
   P10 statistical protocol.
 - `src/asso/sdk/__init__.py` — new exports.
-- Tests: `tests/test_sdk_baselines.py` (conformance, seed control,
+- Tests: `tests/test_sdk_baselines.py` (25: conformance, seed control,
   documented heuristic behaviour on crafted positions, pinned stream
-  digests, negatives), `tests/test_sdk_paired.py` (pairing, orientation
+  digests, negatives), `tests/test_sdk_paired.py` (13: pairing, orientation
   antisymmetry, reproducibility, pinned pairing digests, statistics
   arithmetic, guard/illegal-agent enforcement), helper
   `tests/baselines_support.py` (crafted valid mid-hand positions through
