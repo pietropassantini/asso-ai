@@ -54,9 +54,10 @@ Environment: Python 3.14.0 (`.venv`, Windows). Dev dependencies unchanged
 
 ### CI
 
-Not yet run: the branch has not been pushed (outward-facing action left to
-the repository owner). The reviewer must verify a green CI run (3.12/3.14,
-secret scan, inventory) on the submitted commit.
+- Branch `p03-protocol-sdk` pushed to `origin` (owner approval 2026-11-29).
+- Run **#46290395640** on commit `5c9aed8`: conclusion **success**; jobs
+  `Quality (Python 3.12)`, `Quality (Python 3.14)`, `Secret scan`,
+  `Dependency inventory` — all success (verified via GitHub API).
 
 ## Pinned digests
 
@@ -121,4 +122,3 @@ Hashes are `sha256` of the committed blobs (`git show f536d5b:<path>`).
   agents only).
 - Observations are only built for the current hand; earlier hands appear as
   `game_points` only.
-- CI not run yet (branch not pushed).
