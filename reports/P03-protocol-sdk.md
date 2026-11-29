@@ -2,7 +2,8 @@
 
 Branch: `p03-protocol-sdk` (from `main` @ `879abeb`, after the P02 merge `b7e2b5a`)
 Code commit: `f536d5b` — `feat(p03): per-seat protocol views, canonical encoder and multi-agent SDK`;
-rework after independent review FAIL: `9818de7` — `fix(p03): rework after independent review (B1-B3, N2)`
+rework after independent review FAIL: `9818de7` — `fix(p03): rework after independent review (B1-B3, N2)`;
+rework after re-check FAIL: `f3e31b3` — `fix(p03): enforce every locally decidable suffix-history constraint (B3 re-check)`
 Implementer: Claude Code agent (P03)
 Date: 2026-11-29
 Rules version: `scopone-0.1.0` · Protocol: `asso-protocol-0.1.0` · Encoder: `asso-canonical@0.1.0`
@@ -114,8 +115,9 @@ Hashes are `sha256` of the committed blobs (`git show f536d5b:<path>`).
 - The conformance determinism probes (repeat hand, ordered-prefix replay)
   detect dependence on anything outside the ordered observation sequence for
   the sampled deals only; they cannot prove determinism in general.
-- Suffix histories (mid-hand snapshots) get only locally decidable checks;
-  reachability of an arbitrary snapshot is not verified (ADR-0005).
+- Suffix histories (mid-hand snapshots) get every locally decidable check
+  listed in ADR-0005; reachability of an arbitrary snapshot (whether the
+  unknown earlier moves could have produced it) is not verified.
 - Encoder v0.1.0 does not encode history order (memory features → P08/P09,
   new encoder version). Points/scope scalars can exceed 1.0 in rare cases
   (oltranza above target, > 10 scope).
@@ -179,5 +181,59 @@ Run **#46291864119** on rework commit `9818de7`: jobs `Quality (Python 3.12)`,
 `Quality (Python 3.14)`, `Secret scan`, `Dependency inventory` — all
 **success** (verified via GitHub API).
 
+## Second rework after re-check FAIL (commit `f3e31b3`)
+
+The re-check (`docs/review/P03-protocol-sdk.md`, commit `dd713c8`) resolved
+B1, B2, N1 and N2 and kept **B3 partly open**: suffix histories accepted
+(1) a capture with impossible arithmetic (`8S:AC`, 8 ≠ 1) and (2) a last
+capturing team contradicted by an earlier capture in the suffix
+(`10S:10D` by pos3, then `10B:-`, advertised `team_b`).
+
+`_check_history_suffix` now enforces every locally decidable constraint
+(ADR-0005 "History validation boundary"): single use; deposit-before-capture;
+capture arithmetic; known table cards from suffix deposits (no deposit when
+they offer a capture, no sum capture over a known equal-value card, a scopa
+takes all of them); after a scopa the table is fully known (exact §4
+legality, exact final table); remaining deposits are the most recent table
+cards; no scopa on move 40; suffix scopas ≤ advertised scope; last capturing
+team = team of the latest capture in the suffix. Public data only.
+
+| Re-check item | Regression tests |
+|---|---|
+| (1) capture arithmetic | `test_recheck_suffix_capture_arithmetic_is_enforced` (exact reviewer example, positive control first) |
+| (2) last capturer from latest capture | `test_recheck_suffix_last_capturer_comes_from_latest_capture` (exact reviewer example, positive control first) |
+| no false positives | `test_valid_suffixes_ending_in_a_deposit_are_accepted`, `test_every_valid_suffix_of_random_hands_is_accepted` (every suffix length of 12 complete and 12 mid hands) |
+| other decidable facts | `test_suffix_deposit_while_known_table_offers_capture_is_rejected`, `test_suffix_scopa_must_take_known_table_cards`, `test_suffix_table_after_scopa_is_exact` |
+
+The reviewer's re-check script, run on `f3e31b3`: example 1 raises
+`ProtocolError: history move 40: 8S:AC captures value 1, not 8`; example 2
+raises `ProtocolError: last_capturing_team must be the team of the latest
+capture`. All previously pinned digests unchanged.
+
+| Command (commit `f3e31b3`) | Outcome |
+|---|---|
+| `.venv/Scripts/python -m pytest` | **`347 passed in 139.82s (0:02:19)`** (340 + 7 new) |
+| `.venv/Scripts/python -m ruff check .` | `All checks passed!` |
+| `.venv/Scripts/python -m ruff format --check .` | `46 files already formatted` |
+| `.venv/Scripts/python -m mypy` | `Success: no issues found in 46 source files` |
+
+| File (commit `f3e31b3`) | SHA-256 |
+|---|---|
+| `src/asso/protocol/observation.py` | `02a6d3c4de8206ea26b68cef1153cc838f48ccd0099f8aefb0ca5837b8e71286` |
+| `tests/test_protocol_observation.py` | `a0fd7064e89dbb26662f031a1b5a8a95d126e81cba9ceae1bbe269e8007fd688` |
+
+Other blobs unchanged from `9818de7`.
+
+### CI (second rework)
+
+- Run **#46293216538** on `f3e31b3`: `Quality (Python 3.12)`, `Quality
+  (Python 3.14)`, `Dependency inventory` success; **`Secret scan` failure**,
+  not a finding: the gitleaks action annotation reads "missing gitleaks
+  license" after "Get user [...] failed with error [HttpError: API rate
+  limit exceeded ...]. License key validation will be enforced" — the
+  action could not classify the account because of a GitHub API rate limit
+  and therefore required a license. No secret was reported.
+- CI_RERUN
+
 Status remains **WAITING_INDEPENDENT_REVIEW**: an independent re-check of
-`9818de7` is required; no self-approval, no merge.
+`f3e31b3` is required; no self-approval, no merge.

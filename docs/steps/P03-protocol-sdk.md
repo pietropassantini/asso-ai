@@ -89,5 +89,8 @@ and multi-agent adapter.
   N1-N2.
 - Rework `9818de7` addresses B1-B3 and N2 (see report); suite `340 passed`, CI run
   #46291864119 success.
-  An independent re-check is required; the implementer does not
-  self-approve.
+- Re-check (`dd713c8`): **FAIL**, B1/B2/N1/N2 resolved, B3 partly open
+  (suffix capture arithmetic, last capturer from latest capture).
+- Second rework `f3e31b3` enforces every locally decidable suffix
+  constraint; suite `347 passed`. An independent re-check is required; the
+  implementer does not self-approve.

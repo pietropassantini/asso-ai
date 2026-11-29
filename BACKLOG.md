@@ -55,3 +55,6 @@ Independent review 2026-11-29: **FAIL** (B1 agent reuse on non-adjacent
 hands, B2 stateful agents rejected by conformance, B3 impossible history
 accepted). Rework `9818de7` corrects B1-B3 and N2; suite 340 passed. Status
 stays **WAITING_INDEPENDENT_REVIEW** pending re-check.
+Re-check 2026-11-29: **FAIL** (B1/B2 resolved; B3 open on suffix histories).
+Second rework `f3e31b3` enforces all locally decidable suffix constraints;
+suite 347 passed. Status stays **WAITING_INDEPENDENT_REVIEW**.

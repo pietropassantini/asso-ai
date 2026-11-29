@@ -47,11 +47,18 @@ requires non-interference tests, stable actions and contract tests.
   §4 legal set for the replayed table, the scopa flag must be exact (never on
   move 40), residuals go to the last capturer at move 40, and the replayed
   table (order included), piles, scope and last capturing team must equal
-  the advertised ones. A *suffix* history only gets the locally decidable
-  checks: single use of each card inside the suffix, a card captured after
-  being played in the suffix must have been deposited, no scopa on move 40,
-  a final capture sets the last capturing team (and a final scopa leaves an
-  empty table), a final deposit is the last table card. Reachability of an
+  the advertised ones. A *suffix* history gets every locally decidable
+  check (re-check rework): single use of each card; a card played in the
+  suffix is capturable later only if it was deposited; capture arithmetic
+  (captured values sum to the played value); cards deposited in the suffix
+  and not yet captured are known table cards, so a deposit is illegal if
+  they offer any capture, a sum capture is illegal if one of them has equal
+  value, and a scopa must take all of them; after a scopa inside the suffix
+  the table is fully known, legality is exact (§4) and the advertised table
+  must equal it; known table cards remaining must be the most recent cards
+  of the advertised table; no scopa on move 40; suffix scopas never exceed
+  the advertised scope; the last capturing team is the team of the latest
+  capture in the suffix. Reachability of an
   arbitrary snapshot and sender authentication are out of scope. The same
   checks run in `observe` and on received messages; none uses hidden hands.
 - **Actions.** Canonical ids from ADR-0004 (`7D:-`, `7D:3C+4S`); the parser
@@ -140,3 +147,7 @@ requires non-interference tests, stable actions and contract tests.
   conformance), B3 (impossible complete history accepted) and notes N1-N2.
   The rework records the decisions above; status stays Proposed until the
   re-check PASS and human sign-off.
+- **Re-check (2026-11-29):** B1, B2, N1, N2 resolved; B3 partly open —
+  suffix histories accepted impossible capture arithmetic and a last
+  capturer contradicted by an earlier capture in the suffix. The second
+  rework enforces all locally decidable suffix constraints listed above.
