@@ -25,17 +25,31 @@ Determinism contract (ADR-0005 conformance kit):
 - **Greedy** and **Classic** are pure functions of the observation:
   deterministic *and* stateless.
 
-RNG: :class:`BaselineRandom` is a fully specified 64-bit LCG (Numerical
-Recipes constants, descending Fisher-Yates shuffle). Baseline action
-streams must not depend on the CPython ``random`` module, whose
-``randrange``/``shuffle`` behaviour is only guaranteed stable for
+RNG: :class:`BaselineRandom` is a fully specified, versioned SplitMix64
+stream (:data:`RNG_VERSION` ``asso-splitmix64-1.0.0``): every 64-bit output
+is a bit-mixed value, and bounded integers use unbiased rejection sampling,
+with a documented descending Fisher-Yates shuffle on top. Baseline action
+streams and pairing deals must not depend on the CPython ``random`` module,
+whose ``randrange``/``shuffle`` behaviour is only guaranteed stable for
 ``random()`` across Python versions.
+
+Why not the raw 64-bit LCG used by ``asso-baselines-0.1.0``? The
+independent review of P04 (`docs/review/P04-baseline.md`, B1) showed that a
+power-of-two-modulus LCG with odd multiplier and increment has
+``next_bit = previous_bit + 1`` modulo 2: exposing the state directly
+through ``% n`` made a binary draw alternate on every single call (zero
+adjacent repeats for every seed), made only 12 of the 24 four-card
+permutations reachable by the shuffle, and skewed the dealt-doubles first
+slot. Rejection sampling around the *raw* LCG output cannot fix that (no
+rejection happens for power-of-two bounds), so the output is now mixed and
+:data:`BASELINES_VERSION` was bumped to ``0.2.0``.
 """
 
 from __future__ import annotations
 
 import hashlib
 from collections.abc import Mapping, MutableSequence
+from types import MappingProxyType
 from typing import Final
 
 from asso.engine import MOVES_PER_HAND, POSITIONS, Action, Card, primiera_value
@@ -43,24 +57,35 @@ from asso.protocol import Observation
 
 from .agent import Agent, AgentFactory, SeatContext
 
-BASELINES_VERSION: Final[str] = "asso-baselines-0.1.0"
+BASELINES_VERSION: Final[str] = "asso-baselines-0.2.0"
 """Frozen identity of the baseline set (heuristics, seeds, RNG included)."""
+
+RNG_VERSION: Final[str] = "asso-splitmix64-1.0.0"
+"""Frozen identity of the baseline RNG algorithm and bounded sampler."""
 
 BASELINE_NAMES: Final[tuple[str, ...]] = ("classic", "greedy", "random")
 """Registry names accepted by :func:`baseline_factory`."""
 
-CLASSIC_WEIGHTS: Final[Mapping[str, int]] = {
-    "scopa": 200,
-    "settebello": 80,
-    "card_gained": 6,
-    "denaro_gained": 8,
-    "primiera_point": 1,
-    "move40_residual_card": 4,
-    "deposit_flat": -10,
-    "deposit_capture_value": -2,
-    "deposit_denaro_capture_value": -2,
-}
-"""Classic heuristic weights in half-points (see :class:`ClassicAgent`)."""
+CLASSIC_WEIGHTS: Final[Mapping[str, int]] = MappingProxyType(
+    {
+        "scopa": 200,
+        "settebello": 80,
+        "card_gained": 6,
+        "denaro_gained": 8,
+        "primiera_point": 1,
+        "move40_residual_card": 4,
+        "deposit_flat": -10,
+        "deposit_capture_value": -2,
+        "deposit_denaro_capture_value": -2,
+    }
+)
+"""Classic heuristic weights in half-points, read-only (see :class:`ClassicAgent`).
+
+A read-only mapping keeps the frozen reference behaviour frozen: mutating a
+weight must produce a new ``BASELINES_VERSION`` + ADR, not a silent runtime
+change. ``safe_classic_weights()`` returns a plain ``dict`` copy for callers
+that need to experiment.
+"""
 
 _SETTEBELLO: Final[Card] = Card.from_id("7D")
 
@@ -71,36 +96,65 @@ _SETTEBELLO: Final[Card] = Card.from_id("7D")
 
 
 class BaselineRandom:
-    """Fully specified 64-bit LCG (Numerical Recipes constants).
+    """Versioned SplitMix64 stream with unbiased bounded sampling.
+
+    Fully specified algorithm (:data:`RNG_VERSION`), no dependency and no
+    platform/CPython-version sensitivity:
+
+    1. `next_u64` advances the 64-bit state by the golden-ratio gamma
+       ``0x9E3779B97F4A7C15`` and finalises it with the SplitMix64 mix
+       (shift 30, multiply ``0xBF58476D1CE4E5B9``, shift 27, multiply
+       ``0x94D049BB133111EB``, shift 31) - every output bit is mixed, so
+       the low-bit cycle of a bare LCG cannot leak into ``% n`` draws;
+    2. `randrange(n)` is unbiased multiply-shift sampling (Lemire 2019):
+       draw one mixed 64-bit value ``x``, compute ``x * n`` in 128 bits and
+       return its high 64 bits, retrying only when the low 64 bits fall
+       below ``(2**64 - n) % n``. The result depends on the top bits of
+       the mixed output, never on a raw low-bit class, and the acceptance
+       probability for every residue is exactly ``floor(2**64 / n)``:
+    3. `shuffle` is a descending Fisher-Yates shuffle driven by
+       `randrange`.
 
     Implements the engine's :class:`~asso.engine.Shuffler` /
-    :class:`~asso.engine.RandomSource` surface. ``RandomAgent`` and the
-    development paired comparison use it so that pinned action-stream and
-    comparison digests are platform- and CPython-version independent.
+    :class:`~asso.engine.RandomSource` surface for both the Random baseline
+    and the paired comparison dealing: one documented generator, one
+    documented bounded sampler (no separate algorithms to reconcile).
     """
 
-    MULTIPLIER: Final[int] = 6364136223846793005
-    INCREMENT: Final[int] = 1442695040888963407
+    GAMMA: Final[int] = 0x9E3779B97F4A7C15
+    MIX_1: Final[int] = 0xBF58476D1CE4E5B9
+    MIX_2: Final[int] = 0x94D049BB133111EB
     MASK: Final[int] = (1 << 64) - 1
 
     def __init__(self, seed: int) -> None:
+        if not isinstance(seed, int) or isinstance(seed, bool):
+            raise TypeError(f"seed must be an integer, got {seed!r}")
         if seed < 0:
             raise ValueError("seed must be >= 0")
         self._state = seed & self.MASK
 
     def next_u64(self) -> int:
-        """Advance and return the next 64-bit raw value."""
-        self._state = (self._state * self.MULTIPLIER + self.INCREMENT) & self.MASK
-        return self._state
+        """Advance the state and return the mixed 64-bit output."""
+        self._state = (self._state + self.GAMMA) & self.MASK
+        value = self._state
+        value = ((value ^ (value >> 30)) * self.MIX_1) & self.MASK
+        value = ((value ^ (value >> 27)) * self.MIX_2) & self.MASK
+        return value ^ (value >> 31)
 
     def randrange(self, stop: int) -> int:
-        """Uniform integer in ``[0, stop)`` (raw value modulo ``stop``)."""
+        """Unbiased integer in ``[0, stop)`` (Lemire multiply-shift sampling)."""
+        if not isinstance(stop, int) or isinstance(stop, bool):
+            raise TypeError(f"stop must be an integer, got {stop!r}")
         if stop <= 0:
             raise ValueError("stop must be positive")
-        return self.next_u64() % stop
+        threshold = ((1 << 64) - stop) % stop
+        while True:
+            product = self.next_u64() * stop
+            if (product & self.MASK) >= threshold:
+                return product >> 64
 
     def shuffle(self, cards: MutableSequence[Card]) -> None:
-        """In-place descending Fisher-Yates shuffle (as the CP02 soak harness)."""
+        """In-place descending Fisher-Yates shuffle driven by `randrange`."""
         for index in range(len(cards) - 1, 0, -1):
             other = self.randrange(index + 1)
             cards[index], cards[other] = cards[other], cards[index]
@@ -109,8 +163,9 @@ class BaselineRandom:
 def derive_seed(base_seed: int, *, seat: int, hand_number: int) -> int:
     """Seed of the random stream of one ``(seat, hand)`` of a seeded factory.
 
-    Documented formula, frozen with ``asso-baselines-0.1.0``: the first eight
-    bytes (big endian) of ``sha256("asso-baselines-0.1.0:random:<seed>:<seat>:<hand>")``.
+    Documented formula, frozen with ``asso-baselines-0.2.0``/RNG
+    ``asso-splitmix64-1.0.0``: the first eight bytes (big endian) of
+    ``sha256("<BASELINES_VERSION>:random:<seed>:<seat>:<hand>")``.
     Distinct ``(seat, hand)`` slots of one match get independent streams;
     equal slots replay equal streams.
     """
@@ -284,6 +339,11 @@ def baseline_factory(name: str, *, seed: int = 0) -> AgentFactory:
     if name == "random":
         return random_factory(seed)
     raise ValueError(f"unknown baseline {name!r}; expected one of {list(BASELINE_NAMES)}")
+
+
+def safe_classic_weights() -> dict[str, int]:
+    """Mutable copy of :data:`CLASSIC_WEIGHTS` for experiments (not the baseline)."""
+    return dict(CLASSIC_WEIGHTS)
 
 
 # ---------------------------------------------------------------------------

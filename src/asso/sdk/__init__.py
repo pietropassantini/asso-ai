@@ -28,6 +28,7 @@ from .baselines import (
     BASELINE_NAMES,
     BASELINES_VERSION,
     CLASSIC_WEIGHTS,
+    RNG_VERSION,
     BaselineRandom,
     ClassicAgent,
     GreedyAgent,
@@ -37,6 +38,7 @@ from .baselines import (
     derive_seed,
     greedy_factory,
     random_factory,
+    safe_classic_weights,
 )
 from .conformance import ConformanceReport, check_agent
 from .encoder import (
@@ -74,6 +76,7 @@ __all__ = [
     "FEATURE_NAMES",
     "ORIENTATIONS",
     "RECORD_VERSION",
+    "RNG_VERSION",
     "Agent",
     "AgentError",
     "AgentFactory",
@@ -106,6 +109,7 @@ __all__ = [
     "greedy_factory",
     "random_factory",
     "record_from_actions",
+    "safe_classic_weights",
     "seat_observations",
     "verify_record",
 ]

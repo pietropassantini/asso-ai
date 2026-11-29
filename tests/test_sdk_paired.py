@@ -34,9 +34,9 @@ from asso.sdk import (
 
 PAIRING_SEEDS = range(6)
 PAIRING_DIGESTS: dict[str, str] = {
-    "greedy-classic": "b4c14193b902a5a91c5a3fd36e7f0d9916af6851dedfd376b117e3e88a89a4a5",
-    "random-classic": "1d1933b37cb1f167787db77eebd219e3e7da5c2bd3a1d6ed7bd5c43752e121e8",
-    "random-greedy": "c1199c0cebb896bc9550f8b474cf28c17d41a8dca4ecae90467aedc2f6d685c8",
+    "greedy-classic": "33451348aa9500fc0f3403662240611c03ebb9ba13129cac130b93d5791c9ebf",
+    "random-classic": "84067d4d105bb3fdb8d7ed9b47e568503e0bed188b7157fec84782c33ba1864d",
+    "random-greedy": "a515a5d28ea66dbe4bb8bf9deef464a8340408d6f8809bd279071333850364f9",
 }
 
 
@@ -129,7 +129,7 @@ def test_all_baseline_pairings_are_reproducible_with_pinned_digests() -> None:
 
 
 def test_comparison_version_is_frozen() -> None:
-    assert COMPARISON_VERSION == "asso-paired-dev-0.1.0"
+    assert COMPARISON_VERSION == "asso-paired-dev-0.2.0"
 
 
 # ---------------------------------------------------------------------------

@@ -6,7 +6,7 @@ compare a candidate against the frozen baselines. It is **not** the P10
 official statistical protocol: no confidence intervals, no permutation
 tests, no rating, no frozen budget — only descriptive per-hand numbers.
 
-Scheme (documented, versioned as ``asso-paired-dev-0.1.0``): for every
+Scheme (documented, versioned as ``asso-paired-dev-0.2.0``): for every
 development seed the *same* dealt hand is played twice through the engine —
 
 - ``a_first``: factory A on seats 1/3 (team A), factory B on seats 2/4;
@@ -15,7 +15,8 @@ development seed the *same* dealt hand is played twice through the engine —
 
 and the hand points of A's team minus B's team are recorded (the PRD §5
 primary unit: *differenza punti di squadra per smazzata*). Dealing uses the
-fully specified :class:`~asso.sdk.BaselineRandom` LCG, so comparison
+fully specified, versioned :class:`~asso.sdk.BaselineRandom` SplitMix64
+stream (``asso-splitmix64-1.0.0``), so comparison
 digests are platform- and CPython-version independent. Every played hand is
 re-verified through :func:`~asso.sdk.verify_record`, and one
 :class:`~asso.sdk.AgentLifetimeGuard` spans the whole comparison, so a
@@ -41,7 +42,7 @@ from .agent import AgentFactory, AgentLifetimeGuard
 from .baselines import BaselineRandom
 from .replay import verify_record
 
-COMPARISON_VERSION: Final[str] = "asso-paired-dev-0.1.0"
+COMPARISON_VERSION: Final[str] = "asso-paired-dev-0.2.0"
 """Frozen identity of the development paired-comparison scheme."""
 
 Orientation = Literal["a_first", "b_first"]
