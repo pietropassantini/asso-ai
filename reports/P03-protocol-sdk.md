@@ -233,7 +233,10 @@ Other blobs unchanged from `9818de7`.
   limit exceeded ...]. License key validation will be enforced" — the
   action could not classify the account because of a GitHub API rate limit
   and therefore required a license. No secret was reported.
-- CI_RERUN
+- Run **#46293512823** on `eb151d5` (docs-only on top of `f3e31b3`, same
+  code and tests): all four jobs — `Quality (Python 3.12)`, `Quality (Python
+  3.14)`, `Secret scan`, `Dependency inventory` — **success** (verified via
+  GitHub API). The secret scan on the same tree is therefore green.
 
 Status remains **WAITING_INDEPENDENT_REVIEW**: an independent re-check of
 `f3e31b3` is required; no self-approval, no merge.
