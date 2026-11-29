@@ -320,7 +320,10 @@ are recorded in the next section; ADR-0005 is now Accepted.
   probes reject all three forgeries and accept the untouched suffixes.
 - **Human sign-off (2026-11-29):** repository owner approved P03 ("review
   pass e ADR-005 approvato"): ADR-0005 accepted, P03 **APPROVED**, branch
-  `p03-protocol-sdk` merged into `main`. The implementer did not
-  self-approve.
-- Post-merge gate: `main` must stay green (CI run recorded on the merge
-  commit below).
+  `p03-protocol-sdk` merged into `main` as `c38a3d0` (no force, history
+  preserved). The implementer did not self-approve.
+- Post-merge gate: **main green** — CI run **#46297265208** on merge commit
+  `c38a3d0`: `Quality (Python 3.12)`, `Quality (Python 3.14)`, `Secret scan`,
+  `Dependency inventory` all success (verified via GitHub Actions API);
+  full suite re-run locally on `main`: **351 passed**, ruff lint/format and
+  mypy clean.
