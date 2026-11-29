@@ -109,7 +109,9 @@ comparison above runs in ~15 s total for the three pairings.
   reports `no leaks found`; `tests/test_secrets.py` is green. Conclusion:
   transient infrastructure failure of `gitleaks-action`, **not** a
   finding (the same diff-only docs change contains no candidate secret).
-- Re-run **`46302569571`** on HEAD `2677c18` (empty re-trigger commit):
+- Re-run **`46302569571`** on `2677c18` (empty re-trigger commit):
+  conclusion **success**; all four jobs success, `Secret scan` included.
+- Run **`46303069535`** on HEAD `6193ee6` (this evidence commit):
   conclusion **success**; all four jobs success, `Secret scan` included.
 
 ## Pinned digests
