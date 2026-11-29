@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P04 |
 | Title | Baseline |
-| Status | WAITING_INDEPENDENT_REVIEW |
+| Status | WAITING_INDEPENDENT_REVIEW (reworked after independent review FAIL, B1-RNG/N1/N2) |
 | Depends on | P03 (APPROVED; merged into `main` @ `c38a3d0`, ADR-0005 accepted) |
 | PRD section | docs/PRD.md §4 P04 |
 | Branch | `p04-baseline` |
@@ -24,7 +24,8 @@ seeds.
 
 ## What was implemented
 
-- `src/asso/sdk/baselines.py` — baseline set `asso-baselines-0.1.0`:
+- `src/asso/sdk/baselines.py` — baseline set `asso-baselines-0.2.0`
+  (reworked; RNG `asso-splitmix64-1.0.0`):
   - `RandomAgent` / `random_factory(seed)`: uniform legal play, stream
     derived per `(seed, seat, hand)` by the documented SHA-256 formula
     (`derive_seed`);
@@ -34,19 +35,23 @@ seeds.
     the weight table `CLASSIC_WEIGHTS` (scopa, settebello, cards, denari,
     primiera, move-40 residuals, deposit penalties), tie-break on the
     canonical id;
-  - `BaselineRandom`: fully specified 64-bit LCG (no CPython `random`
-    dependence for pinned digests);
+  - `BaselineRandom`: versioned SplitMix64 stream with unbiased
+    multiply-shift (Lemire 2019) bounded sampling and descending
+    Fisher-Yates (no CPython `random` dependence, no raw low-bit class);
+  - `CLASSIC_WEIGHTS`: read-only `MappingProxyType`; `safe_classic_weights()`
+    returns a mutable copy for experiments;
   - `baseline_factory(name, seed)` registry over `BASELINE_NAMES`.
 - `src/asso/sdk/paired.py` — development paired comparison
-  `asso-paired-dev-0.1.0`: `compare_paired` plays every seeded deal twice
+  `asso-paired-dev-0.2.0`: `compare_paired` plays every seeded deal twice
   (team swap), records `PairedHand` (deal digest, action log, oriented
   points) and `PairedComparison` (wins/draws/losses, mean diff, canonical
   digest). One shared `AgentLifetimeGuard`; every hand re-verified. NOT the
   P10 statistical protocol.
 - `src/asso/sdk/__init__.py` — new exports.
-- Tests: `tests/test_sdk_baselines.py` (25: conformance, seed control,
-  documented heuristic behaviour on crafted positions, pinned stream
-  digests, negatives), `tests/test_sdk_paired.py` (13: pairing, orientation
+- Tests: `tests/test_sdk_baselines.py` (33: conformance, seed control,
+  documented heuristic behaviour on crafted positions, RNG reference
+  vectors and B1 regressions, pinned stream digests, negatives),
+  `tests/test_sdk_paired.py` (13: pairing, orientation
   antisymmetry, reproducibility, pinned pairing digests, statistics
   arithmetic, guard/illegal-agent enforcement), helper
   `tests/baselines_support.py` (crafted valid mid-hand positions through
@@ -90,6 +95,9 @@ seeds.
 
 ## Review
 
-- Status `WAITING_INDEPENDENT_REVIEW` in BACKLOG.md; no merge before an
-  independent review PASS and, since ADR-0006 freezes contracts, human
-  sign-off. The implementer does not self-approve.
+- Independent review `docs/review/P04-baseline.md`: **FAIL** (blocking B1
+  RNG low-bit cycle; notes N1, N2). Rework `3407334` corrects all three;
+  suite `397 passed`; all digests regenerated. Status stays
+  `WAITING_INDEPENDENT_REVIEW` pending an independent re-check. No merge
+  before a PASS and, since ADR-0006 freezes contracts, human sign-off. The
+  implementer does not self-approve.

@@ -69,7 +69,7 @@ green. **Human sign-off 2026-11-29 ("review pass e ADR-005 approvato")**:
 ADR-0005 accepted, P03 **APPROVED**; merge `p03-protocol-sdk` → `main`.
 
 Note P04 (2026-11-29): baselines implemented on branch `p04-baseline` (code
-commit `f3e6cc5`): `asso-baselines-0.1.0` (Random seed-controlled per
+commit `f3e6cc5`; rework `3407334` after review FAIL): `asso-baselines-0.1.0` (Random seed-controlled per
 seat/hand, Greedy material ranking, Classic weighted one-ply heuristic with
 the frozen `CLASSIC_WEIGHTS` table) and the development paired comparison
 `asso-paired-dev-0.1.0` (`compare_paired`: same deal played with team swap,
@@ -87,3 +87,16 @@ recorded as transient, not a finding. ADR-0006 (Proposed) freezes the
 baseline contracts, so this step needs independent review PASS **and human
 sign-off** before merge. Status **WAITING_INDEPENDENT_REVIEW**; the
 implementer does not self-approve.
+Independent review 2026-11-29: **FAIL** — blocking B1 (unmixed 64-bit LCG
+low bits: `% 2` alternated on every draw for every seed, only 12/24
+four-card permutations reachable, 16/4096 dealt first slots for one card)
+plus notes N1 (mutable `CLASSIC_WEIGHTS`) and N2 (stale CI wording).
+Rework `3407334`: versioned SplitMix64 stream (`asso-splitmix64-1.0.0`)
+with unbiased multiply-shift (Lemire) bounded sampling; `BASELINES_VERSION`
+→ `asso-baselines-0.2.0`, `COMPARISON_VERSION` → `asso-paired-dev-0.2.0`;
+all digests regenerated; read-only weights + `safe_classic_weights()`; CI
+wording refreshed; 8 new regression tests (24/24 permutations, no forced
+alternation over 1000 seeds / 200 agent seeds, first-slot distribution +
+pinned counts digest, RNG reference vectors). Suite `397 passed`, lint,
+format and mypy green. Status stays **WAITING_INDEPENDENT_REVIEW** pending
+an independent re-check; ADR-0006 remains **Proposed**.
