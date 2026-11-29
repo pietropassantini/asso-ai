@@ -358,6 +358,21 @@ def test_randrange_is_unbiased_and_well_bounded() -> None:
     assert max(values.values()) <= 3, max(values.values())
 
 
+def test_randrange_documents_and_enforces_its_domain() -> None:
+    """The 64-bit stream cannot cover more than 2**64 outcomes uniformly."""
+    biggest = 1 << 64
+    rng = BaselineRandom(0)
+    values = [rng.randrange(biggest) for _ in range(3)]
+    assert all(isinstance(value, int) and 0 <= value < biggest for value in values)
+    # stop == 2**64 is the identity map on the mixed output (threshold 0).
+    rng = BaselineRandom(0)
+    reference = BaselineRandom(0)
+    assert [rng.randrange(biggest) for _ in range(3)] == [reference.next_u64() for _ in range(3)]
+    for bound in (biggest + 1, 2**80):
+        with pytest.raises(ValueError, match="2\*\*64"):
+            BaselineRandom(0).randrange(bound)
+
+
 def test_seeds_are_masked_to_64_bits() -> None:
     huge = (1 << 64) + 5
     assert [BaselineRandom(huge).next_u64() for _ in range(3)] == [

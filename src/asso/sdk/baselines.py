@@ -111,7 +111,10 @@ class BaselineRandom:
        return its high 64 bits, retrying only when the low 64 bits fall
        below ``(2**64 - n) % n``. The result depends on the top bits of
        the mixed output, never on a raw low-bit class, and the acceptance
-       probability for every residue is exactly ``floor(2**64 / n)``:
+       probability for every residue is exactly ``floor(2**64 / n)``. The
+       documented domain is ``1 <= n <= 2**64``; larger bounds raise
+       ``ValueError`` (a 64-bit stream cannot cover more outcomes
+       uniformly);
     3. `shuffle` is a descending Fisher-Yates shuffle driven by
        `randrange`.
 
@@ -142,11 +145,28 @@ class BaselineRandom:
         return value ^ (value >> 31)
 
     def randrange(self, stop: int) -> int:
-        """Unbiased integer in ``[0, stop)`` (Lemire multiply-shift sampling)."""
+        """Unbiased integer in ``[0, stop)`` (Lemire multiply-shift sampling).
+
+        Domain: ``1 <= stop <= 2**64``.
+
+        Explicit limit: a bound above ``2**64`` is **rejected** with
+        ``ValueError``. With only ``2**64`` possible draws, more outcomes
+        than inputs can never be reached uniformly, and the multiply-shift
+        recurrence (``product & MASK >= (2**64 - stop) % stop``) would stop
+        being a valid rejection test; silently truncating or looping would
+        hide the mistake. Every baseline call site is far below the bound
+        (deliveries use at most 40), so the limit is documentation plus an
+        explicit guard, not a practical restriction.
+        """
         if not isinstance(stop, int) or isinstance(stop, bool):
             raise TypeError(f"stop must be an integer, got {stop!r}")
         if stop <= 0:
             raise ValueError("stop must be positive")
+        if stop > (1 << 64):
+            raise ValueError(
+                f"stop must be <= 2**64 ({1 << 64}), got {stop}: "
+                "a 64-bit stream cannot sample more outcomes uniformly"
+            )
         threshold = ((1 << 64) - stop) % stop
         while True:
             product = self.next_u64() * stop
