@@ -208,9 +208,11 @@ self-approval). CP02 evidence above (10.000 deals, 40 moves, replay identity,
   N1-N8; rework `dba8ee9` resolved N1-N7 (see above).
 - **Human sign-off (2026-11-29):** repository owner approved P02
   ("Ok P02 Approvato"): ADR-0004 accepted, P02 **APPROVED**, branch
-  `p02-engine` merged into `main`. The implementer did not self-approve.
-- Post-merge gate: `main` must stay green (CI run recorded on the merge
-  commit).
+  `p02-engine` merged into `main` as merge commit **`b7e2b5a`**. The
+  implementer did not self-approve.
+- **Post-merge gate:** CI run **#46287992773** on `main` / `b7e2b5a`:
+  conclusion **success** (Quality 3.12, Quality 3.14, Secret scan,
+  Dependency inventory).
 
 ## Not done
 
