@@ -1,111 +1,554 @@
 {
-  "fixture_version": "scopone-0.1.0-draft",
+  "fixture_version": "scopone-0.2.0-draft",
   "status": "DRAFT",
-  "description": "Fixture manuali P01: approvazione esperto richiesta prima del congelamento (rules_version).",
+  "rules_version": "scopone-0.1.0-draft",
+  "description": "Fixture manuali P01 per lo Scopone scientifico (docs/rules/001-scopone-rules.md). Snapshot di stato consistenti: ogni fixture partiziona esattamente le 40 carte uniche tra mani, tavolo e pile, e la dimensione delle mani e' coerente con move_number. Attese machine-checkable. Approvazione esperto richiesta prima del congelamento di rules_version (CP01).",
+  "card_id_contract": {
+    "suits": {"D": "Denari", "C": "Coppe", "S": "Spade", "B": "Bastoni"},
+    "ranks": ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
+    "capture_values": {"A": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10},
+    "examples": {"7D": "sette di denari", "AC": "asso di coppe", "8S": "fante di spade", "10B": "re di bastoni"}
+  },
   "fixtures": [
     {
       "id": "FIX-001",
-      "title": "Prese multiple consecutive di una squadra",
+      "title": "Prese multiple consecutive di una squadra e raccolta residue",
       "category": "multiple_captures",
       "status": "DRAFT",
-      "hands": {
-        "pos1": ["Spazi 10", "Spazi 5", "Cuori 10", "Fiori 10", "Quadri 10", "Spazi 2", "Cuori 2", "Fiori 2", "Quadri 2", "Spazi 3"],
-        "pos2": ["Spazi 2", "Cuori 3", "Fiori 3", "Quadri 3", "Spazi 4", "Cuori 4", "Fiori 4", "Quadri 4", "Spazi 5", "Cuori 5"],
-        "pos3": ["Spazi 6", "Cuori 6", "Fiori 6", "Quadri 6", "Spazi 7", "Cuori 7", "Fiori 7", "Quadri 7", "Spazi 8", "Cuori 8"],
-        "pos4": ["Spazi 9", "Cuori 9", "Fiori 9", "Quadri 9", "Spazi 2", "Cuori 2", "Fiori 2", "Quadri 2", "Assi Spazi", "Assi Cuori"]
-      },
-      "expected": {
-        "captures": "pos1 vinca la maggior parte delle prese e pos1 è la prima presa vincendo",
-        "notes": "Sottomissione intenzionale: manuali, da approvare"
-      },
       "rules_version": "scopone-0.1.0-draft",
-      "owner": "expert-approval-pending"
+      "approved_by": null,
+      "approved_at": null,
+      "summary": "La squadra A cattura tre volte (pari valore, pari valore, combinazione 2+3) e riceve le residue a fine smazzata; nessuna scopa.",
+      "initial": {
+        "dealer": 4,
+        "hand_number": 1,
+        "turn": 1,
+        "move_number": 33,
+        "game_points": {"team_a": 0, "team_b": 0},
+        "hands": {
+          "pos1": ["6S", "5C"],
+          "pos2": ["2D", "8C"],
+          "pos3": ["4D", "7B"],
+          "pos4": ["3S", "2B"]
+        },
+        "table": ["4C", "6C", "9B"],
+        "captured": {
+          "team_a": ["AD", "3D", "5D", "7D", "8D", "10D", "2C", "3C", "AS", "2S", "4S", "5S", "AB", "3B"],
+          "team_b": ["6D", "9D", "AC", "7C", "9C", "10C", "7S", "8S", "9S", "10S", "4B", "5B", "6B", "8B", "10B"]
+        },
+        "scope": {"team_a": 0, "team_b": 0},
+        "last_capturing_team": "team_a"
+      },
+      "moves": [
+        {"move": 33, "pos": 1, "card": "6S", "capture": ["6C"]},
+        {"move": 34, "pos": 2, "card": "2D", "capture": []},
+        {"move": 35, "pos": 3, "card": "4D", "capture": ["4C"]},
+        {"move": 36, "pos": 4, "card": "3S", "capture": []},
+        {"move": 37, "pos": 1, "card": "5C", "capture": ["2D", "3S"]},
+        {"move": 38, "pos": 2, "card": "8C", "capture": []},
+        {"move": 39, "pos": 3, "card": "7B", "capture": []},
+        {"move": 40, "pos": 4, "card": "2B", "capture": []}
+      ],
+      "expected": {
+        "events": [
+          {"move": 33, "capture": true, "scopa": false, "table_after": ["4C", "9B"], "captured_by": "team_a"},
+          {"move": 34, "capture": false, "scopa": false, "table_after": ["4C", "9B", "2D"], "captured_by": null},
+          {"move": 35, "capture": true, "scopa": false, "table_after": ["9B", "2D"], "captured_by": "team_a"},
+          {"move": 36, "capture": false, "scopa": false, "table_after": ["9B", "2D", "3S"], "captured_by": null},
+          {"move": 37, "capture": true, "scopa": false, "table_after": ["9B"], "captured_by": "team_a"},
+          {"move": 38, "capture": false, "scopa": false, "table_after": ["9B", "8C"], "captured_by": null},
+          {"move": 39, "capture": false, "scopa": false, "table_after": ["9B", "8C", "7B"], "captured_by": null},
+          {"move": 40, "capture": false, "scopa": false, "table_after": ["9B", "8C", "7B", "2B"], "captured_by": null}
+        ],
+        "final": {
+          "hand_over": true,
+          "turn": null,
+          "move_number": 41,
+          "table": [],
+          "residual_cards": ["9B", "8C", "7B", "2B"],
+          "residuals_to": "team_a",
+          "captured": {
+            "team_a": ["2B", "2C", "2D", "2S", "3B", "3C", "3D", "3S", "4C", "4D", "4S", "5C", "5D", "5S", "6C", "6S", "7B", "7D", "8C", "8D", "9B", "10D", "AB", "AD", "AS"],
+            "team_b": ["4B", "5B", "6B", "6D", "7C", "7S", "8B", "8S", "9C", "9D", "9S", "10B", "10C", "10S", "AC"]
+          },
+          "scope": {"team_a": 0, "team_b": 0},
+          "last_capturing_team": "team_a"
+        },
+        "hand_score": {
+          "carte": {"team_a": 25, "team_b": 15, "point_to": "team_a"},
+          "denari": {"team_a": 8, "team_b": 2, "point_to": "team_a"},
+          "settebello": "team_a",
+          "primiera": {"team_a": 78, "team_b": 78, "point_to": null},
+          "scope_points": {"team_a": 0, "team_b": 0},
+          "hand_points": {"team_a": 3, "team_b": 0},
+          "game_points_after": {"team_a": 3, "team_b": 0},
+          "match_over": false,
+          "reason": "below_target"
+        }
+      }
     },
     {
       "id": "FIX-002",
-      "title": "Presa di pari valore — prevalenza temporale",
+      "title": "Priorita della presa di pari valore sulla combinazione a somma",
       "category": "equal_value_priority",
       "status": "DRAFT",
-      "hands": {
-        "pos1": ["Spazi 10"],
-        "pos2": ["Spazi 10"],
-        "pos3": ["Cuori 2"],
-        "pos4": ["Fiori 2"]
-      },
-      "trick_input": ["Spazi 10", "Spazi 10", "Cuori 2", "Fiori 2"],
-      "trick_led_suit": "Spazi",
-      "expected": {
-        "winner": "pos1",
-        "notes": "pos1 gioca prima della pari valore; prevalenza temporale"
-      },
       "rules_version": "scopone-0.1.0-draft",
-      "owner": "expert-approval-pending"
+      "approved_by": null,
+      "approved_at": null,
+      "summary": "pos1 gioca 7D con 7B sul tavolo e con la somma 3+4 disponibile: deve catturare 7B; la combinazione e la deposizione sono illegali.",
+      "initial": {
+        "dealer": 4,
+        "hand_number": 1,
+        "turn": 1,
+        "move_number": 33,
+        "game_points": {"team_a": 0, "team_b": 0},
+        "hands": {
+          "pos1": ["7D", "5B"],
+          "pos2": ["10C", "2C"],
+          "pos3": ["8B", "9C"],
+          "pos4": ["AC", "8D"]
+        },
+        "table": ["7B", "3C", "4S"],
+        "captured": {
+          "team_a": ["AD", "2D", "3D", "4D", "9D", "4C", "5C", "6C", "AS", "2S", "3S", "5S", "6S", "7S", "AB", "2B"],
+          "team_b": ["5D", "6D", "10D", "7C", "8C", "8S", "9S", "10S", "3B", "4B", "6B", "9B", "10B"]
+        },
+        "scope": {"team_a": 0, "team_b": 0},
+        "last_capturing_team": "team_a"
+      },
+      "moves": [
+        {"move": 33, "pos": 1, "card": "7D", "capture": ["7B"]},
+        {"move": 34, "pos": 2, "card": "2C", "capture": []},
+        {"move": 35, "pos": 3, "card": "8B", "capture": []},
+        {"move": 36, "pos": 4, "card": "8D", "capture": ["8B"]}
+      ],
+      "expected": {
+        "legal_actions": {
+          "move": 33,
+          "for_card": "7D",
+          "actions": [{"card": "7D", "capture": ["7B"]}],
+          "forbidden": [{"card": "7D", "capture": ["3C", "4S"]}, {"card": "7D", "capture": []}]
+        },
+        "events": [
+          {"move": 33, "capture": true, "scopa": false, "table_after": ["3C", "4S"], "captured_by": "team_a"},
+          {"move": 34, "capture": false, "scopa": false, "table_after": ["3C", "4S", "2C"], "captured_by": null},
+          {"move": 35, "capture": false, "scopa": false, "table_after": ["3C", "4S", "2C", "8B"], "captured_by": null},
+          {"move": 36, "capture": true, "scopa": false, "table_after": ["3C", "4S", "2C"], "captured_by": "team_b"}
+        ],
+        "final": {
+          "hand_over": false,
+          "turn": 1,
+          "move_number": 37,
+          "table": ["3C", "4S", "2C"],
+          "residual_cards": [],
+          "residuals_to": null,
+          "captured": {
+            "team_a": ["2B", "2D", "2S", "3D", "3S", "4C", "4D", "5C", "5S", "6C", "6S", "7B", "7D", "7S", "9D", "AB", "AD", "AS"],
+            "team_b": ["3B", "4B", "5D", "6B", "6D", "7C", "8B", "8C", "8D", "8S", "9B", "9S", "10B", "10D", "10S"]
+          },
+          "scope": {"team_a": 0, "team_b": 0},
+          "last_capturing_team": "team_b"
+        }
+      }
     },
     {
       "id": "FIX-003",
-      "title": "Primiera — bonus +5 alla squadra della prima presa",
-      "category": "primiera",
+      "title": "Combinazioni a somma: scelta tra combinazione di due e di tre carte",
+      "category": "combination",
       "status": "DRAFT",
-      "trick_input": ["Spazi 10", "Cuori 2", "Fiori 2", "Quadri 2"],
-      "trick_led_suit": "Spazi",
-      "expected": {
-        "winner": "pos1",
-        "team_bonus_first_captured_by": "team(1,3)",
-        "bonus_points": 5
-      },
       "rules_version": "scopone-0.1.0-draft",
-      "owner": "expert-approval-pending"
+      "approved_by": null,
+      "approved_at": null,
+      "summary": "pos1 gioca 10D: sul tavolo 3+4+5+2+6; combinazioni possibili 4+6 e 2+3+5, entrambe legali, la deposizione e' illegale; la fixture sceglie la combinazione di tre carte.",
+      "initial": {
+        "dealer": 4,
+        "hand_number": 1,
+        "turn": 1,
+        "move_number": 33,
+        "game_points": {"team_a": 0, "team_b": 0},
+        "hands": {
+          "pos1": ["10D", "9C"],
+          "pos2": ["7S", "8B"],
+          "pos3": ["AB", "4B"],
+          "pos4": ["6S", "10C"]
+        },
+        "table": ["3C", "4S", "5B", "2C", "6D"],
+        "captured": {
+          "team_a": ["AD", "2D", "3D", "7D", "8D", "4C", "5C", "6C", "AS", "2S", "3S", "5S", "2B", "3B"],
+          "team_b": ["AC", "4D", "5D", "9D", "7C", "8C", "8S", "9S", "10S", "6B", "7B", "9B", "10B"]
+        },
+        "scope": {"team_a": 0, "team_b": 0},
+        "last_capturing_team": "team_b"
+      },
+      "moves": [
+        {"move": 33, "pos": 1, "card": "10D", "capture": ["2C", "3C", "5B"]},
+        {"move": 34, "pos": 2, "card": "7S", "capture": []},
+        {"move": 35, "pos": 3, "card": "AB", "capture": []},
+        {"move": 36, "pos": 4, "card": "6S", "capture": ["6D"]},
+        {"move": 37, "pos": 1, "card": "9C", "capture": []}
+      ],
+      "expected": {
+        "legal_actions": {
+          "move": 33,
+          "for_card": "10D",
+          "actions": [{"card": "10D", "capture": ["4S", "6D"]}, {"card": "10D", "capture": ["2C", "3C", "5B"]}],
+          "forbidden": [{"card": "10D", "capture": []}]
+        },
+        "events": [
+          {"move": 33, "capture": true, "scopa": false, "table_after": ["4S", "6D"], "captured_by": "team_a"},
+          {"move": 34, "capture": false, "scopa": false, "table_after": ["4S", "6D", "7S"], "captured_by": null},
+          {"move": 35, "capture": false, "scopa": false, "table_after": ["4S", "6D", "7S", "AB"], "captured_by": null},
+          {"move": 36, "capture": true, "scopa": false, "table_after": ["4S", "7S", "AB"], "captured_by": "team_b"},
+          {"move": 37, "capture": false, "scopa": false, "table_after": ["4S", "7S", "AB", "9C"], "captured_by": null}
+        ],
+        "final": {
+          "hand_over": false,
+          "turn": 2,
+          "move_number": 38,
+          "table": ["4S", "7S", "AB", "9C"],
+          "residual_cards": [],
+          "residuals_to": null,
+          "captured": {
+            "team_a": ["2B", "2C", "2D", "2S", "3B", "3C", "3D", "3S", "4C", "5B", "5C", "5S", "6C", "7D", "8D", "10D", "AD", "AS"],
+            "team_b": ["4D", "5D", "6B", "6D", "6S", "7B", "7C", "8C", "8S", "9B", "9D", "9S", "10B", "10S", "AC"]
+          },
+          "scope": {"team_a": 0, "team_b": 0},
+          "last_capturing_team": "team_b"
+        }
+      }
     },
     {
       "id": "FIX-004",
-      "title": "Ultima mossa — presa n°10 e fine smazzata",
-      "category": "last_move",
+      "title": "Scope: catture che svuotano il tavolo valgono 1 punto ciascuna",
+      "category": "scopa",
       "status": "DRAFT",
-      "hands": {
-        "pos1": ["Spazi 2"],
-        "pos2": ["Cuori 2"],
-        "pos3": ["Fiori 2"],
-        "pos4": ["Quadri 2"]
-      },
-      "expected": {
-        "last_trick_complete": true,
-        "tricks_after_last": 10,
-        "no_further_legal_moves": true
-      },
       "rules_version": "scopone-0.1.0-draft",
-      "owner": "expert-approval-pending"
+      "approved_by": null,
+      "approved_at": null,
+      "summary": "Una scopa a meta' smazzata per squadra (7D=4+3 e 10D=6+4) e raccolta delle residue da parte dell'ultima squadra che ha catturato.",
+      "initial": {
+        "dealer": 4,
+        "hand_number": 1,
+        "turn": 1,
+        "move_number": 33,
+        "game_points": {"team_a": 0, "team_b": 0},
+        "hands": {
+          "pos1": ["7D", "9B"],
+          "pos2": ["6C", "2C"],
+          "pos3": ["4B", "8C"],
+          "pos4": ["10D", "5B"]
+        },
+        "table": ["4C", "3S"],
+        "captured": {
+          "team_a": ["AD", "2D", "3D", "8D", "3C", "5C", "7C", "AS", "2S", "4S", "5S", "AB", "6B", "7B"],
+          "team_b": ["4D", "5D", "6D", "9D", "AC", "9C", "10C", "6S", "7S", "8S", "9S", "10S", "2B", "3B", "8B", "10B"]
+        },
+        "scope": {"team_a": 0, "team_b": 0},
+        "last_capturing_team": "team_a"
+      },
+      "moves": [
+        {"move": 33, "pos": 1, "card": "7D", "capture": ["4C", "3S"]},
+        {"move": 34, "pos": 2, "card": "6C", "capture": []},
+        {"move": 35, "pos": 3, "card": "4B", "capture": []},
+        {"move": 36, "pos": 4, "card": "10D", "capture": ["6C", "4B"]},
+        {"move": 37, "pos": 1, "card": "9B", "capture": []},
+        {"move": 38, "pos": 2, "card": "2C", "capture": []},
+        {"move": 39, "pos": 3, "card": "8C", "capture": []},
+        {"move": 40, "pos": 4, "card": "5B", "capture": []}
+      ],
+      "expected": {
+        "events": [
+          {"move": 33, "capture": true, "scopa": true, "table_after": [], "captured_by": "team_a"},
+          {"move": 34, "capture": false, "scopa": false, "table_after": ["6C"], "captured_by": null},
+          {"move": 35, "capture": false, "scopa": false, "table_after": ["6C", "4B"], "captured_by": null},
+          {"move": 36, "capture": true, "scopa": true, "table_after": [], "captured_by": "team_b"},
+          {"move": 37, "capture": false, "scopa": false, "table_after": ["9B"], "captured_by": null},
+          {"move": 38, "capture": false, "scopa": false, "table_after": ["9B", "2C"], "captured_by": null},
+          {"move": 39, "capture": false, "scopa": false, "table_after": ["9B", "2C", "8C"], "captured_by": null},
+          {"move": 40, "capture": false, "scopa": false, "table_after": ["9B", "2C", "8C", "5B"], "captured_by": null}
+        ],
+        "final": {
+          "hand_over": true,
+          "turn": null,
+          "move_number": 41,
+          "table": [],
+          "residual_cards": ["9B", "2C", "8C", "5B"],
+          "residuals_to": "team_b",
+          "captured": {
+            "team_a": ["2D", "2S", "3C", "3D", "3S", "4C", "4S", "5C", "5S", "6B", "7B", "7C", "7D", "8D", "AB", "AD", "AS"],
+            "team_b": ["2B", "2C", "3B", "4B", "4D", "5B", "5D", "6C", "6D", "6S", "7S", "8B", "8C", "8S", "9B", "9C", "9D", "9S", "10B", "10C", "10D", "10S", "AC"]
+          },
+          "scope": {"team_a": 1, "team_b": 1},
+          "last_capturing_team": "team_b"
+        },
+        "hand_score": {
+          "carte": {"team_a": 17, "team_b": 23, "point_to": "team_b"},
+          "denari": {"team_a": 5, "team_b": 5, "point_to": null},
+          "settebello": "team_a",
+          "primiera": {"team_a": 79, "team_b": 72, "point_to": "team_a"},
+          "scope_points": {"team_a": 1, "team_b": 1},
+          "hand_points": {"team_a": 3, "team_b": 2},
+          "game_points_after": {"team_a": 3, "team_b": 2},
+          "match_over": false,
+          "reason": "below_target"
+        }
+      }
     },
     {
       "id": "FIX-005",
-      "title": "Pareggio tra squadre",
-      "category": "tie",
+      "title": "Ultima mossa: la cattura che svuota il tavolo alla mossa 40 non vale scopa",
+      "category": "last_move",
       "status": "DRAFT",
-      "hands": {
-        "pos1": ["Spazi 2"],
-        "pos2": ["Spazi 2"],
-        "pos3": ["Spazi 2"],
-        "pos4": ["Spazi 2"]
-      },
-      "expected": {
-        "total_team_a": "equal_to_total_team_b",
-        "smazzata_score": 0,
-        "result": "pareggio"
-      },
       "rules_version": "scopone-0.1.0-draft",
-      "owner": "expert-approval-pending"
+      "approved_by": null,
+      "approved_at": null,
+      "summary": "Scope finali: 9D alla mossa 40 cattura 3+4+2 (somma 9) e svuota il tavolo, ma non assegna alcun punto scope; nessuna carta residua.",
+      "initial": {
+        "dealer": 4,
+        "hand_number": 1,
+        "turn": 1,
+        "move_number": 37,
+        "game_points": {"team_a": 0, "team_b": 0},
+        "hands": {
+          "pos1": ["9B"],
+          "pos2": ["9C"],
+          "pos3": ["2D"],
+          "pos4": ["9D"]
+        },
+        "table": ["3C", "4S"],
+        "captured": {
+          "team_a": ["AD", "3D", "5D", "7D", "8D", "4C", "6C", "10C", "AS", "2S", "3S", "5S", "6S", "AB", "2B", "3B", "4B"],
+          "team_b": ["4D", "6D", "10D", "AC", "2C", "5C", "7C", "8C", "7S", "8S", "9S", "10S", "5B", "6B", "7B", "8B", "10B"]
+        },
+        "scope": {"team_a": 0, "team_b": 0},
+        "last_capturing_team": "team_a"
+      },
+      "moves": [
+        {"move": 37, "pos": 1, "card": "9B", "capture": []},
+        {"move": 38, "pos": 2, "card": "9C", "capture": ["9B"]},
+        {"move": 39, "pos": 3, "card": "2D", "capture": []},
+        {"move": 40, "pos": 4, "card": "9D", "capture": ["3C", "4S", "2D"]}
+      ],
+      "expected": {
+        "events": [
+          {"move": 37, "capture": false, "scopa": false, "table_after": ["3C", "4S", "9B"], "captured_by": null},
+          {"move": 38, "capture": true, "scopa": false, "table_after": ["3C", "4S"], "captured_by": "team_b"},
+          {"move": 39, "capture": false, "scopa": false, "table_after": ["3C", "4S", "2D"], "captured_by": null},
+          {"move": 40, "capture": true, "scopa": false, "table_after": [], "captured_by": "team_b"}
+        ],
+        "final": {
+          "hand_over": true,
+          "turn": null,
+          "move_number": 41,
+          "table": [],
+          "residual_cards": [],
+          "residuals_to": null,
+          "captured": {
+            "team_a": ["2B", "2S", "3B", "3D", "3S", "4B", "4C", "5D", "5S", "6C", "6S", "7D", "8D", "10C", "AB", "AD", "AS"],
+            "team_b": ["2C", "2D", "3C", "4D", "4S", "5B", "5C", "6B", "6D", "7B", "7C", "7S", "8B", "8C", "8S", "9B", "9C", "9D", "9S", "10B", "10D", "10S", "AC"]
+          },
+          "scope": {"team_a": 0, "team_b": 0},
+          "last_capturing_team": "team_b"
+        },
+        "hand_score": {
+          "carte": {"team_a": 17, "team_b": 23, "point_to": "team_b"},
+          "denari": {"team_a": 5, "team_b": 5, "point_to": null},
+          "settebello": "team_a",
+          "primiera": {"team_a": 73, "team_b": 81, "point_to": "team_b"},
+          "scope_points": {"team_a": 0, "team_b": 0},
+          "hand_points": {"team_a": 1, "team_b": 2},
+          "game_points_after": {"team_a": 1, "team_b": 2},
+          "match_over": false,
+          "reason": "below_target"
+        }
+      }
     },
     {
       "id": "FIX-006",
-      "title": "Carte residue — nessuna residue al termine smazzata",
+      "title": "Carte residue: a fine smazzata vanno alla squadra dell'ultima presa",
       "category": "residue",
       "status": "DRAFT",
-      "expected": {
-        "remaining_cards_after_smazzata": 0,
-        "total_cards_captured": 40,
-        "total_tricks": 10
-      },
       "rules_version": "scopone-0.1.0-draft",
-      "owner": "expert-approval-pending"
+      "approved_by": null,
+      "approved_at": null,
+      "summary": "L'ultima mossa deposita (nessuna cattura possibile); le quattro carte residue sul tavolo vanno alla squadra dell'ultima presa (mossa 38) senza punto scope.",
+      "initial": {
+        "dealer": 4,
+        "hand_number": 1,
+        "turn": 1,
+        "move_number": 37,
+        "game_points": {"team_a": 0, "team_b": 0},
+        "hands": {
+          "pos1": ["9B"],
+          "pos2": ["9C"],
+          "pos3": ["9D"],
+          "pos4": ["AB"]
+        },
+        "table": ["3C", "4S"],
+        "captured": {
+          "team_a": ["AD", "2D", "4D", "6D", "8D", "10D", "4C", "7C", "10C", "6S", "7S", "8S", "9S", "10S", "2B", "3B", "4B", "5B"],
+          "team_b": ["3D", "5D", "7D", "AC", "2C", "5C", "6C", "8C", "AS", "2S", "3S", "5S", "6B", "7B", "8B", "10B"]
+        },
+        "scope": {"team_a": 0, "team_b": 0},
+        "last_capturing_team": "team_a"
+      },
+      "moves": [
+        {"move": 37, "pos": 1, "card": "9B", "capture": []},
+        {"move": 38, "pos": 2, "card": "9C", "capture": ["9B"]},
+        {"move": 39, "pos": 3, "card": "9D", "capture": []},
+        {"move": 40, "pos": 4, "card": "AB", "capture": []}
+      ],
+      "expected": {
+        "events": [
+          {"move": 37, "capture": false, "scopa": false, "table_after": ["3C", "4S", "9B"], "captured_by": null},
+          {"move": 38, "capture": true, "scopa": false, "table_after": ["3C", "4S"], "captured_by": "team_b"},
+          {"move": 39, "capture": false, "scopa": false, "table_after": ["3C", "4S", "9D"], "captured_by": null},
+          {"move": 40, "capture": false, "scopa": false, "table_after": ["3C", "4S", "9D", "AB"], "captured_by": null}
+        ],
+        "final": {
+          "hand_over": true,
+          "turn": null,
+          "move_number": 41,
+          "table": [],
+          "residual_cards": ["3C", "4S", "9D", "AB"],
+          "residuals_to": "team_b",
+          "captured": {
+            "team_a": ["2B", "2D", "3B", "4B", "4C", "4D", "5B", "6D", "6S", "7C", "7S", "8D", "8S", "9S", "10C", "10D", "10S", "AD"],
+            "team_b": ["2C", "2S", "3C", "3D", "3S", "4S", "5C", "5D", "5S", "6B", "6C", "7B", "7D", "8B", "8C", "9B", "9C", "9D", "10B", "AB", "AC", "AS"]
+          },
+          "scope": {"team_a": 0, "team_b": 0},
+          "last_capturing_team": "team_b"
+        },
+        "hand_score": {
+          "carte": {"team_a": 18, "team_b": 22, "point_to": "team_b"},
+          "denari": {"team_a": 6, "team_b": 4, "point_to": "team_a"},
+          "settebello": "team_b",
+          "primiera": {"team_a": 75, "team_b": 76, "point_to": "team_b"},
+          "scope_points": {"team_a": 0, "team_b": 0},
+          "hand_points": {"team_a": 1, "team_b": 3},
+          "game_points_after": {"team_a": 1, "team_b": 3},
+          "match_over": false,
+          "reason": "below_target"
+        }
+      }
+    },
+    {
+      "id": "FIX-007",
+      "title": "Primiera: calcolo con seme mancante (0) e confronto",
+      "category": "primiera",
+      "status": "DRAFT",
+      "rules_version": "scopone-0.1.0-draft",
+      "approved_by": null,
+      "approved_at": null,
+      "summary": "Smazzata completata (stato finale): squadra A senza bastoni (primiera 21+21+18+0=60), squadra B con 7 di coppe, spade e bastoni (18+18+21+21=78); il punto va a B. Carte 20-20: nessun punto.",
+      "initial": {
+        "dealer": 1,
+        "hand_number": 6,
+        "turn": null,
+        "move_number": 41,
+        "game_points": {"team_a": 5, "team_b": 5},
+        "hands": {
+          "pos1": [],
+          "pos2": [],
+          "pos3": [],
+          "pos4": []
+        },
+        "table": [],
+        "captured": {
+          "team_a": ["2D", "3D", "5D", "7D", "8D", "10D", "2C", "4C", "5C", "7C", "9C", "10C", "2S", "3S", "4S", "5S", "6S", "8S", "9S", "10S"],
+          "team_b": ["AD", "4D", "6D", "9D", "AC", "3C", "6C", "8C", "AS", "7S", "AB", "2B", "3B", "4B", "5B", "6B", "7B", "8B", "9B", "10B"]
+        },
+        "scope": {"team_a": 1, "team_b": 0},
+        "last_capturing_team": "team_a"
+      },
+      "moves": [],
+      "expected": {
+        "events": [],
+        "final": {
+          "hand_over": true,
+          "turn": null,
+          "move_number": 41,
+          "table": [],
+          "residual_cards": [],
+          "residuals_to": null,
+          "captured": {
+            "team_a": ["10C", "10D", "10S", "2C", "2D", "2S", "3D", "3S", "4C", "4S", "5C", "5D", "5S", "6S", "7C", "7D", "8D", "8S", "9C", "9S"],
+            "team_b": ["2B", "3B", "3C", "4B", "4D", "5B", "6B", "6C", "6D", "7B", "7S", "8B", "8C", "9B", "9D", "10B", "AB", "AC", "AD", "AS"]
+          },
+          "scope": {"team_a": 1, "team_b": 0},
+          "last_capturing_team": "team_a"
+        },
+        "hand_score": {
+          "carte": {"team_a": 20, "team_b": 20, "point_to": null},
+          "denari": {"team_a": 6, "team_b": 4, "point_to": "team_a"},
+          "settebello": "team_a",
+          "primiera": {"team_a": 60, "team_b": 78, "point_to": "team_b"},
+          "scope_points": {"team_a": 1, "team_b": 0},
+          "hand_points": {"team_a": 3, "team_b": 1},
+          "game_points_after": {"team_a": 8, "team_b": 6},
+          "match_over": false,
+          "reason": "below_target"
+        }
+      }
+    },
+    {
+      "id": "FIX-008",
+      "title": "Pareggio di smazzata e pareggio a target: la partita continua",
+      "category": "tie",
+      "status": "DRAFT",
+      "rules_version": "scopone-0.1.0-draft",
+      "approved_by": null,
+      "approved_at": null,
+      "summary": "Smazzata completata con punti 2-2 (carte e settebello ad A, denari e primiera a B): pareggio. Punti partita 20-20: entrambe le squadre raggiungono il target 21 e restano in parita', quindi si continua a oltranza.",
+      "initial": {
+        "dealer": 2,
+        "hand_number": 11,
+        "turn": null,
+        "move_number": 41,
+        "game_points": {"team_a": 20, "team_b": 20},
+        "hands": {
+          "pos1": [],
+          "pos2": [],
+          "pos3": [],
+          "pos4": []
+        },
+        "table": [],
+        "captured": {
+          "team_a": ["2D", "3D", "4D", "7D", "2C", "3C", "4C", "5C", "6C", "2S", "3S", "4S", "5S", "6S", "8S", "2B", "3B", "4B", "5B", "6B", "8B"],
+          "team_b": ["AD", "5D", "6D", "8D", "9D", "10D", "AC", "7C", "8C", "9C", "10C", "AS", "7S", "9S", "10S", "AB", "7B", "9B", "10B"]
+        },
+        "scope": {"team_a": 0, "team_b": 0},
+        "last_capturing_team": "team_a"
+      },
+      "moves": [],
+      "expected": {
+        "events": [],
+        "final": {
+          "hand_over": true,
+          "turn": null,
+          "move_number": 41,
+          "table": [],
+          "residual_cards": [],
+          "residuals_to": null,
+          "captured": {
+            "team_a": ["2B", "2C", "2D", "2S", "3B", "3C", "3D", "3S", "4B", "4C", "4D", "4S", "5B", "5C", "5S", "6B", "6C", "6S", "7D", "8B", "8S"],
+            "team_b": ["5D", "6D", "7B", "7C", "7S", "8C", "8D", "9B", "9C", "9D", "9S", "10B", "10C", "10D", "10S", "AB", "AC", "AD", "AS"]
+          },
+          "scope": {"team_a": 0, "team_b": 0},
+          "last_capturing_team": "team_a"
+        },
+        "hand_score": {
+          "carte": {"team_a": 21, "team_b": 19, "point_to": "team_a"},
+          "denari": {"team_a": 4, "team_b": 6, "point_to": "team_b"},
+          "settebello": "team_a",
+          "primiera": {"team_a": 75, "team_b": 81, "point_to": "team_b"},
+          "scope_points": {"team_a": 0, "team_b": 0},
+          "hand_points": {"team_a": 2, "team_b": 2},
+          "game_points_after": {"team_a": 22, "team_b": 22},
+          "match_over": false,
+          "reason": "tie_at_target"
+        }
+      }
     }
   ]
 }

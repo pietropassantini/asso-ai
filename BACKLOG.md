@@ -25,3 +25,10 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P16 | Validazione integrata | CP16 | 12, 15 | TODO |
 | P17 | Pilot didattico | CP17 | 16 | TODO |
 | P18 | Release Course Ready | CP18 | 17 | TODO |
+
+Note P01 (2026-11-29): la review indipendente `docs/review/P01-rules.md` ha
+giudicato FAIL (rilievi B1–B6: gioco sbagliato, fixture invalide, lint rosso,
+attestazioni non riproducibili). La rilavorazione dello step corregge tutti i
+rilievi bloccanti e non bloccanti; lo stato resta
+`WAITING_INDEPENDENT_REVIEW` in attesa di re-check del revisore. Nessun merge
+su `main`.

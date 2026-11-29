@@ -1,66 +1,238 @@
-# Scopone — Regola (specifiche P01)
+# Regolamento Scopone scientifico — specifica P01
+
 Stato: **DRAFT — in attesa di approvazione esperto** (gate PRD §7: "Regolamento
 locale: approvazione esperto P01; nessuna variante implicita").
+
 Rules version proposta: `scopone-0.1.0-draft`.
-Questa specifica formalizza il regolamento minimo per l'engine P02. Le sezioni
-contrassegnate **DRAFT** sono decisioni da approvare; non sono vincolanti per
-l'engine finché il gate non è attraversato.
-## 1. Materiale
-- Deck: 40 carte uniche = 4 semi (Spade, Cuori, Fiori, Quadri) × 10 ranghi
-  (2, 3, 4, 5, 6, 7, 8, 9, 10, Assi). Assi tra i ranghi più alti (valore 11).
-- Valori carte: rango 2 → 2, ..., rango 10 → 10, Assi → 14 (DRAFT).
-- 10 carte a testa, 4 giocatori in posizioni 1..4. Coppie opposte: (1,3) vs
-  (2,4) — teams A vs B. Nessun cartezzo duplicato.
-## 2. Flusso di una smazzata
-1. Distribuzione: 40 carte, 10 a testa, ordine casuale determinato da RNG iniettato.
-2. Il giocatore pos. 1 (mazziere iniziale della prima presa, "mazziere")
-   gioca la prima carta della presa ("trick"). Il mazziere è il giocatore
-   che ha vinto la presa precedente; nella prima presa è sempre pos. 1.
-3. La presa prosegue in senso orario: ogni giocatore deve giocare la carta dello
-   stesso semi se la ricopre ("follow suit"); altrimenti gioca una carta qualsiasi.
-4. La presa termina quando 4 carte sono giocate (1 per giocatore).
-\nSe una presa non si completa (mai: il mazzo ha 40 carte = 10 prese da 4 carte),
-la smazzata termina dopo la 10ª presa.
-## 3. Presa e priorità
-- Vince la presa la carta di **valore più alto dello semi iniziale** della presa
-  (priorità su assi a valore 14).
-- **Presa di pari valore (DRAFT):** se più carte dello semi iniziale hanno lo
-  stesso valore, vince la presa quella giocata **per prima** nel cronologico
-  della presa (prevalenza temporale). Motivazione: deterministico, verificabile,
-  non esige ordinamento silenzioso.
-- Carte di semi diverso dal semi iniziale non influenzano la presa.
-- **Combo di pari valore:** se un giocatore vince ≥ 2 prese consecutive nella
-  smazzata, conta come "presa multiple" (DRAFT).
-## 4. Score
-- Ogni presa vale il totale dei valori delle carte catturate.
-- Punteggio finale smazzata = somma delle prese vinti per i membri della squadra.
-- **Primiera (DRAFT):** il team che prende la **prima presa** della smazzata
-  aggiunge +5 punti bonus (contro le prese). Se pos. 1 (mazziere iniziale)
-  vince la prima presa, il bonus va a pos. 1's team.
-- **Pareggi:** se le due squadre arrivano a punteggio totale uguale, il punteggio
-  smazzata è 0 (nessuna penalità) e la smazzata si segna "pareggio".
-- **Carte residue:** nessuna. Il mazzo è vuoto al termine della smazzata
-  (40 carte = 10 prese × 4 carte). Non esiste un insieme di carte residue.
-- **Fine smazzata:** dopo la 10ª presa, si sommano i punteggi e si confronta
-  il totale di squadra.
-## 5. Case limite
-- Il giocatore che gioca la **prima carta** gioca sempre prima in orario; se
-  sbaglia carta (non follow suit), la carta è comunque accettata come legale
-  se nessuna carta dello semi è disponibile — altrimenti la mossa è **illegale**
-  (vedi P02). La specifica non fissa l'engine; solo il vincolo logico.
-- **Ultima mossa:** il giocatore che gioca la 40ª carta conclude la presa n°10.
-  Non esistono carte residue: nessuna mossa ulteriore è legale.
-- **Pareggi in ultima presa:** se ultima presa dà pari punteggio finale e altri
-  eventi hanno equalizzato, la smazzata finisce con pareggio (vedi §4).
-- **Mazziere iniziale:** pos. 1 in ogni smazzata, ma la presa successiva parte
-  dal vincitore della presa precedente.
-## 6. Intercambi tetto — decisioni da approvare (DRAFT)
-1. Valore dell'Asso (14 vs rank 11).
-2. Sostituire "primiera" con un bonus semplice o rimuoverla.
-3. Presa di pari valore → prevalenza temporale vs valore temporale invertito.
-4. Premi velocità / match-point (per torneo) — da gestire in P10.
-## 7. Terminologia
-- Smazzata: partita singola, 1 mazzo, 10 prese, 40 carte.
-- Presa: 1 trick = 1 carta per giocatore (4 carte), 1 vincitore.
-- Mazziere: giocatore che gioca per primo in una presa.
-- Squadra: pos. (1,3) vs pos. (2,4).
+
+Questa specifica formalizza la variante **Scopone scientifico** per l'engine
+(P02) e il protocollo (P03). Lo Scopone scientifico è un gioco di **presa**
+(fishing game), non un gioco di "trick": la carta giocata cattura carte dal
+tavolo per pari valore o per somma; se non cattura, si deposita sul tavolo.
+Il tavolo parte **vuoto**: tutte e 40 le carte sono distribuite prima della
+prima mossa (PRD §2: "tavolo inizialmente vuoto").
+
+Le sezioni marcate **[DRAFT]** sono decisioni locali da approvare; l'elenco
+completo delle decisioni aperte è in §11. Nessuna variante implicita.
+
+## 1. Materiale e mazzo
+
+- Mazzo italiano di **40 carte uniche**: 4 semi × 10 ranghi.
+- Semi: **Denari (D), Coppe (C), Spade (S), Bastoni (B)**.
+- Ranghi e **valori di presa**: Asso (A) = 1, 2 = 2, …, 7 = 7,
+  Fante (8) = 8, Cavallo (9) = 9, Re (10) = 10. Il valore di presa coincide
+  con il numero indicato; non esistono valori 11 o 14.
+- **Identificatore canonico della carta** (contratto §10):
+  `"<rank><suit>"`, es. `7D` = sette di denari, `AC` = asso di coppe,
+  `8S` = fante di spade, `10B` = re di bastoni. 40 identificatori unici.
+- 4 giocatori in posizioni 1–4. **Squadre opposte**: squadra A = pos 1 e 3;
+  squadra B = pos 2 e 4.
+
+## 2. Posti, rotazione e mazziere
+
+- L'ordine di gioco è **antiorario** (tradizione italiana) [DRAFT]:
+  il turno passa 1 → 2 → 3 → 4 → 1.
+- Prima smazzata: mazziere = **pos 4**; il mazziere avanza di un posto per ogni
+  smazzata successiva (4 → 1 → 2 → 3 → 4 …) [DRAFT].
+- La mano inizia dal giocatore **a destra del mazziere** (posizione successiva
+  a quella del mazziere nell'ordine di gioco): nella prima smazzata è **pos 1**.
+- Il mazziere **distribuisce** le carte; non conduce necessariamente il gioco.
+
+## 3. Distribuzione
+
+- Le 40 carte sono distribuite **tutte prima della prima mossa**:
+  **10 carte per giocatore**; il **tavolo è inizialmente vuoto**.
+- La distribuzione è deterministica: mazzo mescolato da RNG iniettato (P02);
+  l'ordine fisico di distribuzione non influenza lo stato di gioco (le mani
+  sono insiemi di carte, non sequenze).
+
+## 4. Turno: giocata, cattura e priorità
+
+Nel proprio turno il giocatore gioca **una** carta dalla mano. Regole di
+cattura, in ordine di priorità:
+
+1. **Presa di pari valore (priorità).** Se sul tavolo c'è una carta con lo
+   stesso valore di presa della carta giocata, il giocatore **deve catturare
+   esattamente quella carta**: carta giocata e carta catturata vanno insieme
+   nella pila della squadra. È **illegale** scegliere invece una combinazione a
+   somma, catturare più di una carta di pari valore o depositare. Per
+   l'invariante §12 sul tavolo non possono mai esserci due carte dello stesso
+   valore, quindi la "scelta tra più carte di pari valore" non si presenta
+   mai in questa variante.
+2. **Combinazioni a somma.** Altrimenti, se esiste almeno un sottoinsieme
+   **non vuoto** di carte del tavolo la cui somma dei valori è esattamente il
+   valore della carta giocata, il giocatore **deve catturare** uno di questi
+   sottoinsiemi (scelta libera). Carta giocata e carte catturate vanno nella
+   pila della squadra; le carte non catturate restano sul tavolo.
+3. **Deposizione.** Altrimenti la carta giocata si deposita scoperta sul
+   tavolo.
+
+**La cattura è obbligatoria** [DRAFT]: se per una carta esiste almeno una
+cattura possibile, depositarla è una mossa illegale.
+
+## 5. Scope
+
+- **Scopa**: cattura che **svuota il tavolo** (la carta giocata cattura tutte
+  le carte presenti su un tavolo non vuoto). Vale **1 punto** per la squadra,
+  registrato immediatamente come contatore di scope.
+- **Scope finali [DRAFT]**: la cattura che vuota il tavolo con l'**ultima
+  carta della smazzata** (mossa 40) **non vale scopa**: le carte si catturano
+  normalmente, ma il punto scope non è assegnato.
+- La raccolta delle carte residue a fine smazzata (§6) **non è** una scopa.
+
+## 6. Fine smazzata, ultima presa e carte residue
+
+- La smazzata termina dopo la **mossa 40** (10 carte × 4 giocatori).
+- **Carte residue**: le carte rimaste sul tavolo a fine smazzata vanno alla
+  squadra dell'**ultima presa** (l'ultimo giocatore che ha catturato durante
+  la smazzata). Questa raccolta non vale scopa (§5).
+- **L'ultima presa è sempre definita**: con la cattura obbligatoria e
+  l'invariante del tavolo (§12), entro l'11ª carta giocata avviene almeno una
+  cattura; una smazzata non può terminare senza prese.
+
+## 7. Punteggio della smazzata
+
+A fine smazzata si assegnano i punti; ogni categoria assegna al più 1 punto a
+una sola squadra e a **parità nella categoria nessun punto**:
+
+| Categoria | Regola | Punto |
+|---|---|---|
+| **Carte** | squadra con più carte catturate (su 40) | 1 se > 20; 20–20 → nessuno |
+| **Denari (ori)** | squadra con più carte del seme Denari (su 10) | 1 se > 5; 5–5 → nessuno |
+| **Settebello** | squadra che ha catturato `7D` | 1 |
+| **Primiera** | somma dei valori primiera (tabella sotto) | 1 se maggiore; pari → nessuno |
+| **Scope** | una per ciascuna scopa (§5) | 1 per scopa |
+
+**Tabella primiera** — per ogni seme si somma il valore della migliore carta
+catturata dalla squadra in quel seme; **seme mancante → 0** [DRAFT]:
+
+| Carta | 7 | 6 | Asso | 5 | 4 | 3 | 2 | Fante/Cavallo/Re |
+|---|---|---|---|---|---|---|---|---|
+| Valore | 21 | 18 | 16 | 15 | 14 | 13 | 12 | 10 |
+
+- **Pareggio di smazzata**: i punti totali delle categorie possono risultare
+  uguali (es. 2–2); la smazzata è registrata come **pareggio**: i punti sono
+  comunque assegnati a entrambe le squadre e si sommano ai punti partita.
+
+## 8. Partita: obiettivo e pareggi
+
+- **Target [DRAFT]**: la partita termina quando una squadra raggiunge **21
+  punti** cumulati di smazzata (alternative comuni da confermare: 11, 16, 31).
+- Se entrambe le squadre raggiungono o superano il target alla fine della
+  stessa smazzata (**pareggio a target**), si giocano smazzate aggiuntive
+  (**a oltranza**) finché a fine smazzata una squadra non è **strettamente in
+  vantaggio** sull'altra [DRAFT].
+
+## 9. Casi limite
+
+- Carta giocata con pari valore **e** combinazione a somma disponibile →
+  vince la pari valore (§4.1; fixture FIX-002).
+- Più combinazioni a somma disponibili → scelta libera (§4.2; FIX-003).
+- Mossa 40 che svuota il tavolo → cattura valida, **nessuno** scope (§5;
+  FIX-005).
+- Tavolo vuoto a fine smazzata → nessuna carta residua (FIX-005); tavolo non
+  vuoto → residue all'ultima presa (§6; FIX-006).
+- Smazzata senza scope → possibile e regolare.
+- Non esistono carte "residue" nel mazzo: in ogni momento le 40 carte sono
+  partizionate tra mani, tavolo e pile (§12).
+
+## 10. Contratti minimi (per P02/P03)
+
+**Carta** (encoding canonico): `rank ∈ {A, 2, 3, 4, 5, 6, 7, 8, 9, 10}`,
+`suit ∈ {D, C, S, B}`, `card_id = rank + suit`. Invariante: 40 ID unici.
+Valori di presa: A=1, 2…7 come da rango, 8=8, 9=9, 10=10.
+
+**Azione (mossa legale)**:
+
+```json
+{"card": "7D", "capture": ["3C", "4S"]}
+```
+
+- `capture` = elenco delle carte del tavolo catturate insieme alla carta
+  giocata; elenco **vuoto** ⇒ deposizione.
+- Generazione delle mosse legali per il giocatore di turno: per ogni carta in
+  mano, §4 (priorità pari valore → combinazioni a somma → deposizione). Se
+  esiste una cattura per una carta, la deposizione con quella carta non è
+  legale.
+
+**Stato** (campi minimi dell'engine):
+
+```json
+{
+  "rules_version": "scopone-0.1.0-draft",
+  "match": {
+    "hand_number": 1,
+    "target_score": 21,
+    "game_points": {"team_a": 0, "team_b": 0}
+  },
+  "hand": {
+    "dealer": 4,
+    "turn": 1,
+    "move_number": 1,
+    "hands": {"pos1": [], "pos2": [], "pos3": [], "pos4": []},
+    "table": [],
+    "captured": {"team_a": [], "team_b": []},
+    "scope": {"team_a": 0, "team_b": 0},
+    "last_capturing_team": null
+  }
+}
+```
+
+**Effetto dell'azione** (per il protocollo): la carta esce dalla mano; le
+carte in `capture` escono dal tavolo ed entrano (con la carta giocata) nella
+pila della squadra; con `capture` vuoto la carta entra nel tavolo; se la
+cattura svuota il tavolo e la mossa non è la 40 → `scope[squadra] += 1`; se la
+mossa cattura → `last_capturing_team = squadra`; a fine smazzata le eventuali
+residue del tavolo vanno alla pila di `last_capturing_team` e si calcola il
+punteggio di §7.
+
+## 11. Decisioni DRAFT (gate esperto)
+
+1. Target partita: 21 (alternative 11/16/31).
+2. Ordine di gioco antiorario con posti numerati in ordine di gioco.
+3. Mazziere della prima smazzata: pos 4; rotazione di un posto per smazzata.
+4. Scope sull'ultima carta (mossa 40): non conta (alternativa: conta).
+5. Primiera con seme mancante: 0 (alternativa: squadra esclusa dalla primiera).
+6. **Asso piglia tutto**: escluso.
+7. **Napola/Napoletana** (A-2-3 di denari, punti extra): esclusa.
+8. **Re bello**: escluso.
+9. Cattura obbligatoria quando possibile: sì (alternativa: deposizione
+   volontaria — rompe l'invariante §12).
+10. Pareggio a target: oltranza (alternative: spareggio o divisione).
+
+## 12. Invarianti (verificabili in P02)
+
+1. **Partizione delle 40 carte**: in ogni istante mani + tavolo + pile
+   contengono esattamente le 40 carte uniche (nessuna carta persa, nessuna
+   duplicata).
+2. **Valori distinti sul tavolo**: per §4.1 la cattura di pari valore è
+   obbligatoria, quindi non possono mai trovarsi sul tavolo due carte con lo
+   stesso valore di presa; il tavolo contiene al più 10 carte.
+3. **Presa obbligatoria**: una deposizione con cattura disponibile è illegale.
+4. **40 mosse per smazzata**; a fine smazzata `last_capturing_team` è sempre
+   definito (§6).
+
+## 13. Terminologia
+
+- **Smazzata** (mano): una distribuzione completa del mazzo; 40 mosse.
+- **Partita**: sequenza di smazzate fino al target (§8).
+- **Presa/cattura**: carta giocata + carte rimosse dal tavolo (§4).
+- **Combinazione**: sottoinsieme di carte del tavolo con somma uguale al
+  valore della carta giocata.
+- **Scopa**: cattura che svuota il tavolo (§5).
+- **Mazziere**: distribuisce le carte; non coincide con chi apre il gioco.
+- **Squadra A / B**: posizioni (1, 3) / (2, 4).
+
+## 14. Fixture e approvazione
+
+Le fixture (`docs/rules/fixtures/fixtures.json`) sono snapshot di stato
+**consistenti** con i contratti §10 — partizionano sempre le 40 carte uniche
+tra mani, tavolo e pile e mantengono la corrispondenza tra numero di mossa e
+dimensione delle mani — ma non sono necessariamente raggiungibili da una
+partita giocata dall'inizio: servono da vettori di test puntuali per l'engine
+P02. Coprono: prese multiple, priorità del pari valore, combinazioni, scope,
+ultima mossa (scope finali), carte residue, primiera e pareggi. Ogni campo
+`expected` è verificabile a macchina (numeri, elenchi di ID carta, booleani;
+niente prosa libera). Le fixture sono **DRAFT** con `approved_by` /
+`approved_at` nulli finché il gate esperto non è attraversato; il
+congelamento di `rules_version` (CP01) avviene solo dopo l'approvazione.
