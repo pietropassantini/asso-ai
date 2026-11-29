@@ -10,7 +10,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P01 | Regolamento e specifiche | CP01 | 00 | APPROVED |
 | P02 | Engine | CP02 | 01 | APPROVED |
 | P03 | Protocol e SDK | CP03 | 02 | APPROVED |
-| P04 | Baseline | CP04 | 03 | TODO |
+| P04 | Baseline | CP04 | 03 | APPROVED |
 | P05 | Runtime e formato | CP05 | 03 | TODO |
 | P06 | CLI e server | CP06 | 04, 05 | TODO |
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | TODO |
@@ -67,3 +67,50 @@ Third re-check 2026-11-29: **PASS** on `117d218` (code `fac1557`) —
 B1/B2/B3/N1/N2 all resolved; suite, lint, format, mypy and exact-HEAD CI
 green. **Human sign-off 2026-11-29 ("review pass e ADR-005 approvato")**:
 ADR-0005 accepted, P03 **APPROVED**; merge `p03-protocol-sdk` → `main`.
+
+Note P04 (2026-11-29): baselines implemented on branch `p04-baseline` (code
+commit `f3e6cc5`; rework `3407334` after review FAIL): `asso-baselines-0.1.0` (Random seed-controlled per
+seat/hand, Greedy material ranking, Classic weighted one-ply heuristic with
+the frozen `CLASSIC_WEIGHTS` table) and the development paired comparison
+`asso-paired-dev-0.1.0` (`compare_paired`: same deal played with team swap,
+descriptive stats, pinned digests — NOT the P10 protocol). CP04 evidence in
+`reports/P04-baseline.md`: conformance (all moves legal) on every baseline,
+reproducibility pinned by digests, paired comparison on dev seeds 0..63,
+no strength claim anywhere. Suite 389 passed, lint/format/mypy green; CI
+run #39 (`46301795289`) on `b0b0718`, run `46302569571` on `2677c18`
+and runs `46303069535` (`6193ee6`) / `46303272594` (`8604d7b`)
+all success (Quality 3.12/3.14, secret scan, dependency
+inventory). One intermediate docs-only run (`46302269596`) failed its
+secret-scan job in 8 s; local gitleaks 8.28.0 over the exact range and
+the whole 45-commit history found no leaks, and the re-run passed —
+recorded as transient, not a finding. ADR-0006 (Proposed) freezes the
+baseline contracts, so this step needs independent review PASS **and human
+sign-off** before merge. Status **WAITING_INDEPENDENT_REVIEW**; the
+implementer does not self-approve.
+Independent review 2026-11-29: **FAIL** — blocking B1 (unmixed 64-bit LCG
+low bits: `% 2` alternated on every draw for every seed, only 12/24
+four-card permutations reachable, 16/4096 dealt first slots for one card)
+plus notes N1 (mutable `CLASSIC_WEIGHTS`) and N2 (stale CI wording).
+Rework `3407334`: versioned SplitMix64 stream (`asso-splitmix64-1.0.0`)
+with unbiased multiply-shift (Lemire) bounded sampling; `BASELINES_VERSION`
+→ `asso-baselines-0.2.0`, `COMPARISON_VERSION` → `asso-paired-dev-0.2.0`;
+all digests regenerated; read-only weights + `safe_classic_weights()`; CI
+wording refreshed; 8 new regression tests (24/24 permutations, no forced
+alternation over 1000 seeds / 200 agent seeds, first-slot distribution +
+pinned counts digest, RNG reference vectors). Suite `397 passed`, lint,
+format and mypy green; CI run `46305345068` on the rework evidence HEAD
+`f886872` success (Quality 3.12/3.14, secret scan, dependency inventory).
+Status stayed **WAITING_INDEPENDENT_REVIEW** pending the re-check;
+ADR-0006 was **Proposed** until the human gate.
+Re-check 2026-11-29: **PASS** on the rework (`3407334` + evidence `f886872`)
+— B1 resolved (SplitMix64 `asso-splitmix64-1.0.0` with Lemire multiply-shift
+sampling: no forced alternation, 24/24 four-card permutations, first-slot
+82..127 vs 102.4 expected), N1/N2 resolved. Two gate notes applied in
+`97f0ef4`: **N3** ADR-0006 seed prefix corrected to the versioned
+`<BASELINES_VERSION>` form; **N4** explicit `randrange` domain
+(`1 <= stop <= 2**64`, larger bounds raise `ValueError`) documented, guarded
+and tested, plus the docstring clarification that `floor(2**64 / n)` is an
+accepted-input count per result (streams and digests unchanged; suite
+`398 passed`, lint, format, mypy green).
+**Human sign-off 2026-11-29 ("Ok review pass e approvo ADR 0006"):**
+ADR-0006 **Accepted**, P04 **APPROVED**; merge `p04-baseline` → `main`.
