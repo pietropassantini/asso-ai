@@ -154,14 +154,17 @@ breaks these pins and requires a new baseline version + ADR.
 
 | File | SHA-256 |
 |---|---|
-| `src/asso/sdk/baselines.py` | `f56b83fc789c0085821cad57b635080b1673e0820dbd53f6839e4aeedc0d8b11` |
+| `src/asso/sdk/baselines.py` | `3d56e99e5f03eb5f1fb4028c6b0c75c0d3d57b3aff1c39e9456867ed463a0986` |
 | `src/asso/sdk/paired.py` | `9af9ad054f6a1c888fa84d7e3c6802f01041d4623db6ee874796621fa06b25bc` |
 | `src/asso/sdk/__init__.py` | `f6c89a7e5965a680a35cad7e83c365c1099019ed6e00b422dee574302c249620` |
 | `tests/baselines_support.py` | `ade3caef9d7490e479ad2ff98c745955f0cc16b8f4bbe86c8052c37a2e08f46b` |
 | `tests/test_sdk_baselines.py` | `0bb22b2c8d7fa3376cf2d7c0c61b38dbd1e37babb0d75b63a9723f9f112ebdf3` |
 | `tests/test_sdk_paired.py` | `978fbb27375b22c12fe4e74686ac1ef7c8d13a369cdea24cc37eedbd39837a19` |
 
-Hashes are `sha256` of the committed code blobs (`git show f56b83fc:<path>`).
+Hashes are `sha256` of the committed code blobs at the final code state
+(`src/asso/sdk/baselines.py` after the N4 docstring clarification,
+`git show 8a5bc59:<path>` for it and the pre-clarification code commit for
+the rest).
 The ADR/step/report blobs are documentation and are hashed by the reviewer
 from the final evidence commit.
 
@@ -233,11 +236,13 @@ independent reviewer must reproduce the evidence above.
 
 - Independent re-check (recorded in `docs/review/P04-baseline.md`): **PASS**
   on the rework (`3407334` code, `f886872` evidence) - B1/N1/N2 resolved.
-- Two further non-blocking gate notes applied in `f56b83fc`:
-  **N3** ADR-0006 seed prefix corrected to the versioned
-  `<BASELINES_VERSION>` (`asso-baselines-0.2.0:random:...`); **N4**
-  explicit `randrange` domain (`1 <= stop <= 2**64`, larger bounds
-  rejected) documented, guarded and tested - streams and digests unchanged.
+- Two further non-blocking gate notes applied in `97f0ef4` (+ docstring
+  clarification in `8a5bc59`): **N3** ADR-0006 seed prefix corrected to the
+  versioned `<BASELINES_VERSION>` (`asso-baselines-0.2.0:random:...`);
+  **N4** explicit `randrange` domain (`1 <= stop <= 2**64`, larger bounds
+  rejected) documented, guarded and tested, with `floor(2**64 / n)`
+  clarified as an accepted-input count per result - streams and digests
+  unchanged.
 - **Human sign-off 2026-11-29** ("Ok review pass e approvo ADR 0006"):
   ADR-0006 **Accepted**, P04 **APPROVED**, merged `p04-baseline` -> `main`.
   The implementer did not self-approve.

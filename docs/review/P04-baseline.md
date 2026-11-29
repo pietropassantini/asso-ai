@@ -352,38 +352,20 @@ claim the official P10 statistical protocol is complete.
 
 ---
 
-## Re-check after rework (recorded at the gate)
+## Gate closure (recorded by the implementer, not a reviewer statement)
 
-| Field | Value |
-|---|---|
-| Re-checked commit | `3407334` (code) · `f886872` (evidence) |
-| Date | 2026-11-29 |
-| Verdict | **PASS** |
+The independent re-check above is **PASS**. Its two non-blocking notes were
+applied before the contract was frozen:
 
-- B1 corrected as required: the RNG is a versioned SplitMix64 stream
-  (`asso-splitmix64-1.0.0`) with unbiased multiply-shift (Lemire) bounded
-  sampling; the probe above now reports `[False, False, False]` forced
-  alternation, 24/24 four-card permutations and first-slot counts 82..127
-  (expected 102.4), with the pinned counts digest and dedicated regression
-  tests.
-- N1 corrected: `CLASSIC_WEIGHTS` is read-only (`MappingProxyType`) and
-  `safe_classic_weights()` returns a copy.
-- N2 corrected: the CI wording in the report matches the verified runs.
-- Versions bumped (`asso-baselines-0.2.0`, `asso-paired-dev-0.2.0`) and all
-  digests regenerated; suite `397 passed`, lint/format/mypy green, CI green
-  on the exact HEAD (`46305345068`).
+- **N3** — ADR-0006's Random bullet now spells the SHA-256 input with
+  `<BASELINES_VERSION>` (i.e. `asso-baselines-0.2.0:random:...`), matching
+  the code and tests.
+- **N4** — `randrange` documents its domain (`1 <= stop <= 2**64`) and
+  raises `ValueError` above it; `test_randrange_documents_and_enforces_its_domain`
+  covers `stop == 2**64` (identity map on the mixed output) and oversized
+  bounds. The docstring now describes `floor(2**64 / n)` as an
+  accepted-input count per result, not an acceptance probability.
 
-Two further non-blocking notes were raised at the gate and applied in the
-follow-up commit `f56b83fc`:
-
-- **N3** — ADR-0006 still printed the old `asso-baselines-0.1.0` seed
-  prefix; it now shows the versioned prefix (`<BASELINES_VERSION>`, i.e.
-  `asso-baselines-0.2.0:random:...`).
-- **N4** — `randrange` had no explicit documented limit; it now has a
-  documented domain (`1 <= stop <= 2**64`) and rejects larger bounds with
-  `ValueError` (a 64-bit stream cannot sample more outcomes uniformly),
-  with a dedicated test. Streams and digests are unchanged.
-
-**Human sign-off 2026-11-29** ("Ok review pass e approvo ADR 0006"):
-ADR-0006 **Accepted**, P04 **APPROVED**.
-
+Applied in `97f0ef4`; streams and digests unchanged (suite `398 passed`).
+**Human sign-off 2026-11-29 ("Ok review pass e approvo ADR 0006"):**
+ADR-0006 **Accepted**, P04 **APPROVED**, merge `p04-baseline` -> `main`.

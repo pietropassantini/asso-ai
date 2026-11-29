@@ -106,10 +106,11 @@ Re-check 2026-11-29: **PASS** on the rework (`3407334` + evidence `f886872`)
 — B1 resolved (SplitMix64 `asso-splitmix64-1.0.0` with Lemire multiply-shift
 sampling: no forced alternation, 24/24 four-card permutations, first-slot
 82..127 vs 102.4 expected), N1/N2 resolved. Two gate notes applied in
-`f56b83fc`: **N3** ADR-0006 seed prefix corrected to the versioned
+`97f0ef4`: **N3** ADR-0006 seed prefix corrected to the versioned
 `<BASELINES_VERSION>` form; **N4** explicit `randrange` domain
 (`1 <= stop <= 2**64`, larger bounds raise `ValueError`) documented, guarded
-and tested (streams and digests unchanged; suite `398 passed`, lint, format,
-mypy green).
+and tested, plus the docstring clarification that `floor(2**64 / n)` is an
+accepted-input count per result (streams and digests unchanged; suite
+`398 passed`, lint, format, mypy green).
 **Human sign-off 2026-11-29 ("Ok review pass e approvo ADR 0006"):**
 ADR-0006 **Accepted**, P04 **APPROVED**; merge `p04-baseline` → `main`.

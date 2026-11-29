@@ -100,7 +100,7 @@ seeds.
   suite `397 passed`; all digests regenerated.
 - Re-check: **PASS** on the rework (SplitMix64 + Lemire sampling; 24/24
   four-card permutations; no forced alternation; read-only weights; CI
-  wording refreshed), with two non-blocking notes applied in `f56b83fc`
+  wording refreshed), with two non-blocking notes applied in `97f0ef4`
   follow-up: the seed prefix in ADR-0006 and an explicit `randrange`
   domain limit (`1 <= stop <= 2**64`, larger bounds rejected).
 - **Human sign-off 2026-11-29** ("Ok review pass e approvo ADR 0006"):
