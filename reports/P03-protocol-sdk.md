@@ -302,7 +302,8 @@ Other blobs unchanged from `f3e31b3`.
 Run **#46295606079** on rework commit `fac1557`: all four jobs —
 `Quality (Python 3.12)`, `Quality (Python 3.14)`, `Secret scan`,
 `Dependency inventory` — **success**, every step verified individually via
-the GitHub Actions API.
+the GitHub Actions API. Run **#46295904475** on the docs-only follow-up
+`123e03f` (same code and tests): all four jobs **success** as well.
 
 Status remains **WAITING_INDEPENDENT_REVIEW**: an independent re-check of
 `fac1557` is required; no self-approval, no merge. ADR-0005 remains
