@@ -110,8 +110,10 @@ class BaselineRandom:
        draw one mixed 64-bit value ``x``, compute ``x * n`` in 128 bits and
        return its high 64 bits, retrying only when the low 64 bits fall
        below ``(2**64 - n) % n``. The result depends on the top bits of
-       the mixed output, never on a raw low-bit class, and the acceptance
-       probability for every residue is exactly ``floor(2**64 / n)``. The
+       the mixed output, never on a raw low-bit class, and each of the
+       ``n`` results is produced by exactly ``floor(2**64 / n)`` of the
+       ``2**64`` raw values (an accepted-input count per result, not an
+       acceptance probability). The
        documented domain is ``1 <= n <= 2**64``; larger bounds raise
        ``ValueError`` (a 64-bit stream cannot cover more outcomes
        uniformly);
