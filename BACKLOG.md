@@ -38,4 +38,7 @@ Note P02 (2026-11-29): engine implemented on branch `p02-engine` (commit
 fixtures. CP02 evidence in `reports/P02-engine.md`: 10.000 random deals /
 400.000 moves with full invariant validation after every move, exactly 40
 moves per hand, every action log replayed to an identical state/digest, 9/9
-fixtures exact. Independent review pending; no merge, no PASS claimed.
+fixtures exact. Independent review PASS (no blocking findings, notes N1-N8);
+rework `dba8ee9` addressed N1-N7 and re-pinned the digests (suite 217 passed,
+CI #46287322750 green). Re-check of the rework and human sign-off for ADR-0004
+are pending; no merge, no PASS claimed by the implementer.

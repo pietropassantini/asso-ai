@@ -36,16 +36,22 @@ threshold and no PRD scope.
 - **Two serializations, both explicit.**
   - `GameState.to_dict()` / `from_dict()`: the nested layout of rules §10
     (`rules_version`, `match{hand_number,target_score,game_points,...}`,
-    `hand{...}`). `match_over` and `winner` are included in `match` as
-    engine extensions; they are optional on load.
+    `hand{...}`). `match_over`, `winner` and `hand_scored` are included in
+    `match` as engine extensions; they are optional on load.
   - `GameState.to_snapshot()` / `from_snapshot()`: the flat layout of the
-    approved P01 fixture states, so fixtures load with zero adapters and the
-    snapshot round-trips byte-for-byte (verified for all nine fixtures).
+    approved P01 fixture states, so fixtures load with zero adapters. The
+    snapshot emits hands in canonical order and adds the engine `hand_scored`
+    flag, so the round-trip is exact on the engine's canonical form
+    (`to_snapshot` of a fixture state equals the fixture snapshot up to hand
+    order and that one flag, verified for all nine fixtures).
 - **Canonical ordering.** Cards sort by `(capture value, suit)` with suit
   order `B < C < D < S`; captured piles are kept in that order; an `Action`
-  always stores its captured cards in that order. Action ids are
-  `"<card>:<c1>+<c2>..."` and `"<card>:-"` for a deposit, giving P03/P04 a
-  stable identifier.
+  always stores its captured cards in that order. Hands are sets, not
+  sequences (rules §3), so `HandState` canonicalises every hand with the same
+  order on construction: two states with the same card sets are equal and
+  share the same `state_digest` regardless of deal/fixture ordering. Action
+  ids are `"<card>:<c1>+<c2>..."` and `"<card>:-"` for a deposit, giving
+  P03/P04 a stable identifier.
 - **Turn model.** `move_number` runs 1..40 and then 41 (hand over). Move 1 is
   played by the seat after the dealer (`dealer % 4 + 1`); the turn advances by
   one seat per move. Dealer rotation is frozen by P01 §11.3
@@ -56,6 +62,12 @@ threshold and no PRD scope.
   capturing team and the full §7 scoring live in the engine. The engine is the
   single source of truth; nothing silently substitutes an illegal move —
   `IllegalActionError` says *why* a move was rejected.
+- **Guards on state-entry functions.** `validate_state` also rejects scope
+  points beyond the moves played, a `last_capturing_team` whose pile is empty,
+  and `hand_scored` on a running hand. `replay` validates its initial state,
+  `play_hand` refuses a match already over, and `finish_hand` refuses to score
+  a hand twice (`MatchState.hand_scored`), so orchestration cannot silently
+  duplicate points.
 - **Errors.** Every engine error derives from `EngineError`; rule violations
   also derive from `ValueError` (`RulesError` → `InvalidCardError`,
   `InvalidStateError`, `IllegalActionError`, `HandNotOverError`).
@@ -91,7 +103,10 @@ threshold and no PRD scope.
 - Any change to a rule, a threshold or the `scopone-0.1.0` contract requires a
   new `rules_version`, a new ADR and human sign-off (ADR-0003).
 - Serialization is stable enough for P05/P06 but remains "engine + §10
-  minimum"; P03 owns the frozen protocol versioning.
+  minimum"; P03 owns the frozen protocol versioning. Canonical hands and the
+  `hand_scored` flag are engine-side decisions; a re-check after the
+  independent review (N1-N7) tightened validation, canonicalised hands and
+  re-pinned the digests.
 - The 10.000-deal soak test dominates the suite runtime (~1 minute). It is
   intentional: it is the CP02 checkpoint and validates the partition after
   every single move.

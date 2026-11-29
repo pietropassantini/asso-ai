@@ -86,6 +86,14 @@ fixtures as acceptance vectors).
 
 ## Review
 
+- Independent review (`docs/review/P02-engine.md`): **PASS**, no blocking
+  findings, non-blocking notes N1-N8. Merge gate still needs human sign-off
+  for ADR-0004 (engine state / action-id contract).
+- Implementer rework `dba8ee9` addresses N1-N7 (state validation, scored-hand
+  guard, canonical hands, replay validation, play_hand guard, fixture
+  move/position assertions, dead code) and re-pins all digests; suite
+  `217 passed`, CI run #46287322750 success (3.12/3.14, secret scan,
+  inventory). An independent re-check of `dba8ee9` is required before the
+  merge gate opens; no self-approval.
 - Status left at `WAITING_INDEPENDENT_REVIEW`; no merge and no PASS claimed by
-  the implementer. Reviewer must re-run the four commands (the soak test takes
-  ~1 minute), re-check CP02 independently and verify no scope drift.
+  the implementer.

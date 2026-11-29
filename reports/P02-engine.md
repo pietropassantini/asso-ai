@@ -1,7 +1,8 @@
 # Report — P02 Engine
 
 Branch: `p02-engine` (from `main` @ `763a5d2`, P01 merge)
-Code commit: `d018486` — `feat(p02): pure deterministic Scopone engine (rules scopone-0.1.0)`
+Code commits: `d018486` — `feat(p02): pure deterministic Scopone engine (rules scopone-0.1.0)`;
+rework after independent review: `dba8ee9` — `fix(p02): rework after independent review (N1-N7)`
 Implementer: pi coding agent (P02)
 Date: 2026-11-29
 Rules version: `scopone-0.1.0` (frozen by P01 / ADR-0003)
@@ -65,7 +66,7 @@ lead → match over (FIX-009).
 
 | Command | Outcome |
 |---|---|
-| `.venv/Scripts/python -m pytest` | `210 passed in 61.68s (0:01:01)` (repeat run; first run `53.81s`; soak alone ~47 s) |
+| `.venv/Scripts/python -m pytest` | first submission: `210 passed in 61.68s`; after rework `dba8ee9`: **`217 passed in 65.07s (0:01:05)`** (soak alone ~59 s) |
 | `.venv/Scripts/python -m ruff check .` | `All checks passed!` |
 | `.venv/Scripts/python -m ruff format --check .` | `30 files already formatted` |
 | `.venv/Scripts/python -m mypy` | `Success: no issues found in 30 source files` |
@@ -77,34 +78,39 @@ pinned P00 set (`pytest==9.0.2`, `ruff==0.15.15`, `mypy==2.4.1`).
 ### CI (GitHub Actions, verified via API — no `gh` CLI in the environment)
 
 - Branch `p02-engine` pushed to `origin`.
-- Run **#46285825245** on commit `3efb911` (`p02-engine`): conclusion
-  **success**; jobs: `Quality (Python 3.12)` success, `Quality (Python 3.14)`
-  success, `Secret scan` success, `Dependency inventory` success.
+- Run **#46285825245** on commit `3efb911` (pre-rework code): conclusion
+  **success**; jobs: `Quality (Python 3.12)`, `Quality (Python 3.14)`,
+  `Secret scan`, `Dependency inventory` — all success.
+- Post-rework commit `dba8ee9`: run **#46287322750**, conclusion **success**
+  (see "Rework after independent review").
 
 ## Digest evidence
 
-Fixture aggregate (SHA-256 over `"<id>:<final state digest>"` in FIX-001..009
-order): `69bd54d428786c538e63a09c3bc2707336c8cdec076c48f3c116a67c0447dfdc`.
+Full fixture aggregate (SHA-256 over `"<id>:<final state digest>"` in
+FIX-001..009 order): **`a3f941e3897c00068a60f3688fa4eeb4b46e0bdc672b3adad352439cd4f2f526`**
+(pre-rework value was `69bd54d428786c538e63a09c3bc2707336c8cdec076c48f3c116a67c0447dfdc`).
 
 Per-fixture final-state digests:
 
-| Fixture | Digest |
+| Fixture | Digest (commit `dba8ee9`) |
 |---|---|
-| FIX-001 | `38f0937372e79db0e3b664032076db759f089e265361fc573684126c544ee626` |
-| FIX-002 | `6a1048315208caf522ac0f02ed36d4a5b8a4fa6ca7f0ffbc9a55c7d59b03afc8` |
-| FIX-003 | `12413d95f701bf0bfbdf2bfe8c50a2457d304a8b238994c9e3fb7e0d37767eef` |
-| FIX-004 | `e2901a7cc9fb4aea823c2dcbf0a2f7233d16269305703508ac350c8c1228af47` |
-| FIX-005 | `1140b0257256e6b286ee80024905c51fa47ec6564c1bfd984591f9ffd0501cb9` |
-| FIX-006 | `6c4c323bbb37f9230b35984e440c632748695f00eced5493cb28a716494daf83` |
-| FIX-007 | `9ab9c051631efb5c3fd5ac86b332081dbda9416385ca5a3a09be9be8aa6702dd` |
-| FIX-008 | `746466d29e58342b80b4f014e9dcc2071f5bd105de74048cd12305862184a078` |
-| FIX-009 | `b5e08f256cc1ff5a4ecd08905f82ec38c5fb2a626b08cbb14e727a4ee87046b3` |
+| FIX-001 | `ca5ef11167c67c628bb2ba32dba6cb237b712f29f27f1bc405633ab317293f51` |
+| FIX-002 | `65c773038c93019891fc4aac890a9867956e935442551a73a1f29b932ba7d8ba` |
+| FIX-003 | `49363c8dd82a64eda2ee1dd60f7fee8660a9a4da1fd08961ad12408061d17f0d` |
+| FIX-004 | `720232111d5bd634af512f20d143e56cc56e570388a500eb76262deeb2323d42` |
+| FIX-005 | `8d1b0c56b7b1bf3cfd2e69e5d5115265830cb4ffbf77195bc3fc9a28c3e7dc0e` |
+| FIX-006 | `063629e26343cf8ddb7063ef9dcd4c8a864fd15115783ff8cad8658a30bb38b0` |
+| FIX-007 | `8804da5639bf3fb9bd9e8cced9f46741e73b5887098e5ec5dcb458422c9e2db1` |
+| FIX-008 | `b1845971f06ecfe5cdfc9fc7d7b92813295c6c663d22e87cf43f9fcaf1a5cc5c` |
+| FIX-009 | `8e84bafed16843ffd6a2b73a95bccb8d4fd51cfa17dfb32c019c1ee92dabe5f6` |
 
 Soak aggregate (10.000 final state digests, LCG seed 20261129, one digest
-appended per hand): `9ebb7c6eb9c9f8d8334fe44d30b7ded9996fd3a619bb200d8b226cf3cb3401e5`
-(7.552 scopas across 400.000 moves).
+appended per hand), post-rework:
+**`6b81641ba649dc55e885a3a89dc0f2c284ea9208d818c87029b3b39a1171abc7`**
+(7.552 scopas across 400.000 moves, pinned by the test). Pre-rework value was
+`9ebb7c6eb9c9f8d8334fe44d30b7ded9996fd3a619bb200d8b226cf3cb3401e5`.
 
-## SHA-256 of committed blobs (code commit `d018486`)
+## SHA-256 of committed blobs (rework commit `dba8ee9`)
 
 | File | SHA-256 |
 |---|---|
@@ -113,22 +119,22 @@ appended per hand): `9ebb7c6eb9c9f8d8334fe44d30b7ded9996fd3a619bb200d8b226cf3cb3
 | `src/asso/engine/cards.py` | `102ef475f87b2d5886256bf347d7b3b67921244f603a6d14eef4038ab999d36d` |
 | `src/asso/engine/errors.py` | `5bbd3b3ba4670afe23e3c8c6cd35ff15335633db983693966903a04d1bb3b361` |
 | `src/asso/engine/legal.py` | `d4f5940411024d2234faaaa403a7a73c142ff3cec5a9f06935991860a0edc58e` |
-| `src/asso/engine/match.py` | `5752d03f99cda4a42e3280bcc8f6312f9458f4cf0efac4510b402c2acebb1bf9` |
-| `src/asso/engine/replay.py` | `ca97c264199622e546b4af1529f5a771f6b21a6e2a2f5ac0e9aa48d091647969` |
+| `src/asso/engine/match.py` | `0ffc70e1b7f30ef1e069d13be245750c6239a84af9c9a08bd4aa2e04734c6019` |
+| `src/asso/engine/replay.py` | `6cac2c5f56e0a5d18ebdef8115f83f730e43cd57d86530854547be593749b731` |
 | `src/asso/engine/scoring.py` | `499b029c6c66591e4f27230a291cffeb7b0bf62a9dcb8c7ae87006e8a6969bd1` |
-| `src/asso/engine/state.py` | `c1bb8a68510d954f7d970db68c241d7e73fc2551d60cdeafbdcc482a0616439e` |
+| `src/asso/engine/state.py` | `e237ef36bd033b722763693313d05ead1af951dfa99b673c1b6fe55962f4e23c` |
 | `tests/engine_support.py` | `b7bb91c3613fe026dc8e3f29cc58fcc08cb01917c8eddc4ed1e410bc9696af1c` |
 | `tests/__init__.py` | `10b032561df6715ee6b960c7ed7c307126799d7e395339a894560417c0f44dc2` |
 | `tests/test_engine_actions.py` | `a869cceb915a909e94027c05a961a6ac864676420e1a228f55e19384c9533914` |
 | `tests/test_engine_cards.py` | `ed21babfe448d172f2829053570d944c7c2bd0b8df8535b65824dc6e2fcfd093` |
-| `tests/test_engine_fixtures.py` | `e17e9587fcc72db8eab5a4d2e7e5ac584016a65b79b923d2a8ac69027a04d9b8` |
+| `tests/test_engine_fixtures.py` | `acd52ae47de724e47ffbc933ab4337894ea16644d28ccaec1633ed56c3a27f71` |
 | `tests/test_engine_legal.py` | `9546a255a659c9b836b5a7ab4af85a88fa187e959e283997b01d7200a92f44b0` |
-| `tests/test_engine_match.py` | `d5030d47020da973d58f2d6ca68dcfa27d31a70b51bce8549cc8a87bb99ed7f1` |
-| `tests/test_engine_scoring.py` | `6b73981644f8277480b03771e9e18617ce1ecd190108cd3b9574b637a582586e` |
-| `tests/test_engine_soak.py` | `69d2e3be44efefbc2f84b30571dfc1feb5a36eebbe5dd1d866e1b77ef52a2cbf` |
-| `tests/test_engine_state.py` | `826a772653524b0c90bc494fdaf3205c7ca41d0ac85d9dab6c7a322ab8865e2f` |
+| `tests/test_engine_match.py` | `67959248da809cdf6726753201be755ad983e6bd3adb7308ad22485a52f7a3fe` |
+| `tests/test_engine_scoring.py` | `52419e4517711efa9cf56f3f7b05c51268e7aae79c88f98da78aeb2c5d26f7cd` |
+| `tests/test_engine_soak.py` | `979b8b3d69090b2e5bde18d15ac700f7781e7531d13c22c9465e09c0aa22da0b` |
+| `tests/test_engine_state.py` | `6ad703a899c4a136298f82769d01200cec7721f1f3ede4b00c570134f73a1ca3` |
 
-Hashes are `sha256` of the committed blobs (`git show d018486:<path>`), so
+Hashes are `sha256` of the committed blobs (`git show dba8ee9:<path>`), so
 they are independent of Windows/Linux line-ending checkout.
 
 ## Secret scan / dependency inventory
@@ -139,12 +145,42 @@ they are independent of Windows/Linux line-ending checkout.
   unchanged and exactly pinned; `python -m pip check` status is unchanged
   from P01 (CI inventory job).
 
+## Rework after independent review (commit `dba8ee9`)
+
+The independent review (`docs/review/P02-engine.md`) recorded PASS with no
+blocking findings and non-blocking notes N1-N8. The implementer addressed
+N1-N7 (N8 was a report detail, fixed here):
+
+| Finding | Resolution |
+|---|---|
+| **N1** `validate_state` accepted impossible scope / last-capture data | `validate_state` now rejects scope points beyond the moves played, `last_capturing_team` with an empty pile, and `hand_scored` on a running hand; negative tests added |
+| **N2** `finish_hand` was not idempotent | `MatchState.hand_scored` marks a scored hand (§10 and snapshot serialization) and `finish_hand` raises `EngineError("... already been scored")` on a second call; `start_next_hand`/`deal_hand` reset it |
+| **N3** hand card order leaked into equality/digest | `HandState` canonicalises hands by `(capture value, suit)` on construction, so equal card sets are equal states with equal digests; test added; all fixture/soak digests re-pinned |
+| **N4** `replay` did not validate its initial state | `replay` calls `validate_state(initial_state)`; negative test added |
+| **N5** `play_hand` allowed a finished match | `play_hand` raises `EngineError("cannot play a hand: the match is over")`; negative test added |
+| **N6** fixture `moves[].pos` unasserted | `test_engine_fixtures.py` now asserts `(event.move, event.position) == (move["move"], move["pos"])` for every move of every fixture |
+| **N7** dead move-count check in `play_hand` | removed; the loop terminates only when every hand is empty |
+| **N8** CI evidence on a previous commit | post-rework CI run recorded below |
+
+The reviewer must re-check `dba8ee9` before the merge gate opens (no
+self-approval). CP02 evidence above (10.000 deals, 40 moves, replay identity,
+9/9 fixtures) still holds after the rework, with the new digests.
+
+### Post-rework CI
+
+- Commit `dba8ee9` pushed to `origin/p02-engine`.
+- Run **#46287322750** on `dba8ee9`: conclusion **success**; jobs
+  `Quality (Python 3.12)`, `Quality (Python 3.14)`, `Secret scan`,
+  `Dependency inventory` — all success. Final docs-only commits after it do
+  not touch `src/` or `tests/`.
+
 ## Limits
 
 - **Fixtures are state snapshots**, not games played from a deal (declared in
   P01 §14); the engine accepts them because they satisfy the same invariants,
   and it additionally plays complete deals from move 1 in the soak and match
-  tests.
+  tests. Snapshot round-trip is exact on the engine's canonical form: hands
+  are emitted sorted (rules §3: hands are sets) and `hand_scored` is added.
 - **Serialization is not yet a frozen protocol**: `to_dict` covers the §10
   minimum plus `match_over`/`winner`; per-seat views, observation encoding,
   action serialization versioning and hiding rules are P03. The snapshot
