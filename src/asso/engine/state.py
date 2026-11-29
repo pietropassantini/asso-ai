@@ -107,8 +107,11 @@ class MatchState:
     game_points: ScorePair = (0, 0)
     match_over: bool = False
     winner: Team | None = None
+    hand_scored: bool = False
 
     def __post_init__(self) -> None:
+        if not isinstance(self.hand_scored, bool):
+            raise InvalidStateError(f"hand_scored must be a boolean, got {self.hand_scored!r}")
         if self.hand_number < 1:
             raise InvalidStateError(f"hand_number must be >= 1, got {self.hand_number}")
         if self.target_score < 1:
@@ -145,6 +148,14 @@ class HandState:
     last_capturing_team: Team | None
 
     def __post_init__(self) -> None:
+        # Rules §3: hands are sets of cards, not sequences. Canonicalising the
+        # order makes state equality and `state_digest` independent of deal or
+        # snapshot ordering.
+        object.__setattr__(
+            self,
+            "hands",
+            tuple(tuple(sorted(cards, key=lambda card: card.sort_key)) for cards in self.hands),
+        )
         if self.dealer not in POSITIONS:
             raise InvalidStateError(f"invalid dealer {self.dealer!r}")
         if self.turn is not None and self.turn not in POSITIONS:
@@ -235,6 +246,7 @@ class GameState:
                 },
                 "match_over": self.match.match_over,
                 "winner": self.match.winner,
+                "hand_scored": self.match.hand_scored,
             },
             "hand": self.hand.to_dict(),
         }
@@ -247,6 +259,7 @@ class GameState:
                 "team_a": self.match.points_of("team_a"),
                 "team_b": self.match.points_of("team_b"),
             },
+            "hand_scored": self.match.hand_scored,
         }
         snapshot.update(self.hand.to_dict())
         return snapshot
@@ -269,6 +282,7 @@ class GameState:
                 match_data, "match_over", "match", default=winner is not None
             ),
             winner=winner,
+            hand_scored=_optional_bool(match_data, "hand_scored", "match", default=False),
         )
         state = cls(match=match, hand=_parse_hand(hand_data), rules_version=rules_version)
         validate_state(state)
@@ -281,6 +295,7 @@ class GameState:
             hand_number=_require_int(data, "hand_number", "snapshot"),
             target_score=_int_or_default(data, "target_score", "snapshot", DEFAULT_TARGET_SCORE),
             game_points=_parse_score_pair(data, "game_points", "snapshot"),
+            hand_scored=_optional_bool(data, "hand_scored", "snapshot", default=False),
         )
         state = cls(match=match, hand=_parse_hand(data))
         validate_state(state)
@@ -350,6 +365,17 @@ def validate_state(state: GameState) -> None:
                 f"pos{position} holds {actual} cards at move_number {hand.move_number}, "
                 f"expected {expected}"
             )
+
+    if sum(hand.scope) > hand.move_number - 1:
+        raise InvalidStateError(
+            f"scope points {hand.scope!r} exceed the {hand.move_number - 1} moves played"
+        )
+    if hand.last_capturing_team is not None and not hand.pile_of(hand.last_capturing_team):
+        raise InvalidStateError(
+            f"last_capturing_team {hand.last_capturing_team!r} has an empty captured pile"
+        )
+    if match.hand_scored and not hand.hand_over:
+        raise InvalidStateError("hand_scored requires a completed hand")
 
     if hand.hand_over:
         if hand.turn is not None:

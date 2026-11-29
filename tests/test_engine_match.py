@@ -173,6 +173,12 @@ def test_negative_chooser_returning_an_illegal_action_is_rejected() -> None:
         play_hand(state, bad_chooser)
 
 
+def test_negative_play_hand_on_a_finished_match_is_rejected() -> None:
+    outcome = finish_hand(fixture_state(fixture("FIX-009")))
+    with pytest.raises(EngineError, match="match is over"):
+        play_hand(outcome.state, rng=random.Random(1))
+
+
 def test_negative_start_next_hand_on_a_finished_match_is_rejected() -> None:
     outcome = finish_hand(fixture_state(fixture("FIX-009")))
     assert outcome.match.match_over is True

@@ -27,7 +27,7 @@ from tests.engine_support import LcgRandom
 
 HAND_COUNT = 10_000
 MOVES_PER_HAND = 40
-AGGREGATE_DIGEST = "9ebb7c6eb9c9f8d8334fe44d30b7ded9996fd3a619bb200d8b226cf3cb3401e5"
+AGGREGATE_DIGEST = "6b81641ba649dc55e885a3a89dc0f2c284ea9208d818c87029b3b39a1171abc7"
 
 
 def test_ten_thousand_random_hands_preserve_every_card_and_replay_identically() -> None:
@@ -63,7 +63,7 @@ def test_ten_thousand_random_hands_preserve_every_card_and_replay_identically() 
         hasher.update(state_digest(state).encode("ascii"))
 
     assert total_moves == HAND_COUNT * MOVES_PER_HAND
-    assert 0 <= total_scopas <= HAND_COUNT * 10
+    assert total_scopas == 7_552
     assert hasher.hexdigest() == AGGREGATE_DIGEST
 
 

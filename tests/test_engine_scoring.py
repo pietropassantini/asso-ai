@@ -10,6 +10,7 @@ import pytest
 
 from asso.engine import (
     Card,
+    EngineError,
     HandNotOverError,
     HandScore,
     InvalidStateError,
@@ -119,6 +120,13 @@ def test_finish_hand_keeps_a_tied_match_running() -> None:
     assert outcome.match.match_over is False
     assert outcome.match.winner is None
     assert outcome.match.hand_number == 11
+    assert outcome.match.hand_scored is True
+
+
+def test_negative_finish_hand_is_guarded_against_double_scoring() -> None:
+    outcome = finish_hand(fixture_state(fixture("FIX-008")))
+    with pytest.raises(EngineError, match="already been scored"):
+        finish_hand(outcome.state)
 
 
 def test_hand_points_of_returns_a_team_mapping() -> None:

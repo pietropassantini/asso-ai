@@ -17,7 +17,7 @@ from .actions import MoveEvent, MoveResult, apply_action
 from .errors import IllegalActionError
 from .legal import Action
 from .scoring import HandScore, score_hand
-from .state import GameState
+from .state import GameState, validate_state
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,7 +51,8 @@ def state_digest(state: GameState) -> str:
 
 
 def replay(initial_state: GameState, actions: Iterable[Action]) -> ReplayResult:
-    """Replay `actions` from `initial_state`, validating every action."""
+    """Replay `actions` from `initial_state`, validating state and actions."""
+    validate_state(initial_state)
     actions_tuple = tuple(actions)
     moves: list[MoveResult] = []
     events: list[MoveEvent] = []

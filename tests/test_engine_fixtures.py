@@ -149,5 +149,5 @@ def test_regression_fixture_final_digests_are_stable() -> None:
     assert all(len(digest) == 64 for digest in digests.values())
     joined = "|".join(f"{fixture_id}:{digests[fixture_id]}" for fixture_id in FIXTURE_IDS)
     assert hashlib.sha256(joined.encode()).hexdigest() == (
-        "69bd54d428786c538e63a09c3bc2707336c8cdec076c48f3c116a67c0447dfdc"
+        "a3f941e3897c00068a60f3688fa4eeb4b46e0bdc672b3adad352439cd4f2f526"
     )

@@ -13,13 +13,12 @@ from typing import Protocol
 
 from .actions import MoveEvent, MoveResult, apply_action
 from .cards import CANONICAL_DECK, Card
-from .errors import EngineError, InvalidStateError
+from .errors import EngineError
 from .legal import Action, legal_actions
 from .scoring import HandScore, score_hand
 from .state import (
     DEFAULT_TARGET_SCORE,
     HAND_SIZE,
-    MOVES_PER_HAND,
     GameState,
     HandState,
     MatchState,
@@ -137,7 +136,10 @@ def play_hand(
 
     Either a `chooser` or an `rng` (for random play) must be provided; the
     recorded action log can be replayed with :func:`asso.engine.replay`.
+    Raises :class:`EngineError` when the match is already over.
     """
+    if state.match.match_over:
+        raise EngineError("cannot play a hand: the match is over")
     if chooser is None:
         if rng is None:
             raise EngineError("play_hand requires a chooser or an rng")
@@ -155,8 +157,6 @@ def play_hand(
         moves.append(result)
         events.append(result.event)
         current = result.state
-    if len(actions) > MOVES_PER_HAND:
-        raise InvalidStateError(f"a hand cannot exceed {MOVES_PER_HAND} moves")
     return PlayedHand(
         actions=tuple(actions),
         moves=tuple(moves),
@@ -166,7 +166,13 @@ def play_hand(
 
 
 def finish_hand(state: GameState) -> HandOutcome:
-    """Score a completed hand and apply its points to the match (§7-§8)."""
+    """Score a completed hand and apply its points to the match (§7-§8).
+
+    The call is guarded: scoring a hand twice would add its points again, so
+    a state whose hand was already scored is rejected (`match.hand_scored`).
+    """
+    if state.match.hand_scored:
+        raise EngineError(f"hand {state.match.hand_number} has already been scored")
     score = score_hand(state)
     game_points = score.game_points_after
     winner: Team | None = None
@@ -177,6 +183,7 @@ def finish_hand(state: GameState) -> HandOutcome:
         game_points=game_points,
         match_over=score.match_over,
         winner=winner,
+        hand_scored=True,
     )
     return HandOutcome(score=score, match=match, state=replace(state, match=match))
 

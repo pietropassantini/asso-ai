@@ -27,6 +27,7 @@ from asso.engine import (
     moves_played_by,
     other_team,
     replay,
+    state_digest,
     team_of_position,
     validate_state,
 )
@@ -99,7 +100,8 @@ def test_deal_uses_only_the_injected_random_source() -> None:
     state = deal_hand(rng)
     expected = list(reversed(CANONICAL_DECK))
     for position in (1, 2, 3, 4):
-        assert list(state.hand.hand_of(position)) == expected[position - 1 :: 4]
+        dealt = expected[position - 1 :: 4]
+        assert list(state.hand.hand_of(position)) == sorted(dealt, key=lambda card: card.sort_key)
 
 
 def test_lcg_random_satisfies_the_random_source_protocol() -> None:
@@ -153,7 +155,9 @@ def test_nested_dict_layout_matches_rules_section_10() -> None:
 def test_snapshot_roundtrip_for_every_approved_fixture() -> None:
     for fixture_data in load_fixtures():
         initial = cast(dict[str, Any], fixture_data["initial"])
-        assert GameState.from_snapshot(initial).to_snapshot() == initial
+        expected = _canonical_snapshot(initial)
+        assert GameState.from_snapshot(initial).to_snapshot() == expected
+        assert GameState.from_snapshot(expected) == GameState.from_snapshot(initial)
 
 
 def test_completed_match_state_roundtrips() -> None:
@@ -262,6 +266,43 @@ def test_negative_table_with_duplicate_values_is_rejected() -> None:
         validate_state(tampered)
 
 
+def test_negative_scope_beyond_the_moves_played_is_rejected() -> None:
+    state = deal_hand(random.Random(1))
+    tampered = replace(state, hand=replace(state.hand, scope=(99, 0)))
+    with pytest.raises(InvalidStateError, match="scope points"):
+        validate_state(tampered)
+
+
+def test_negative_last_capturing_team_with_an_empty_pile_is_rejected() -> None:
+    state = deal_hand(random.Random(1))
+    tampered = replace(state, hand=replace(state.hand, last_capturing_team="team_b"))
+    with pytest.raises(InvalidStateError, match="empty captured pile"):
+        validate_state(tampered)
+
+
+def test_negative_hand_scored_on_a_running_hand_is_rejected() -> None:
+    state = deal_hand(random.Random(1))
+    tampered = replace(state, match=replace(state.match, hand_scored=True))
+    with pytest.raises(InvalidStateError, match="hand_scored"):
+        validate_state(tampered)
+
+
+def test_hand_order_does_not_affect_equality_or_digest() -> None:
+    state = deal_hand(random.Random(3))
+    hands = state.hand.hands
+    reversed_hands = (
+        tuple(reversed(hands[0])),
+        tuple(reversed(hands[1])),
+        tuple(reversed(hands[2])),
+        tuple(reversed(hands[3])),
+    )
+    permuted = replace(state, hand=replace(state.hand, hands=reversed_hands))
+    assert permuted == state
+    validate_state(permuted)
+    assert permuted.to_dict() == state.to_dict()
+    assert state_digest(permuted) == state_digest(state)
+
+
 def test_negative_played_cards_inconsistent_with_move_number_is_rejected() -> None:
     state = deal_hand(random.Random(1))
     tampered = replace(state, hand=replace(state.hand, move_number=2))
@@ -298,6 +339,8 @@ def test_negative_invalid_scope_and_dealer_are_rejected_at_construction() -> Non
 def test_negative_invalid_match_state_is_rejected() -> None:
     with pytest.raises(InvalidStateError, match="hand_number"):
         MatchState(hand_number=0)
+    with pytest.raises(InvalidStateError, match="hand_scored"):
+        MatchState(hand_scored=cast(Any, "yes"))
     with pytest.raises(InvalidStateError, match="target_score"):
         MatchState(target_score=0)
     with pytest.raises(InvalidStateError, match="match_over"):
@@ -359,6 +402,13 @@ def test_negative_from_dict_rejects_non_integer_scores() -> None:
         GameState.from_dict(payload)
 
 
+def test_negative_replay_rejects_an_invalid_initial_state() -> None:
+    state = deal_hand(random.Random(1))
+    tampered = replace(state, hand=replace(state.hand, scope=(5, 5)))
+    with pytest.raises(InvalidStateError, match="scope points"):
+        replay(tampered, ())
+
+
 def test_negative_from_snapshot_rejects_bad_target_score() -> None:
     snapshot = deal_hand(random.Random(1)).to_snapshot()
     snapshot["target_score"] = "21"
@@ -399,3 +449,20 @@ def _play_first_actions(state: GameState, count: int) -> GameState:
 
 def _final_state(fixture_data: dict[str, Any]) -> GameState:
     return replay(fixture_state(fixture_data), fixture_actions(fixture_data)).final_state
+
+
+def _canonical_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Fixture snapshot in the engine's canonical form (sorted hands, flag)."""
+    canonical = dict(snapshot)
+    hands = cast(dict[str, list[str]], snapshot["hands"])
+    canonical["hands"] = {
+        position: [
+            card.id
+            for card in sorted(
+                (Card.from_id(card_id) for card_id in card_ids), key=lambda card: card.sort_key
+            )
+        ]
+        for position, card_ids in hands.items()
+    }
+    canonical.setdefault("hand_scored", False)
+    return canonical
