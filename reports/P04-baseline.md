@@ -119,10 +119,13 @@ comparison above runs in ~15 s total for the three pairings.
 - Re-run **`46302569571`** on `2677c18` (empty re-trigger commit):
   conclusion **success**; all four jobs success, `Secret scan` included.
 - Run **`46303069535`** on `6193ee6` and run **`46303272594`** on
-  `8604d7b` (the evidence commits): both conclusion **success**, all four
-  jobs success, `Secret scan` included. The final documentation-only commit
-  that records these runs changes no code; the reviewer re-runs the four
-  local commands on the exact HEAD as usual.
+  `8604d7b` (the first-submission evidence commits): both conclusion
+  **success**, all four jobs success, `Secret scan` included.
+- Rework runs: **`46303988416`** on `2cd02c9` (the review commit) and
+  **`46305345068`** on `f886872` (rework + evidence): both conclusion
+  **success**, all four jobs success, `Secret scan` included. The final
+  documentation-only commit that records these runs changes no code; the
+  reviewer re-runs the four local commands on the exact HEAD as usual.
 
 ## Pinned digests
 
@@ -247,8 +250,8 @@ independent reviewer must reproduce the evidence above.
 - Crafted test positions are valid engine states observed with an empty
   suffix history (a legal mid-hand protocol view); history *reachability*
   of such snapshots is not verified (same limit already recorded in P03).
-- CI: green on the rework commit `3407334` and on the exact evidence
-  HEAD (runs recorded in the CI section above and in BACKLOG.md). The one
+- CI: green on the rework commit `3407334` and on the evidence HEAD
+  `f886872` (run `46305345068`, all four jobs; see the CI section). The one
   intermediate documentation-only run whose secret-scan job failed in 8 s
   was investigated and recorded as transient (local gitleaks 8.28.0 clean
   on the exact range and on all 45 commits; the re-run passed).

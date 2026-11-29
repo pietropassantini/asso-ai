@@ -98,5 +98,7 @@ all digests regenerated; read-only weights + `safe_classic_weights()`; CI
 wording refreshed; 8 new regression tests (24/24 permutations, no forced
 alternation over 1000 seeds / 200 agent seeds, first-slot distribution +
 pinned counts digest, RNG reference vectors). Suite `397 passed`, lint,
-format and mypy green. Status stays **WAITING_INDEPENDENT_REVIEW** pending
-an independent re-check; ADR-0006 remains **Proposed**.
+format and mypy green; CI run `46305345068` on the rework evidence HEAD
+`f886872` success (Quality 3.12/3.14, secret scan, dependency inventory).
+Status stays **WAITING_INDEPENDENT_REVIEW** pending an independent re-check;
+ADR-0006 remains **Proposed**.
