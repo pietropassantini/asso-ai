@@ -62,13 +62,14 @@ pathspec==1.1.1, colorama==0.4.6, typing_extensions==4.16.0.
 
 - Implementation commit: `b953cb8605aca077a8a1d269e7c31d7cb789e875`
   (`feat(p00): bootstrap monorepo, locked dev environment, CI, licenses, ADR, backlog and templates`)
-- SHA-256 of selected files (current working tree, pre-review):
+- SHA-256 of selected files at HEAD `d57d4a4` (LF-normalized; see `.gitattributes`):
   - `pyproject.toml` — ea6a23b1e1a2e105d681bd48d4b61068b8ca76bb9fc6969b7cc4d118f2027e47
   - `README.md` — ed81e8506cc253593f8fc0946dbeef5ae2c1c317bf667ef24cf189dad6ae1870
   - `AGENTS.md` — c440b011de2d38606d14a4ceb72e0a10258def7a2f0d9abaa0fde4c95ed76c69
-  - `BACKLOG.md` — 84efd1e727852f072c7001a8b26f57000ee51f5d93e9081e390724c6046d8eb4
+  - `BACKLOG.md` — 1090914c09e5216485a79236ec350bc5b54521ac9a6ed9354806b7d9a05b0d14
   - `LICENSE` — 6e5e2f7ee4802b62b90edcf04c50ba1676c6c37566c97e95ed7866ee2092068f
-  - `.github/workflows/ci.yml` — 41b501317a5ae76cf5ed9445705dfa3493b0fd9d3599dfcc265424f4646407a8
+  - `.github/workflows/ci.yml` — eab7221a3dc5354f3313ee3382869e31b45ab7f12ac247a5d988e41ae2d93576
+  - `.gitattributes` — 6f4d432996595b6a08a0cb12e02e8bdde37b6a25e043260681b708d33f23022e
 
 ### Secret scan (local evidence)
 
@@ -92,6 +93,12 @@ pathspec==1.1.1, colorama==0.4.6, typing_extensions==4.16.0.
 - gitleaks ref in CI is pinned to a major-version action tag (`@v2`), not a
   commit SHA — SHA-pinning recommended for production use.
 - ADR-0001 records a `py.typed` marker deliberately deferred (package is empty).
+
+## Note on commit hash
+
+The implementation-commit hash in this file (`b953cb8`) was recorded before this
+report existed; the report file self-references nothing about itself. Final
+state of the branch = the commits listed above.
 
 ## Status
 
