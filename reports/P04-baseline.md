@@ -98,10 +98,19 @@ comparison above runs in ~15 s total for the three pairings.
 ### CI
 
 - Branch `p04-baseline` pushed to `origin` (2026-11-29).
-- Run **#39 (`46301795289`)** on commit `b0b0718` (exact HEAD): conclusion
+- Run **#39 (`46301795289`)** on code commit `b0b0718`: conclusion
   **success**; jobs `Quality (Python 3.12)`, `Quality (Python 3.14)`,
   `Secret scan`, `Dependency inventory` — all success (verified via the
   GitHub API).
+- Run `46302269596` on the docs-only commit `c938774`: the **Secret scan**
+  job failed in 8 s (no annotation, no logs without admin rights).
+  Investigated: gitleaks **8.28.0** run locally over the exact commit range
+  (`b0b0718..c938774`, 1 commit) and over the **whole 45-commit history**
+  reports `no leaks found`; `tests/test_secrets.py` is green. Conclusion:
+  transient infrastructure failure of `gitleaks-action`, **not** a
+  finding (the same diff-only docs change contains no candidate secret).
+- Re-run **`46302569571`** on HEAD `2677c18` (empty re-trigger commit):
+  conclusion **success**; all four jobs success, `Secret scan` included.
 
 ## Pinned digests
 
@@ -175,7 +184,9 @@ engine/protocol/rules/fixture change, no runtime/lab/bench/arena content
 - Crafted test positions are valid engine states observed with an empty
   suffix history (a legal mid-hand protocol view); history *reachability*
   of such snapshots is not verified (same limit already recorded in P03).
-- CI: green on the exact HEAD `b0b0718` (run #39 `46301795289`, see
-  above); no evidence gap there.
+- CI: green on the code commit `b0b0718` (run #39 `46301795289`) and on
+  HEAD `2677c18` (run `46302569571`); the single intermediate
+  secret-scan failure (`46302269596`) was reproduced locally as clean and
+  is recorded as transient above.
 - `.asso` export, technical-forfeit policy, Elo/rating and the official
   bench remain P05/P10/P11 scope.
