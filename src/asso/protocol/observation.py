@@ -503,7 +503,13 @@ def _check_history_suffix(obs: Observation) -> None:
       over: residuals were collected);
     - no scopa on move 40; the scopas of the suffix never exceed the
       advertised scope of each team;
-    - the last capturing team is the team of the latest capture in the suffix.
+    - the last capturing team is the team of the latest capture in the suffix;
+    - every capture of the suffix is recorded in the capturing team's
+      advertised pile: the played card and each captured card are there,
+      and ownership never transfers after a capture;
+    - on a completed hand the cards known to remain on the table after the
+      last move were collected by the last capturing team (rules §6), so
+      they must be in that team's pile.
     """
     played: set[Card] = set()
     captured: set[Card] = set()
@@ -544,6 +550,12 @@ def _check_history_suffix(obs: Observation) -> None:
         team = team_of_position(move.position)
         if action.capture:
             taken_set = set(action.capture)
+            pile = set(obs.pile_of(team))
+            if not {card, *action.capture} <= pile:
+                raise ProtocolError(
+                    f"{label}: {action.action_id} must place the played card and the "
+                    f"captured cards in {team}'s captured pile"
+                )
             if move.scopa and not set(known_table) <= taken_set:
                 raise ProtocolError(f"{label}: a scopa must take every card on the table")
             known_table = [other for other in known_table if other not in taken_set]
@@ -567,6 +579,17 @@ def _check_history_suffix(obs: Observation) -> None:
     if last_capture_team is not None and obs.last_capturing_team != last_capture_team:
         raise ProtocolError("last_capturing_team must be the team of the latest capture")
     if obs.hand_over:
+        # Rules §6: the table cards left at the end of the hand are collected
+        # by the last capturing team. Only the cards deposited in the suffix
+        # are locally known, but each of them must be in that team's pile.
+        residual_owner = obs.last_capturing_team
+        if known_table and (
+            residual_owner is None or not set(known_table) <= set(obs.pile_of(residual_owner))
+        ):
+            raise ProtocolError(
+                "a card left on the table at the end of the hand must be in the "
+                "last capturing team's pile"
+            )
         return
     if table_complete:
         if tuple(known_table) != obs.table:

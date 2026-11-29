@@ -602,3 +602,71 @@ def test_suffix_table_after_scopa_is_exact() -> None:
         return len(message["hand"]["table"]) >= 2
 
     _forge_suffix(edit, moves=30, drop=2)
+
+
+# --- Second re-check regression: suffix capture ownership and residuals ----
+
+
+def _move_card_between_piles(message: dict[str, Any], card: str, source: str, target: str) -> None:
+    """Move one card between the advertised piles, keeping count/order/uniqueness."""
+    message["hand"]["captured"][source].remove(card)
+    message["hand"]["captured"][target].append(card)
+    message["hand"]["captured"][target].sort(key=lambda cid: Card.from_id(cid).sort_key)
+
+
+def test_recheck_suffix_capture_ownership_is_enforced_played_card() -> None:
+    """Reviewer second re-check: move 40 `8S:8C`, the played 8S moved to team A."""
+    record = _first_legal_record(0)
+    message = observe(record.final_state, 1, record.history[-1:]).to_dict()
+    assert message["hand"]["history"][0]["action"] == "8S:8C"
+    assert Observation.from_dict(message).to_dict() == message  # positive control
+    _move_card_between_piles(message, "8S", "team_b", "team_a")
+    with pytest.raises(ProtocolError, match="team_b's captured pile"):
+        Observation.from_dict(message)
+
+
+def test_recheck_suffix_capture_ownership_is_enforced_captured_card() -> None:
+    """Same suffix, the captured 8C moved to team A: ownership never transfers."""
+    record = _first_legal_record(0)
+    message = observe(record.final_state, 1, record.history[-1:]).to_dict()
+    _move_card_between_piles(message, "8C", "team_b", "team_a")
+    with pytest.raises(ProtocolError, match="team_b's captured pile"):
+        Observation.from_dict(message)
+
+
+def test_recheck_suffix_residual_belongs_to_last_capturing_team() -> None:
+    """Completed hand ending in a deposit: the residual 10B belongs to team A.
+
+    The suffix (moves 39-40) proves the last capture was made by pos3 (team A)
+    and that 10B was deposited and never captured: rules §6 collect it into
+    team A's pile, whatever team deposited it.
+    """
+    record = _first_legal_record(2)
+    message = observe(record.final_state, 1, record.history[-2:]).to_dict()
+    assert [(e["position"], e["action"]) for e in message["hand"]["history"]] == [
+        (3, "10S:10D"),
+        (4, "10B:-"),
+    ]
+    assert message["hand"]["last_capturing_team"] == "team_a"
+    assert Observation.from_dict(message).to_dict() == message  # positive control
+    _move_card_between_piles(message, "10B", "team_a", "team_b")
+    with pytest.raises(ProtocolError, match="last capturing team's pile"):
+        Observation.from_dict(message)
+
+
+def test_mid_hand_suffix_capture_ownership_is_enforced() -> None:
+    """Mid-hand snapshot: a capture of the suffix cannot sit in the other pile."""
+
+    def edit(message: dict[str, Any]) -> bool:
+        for entry in message["hand"]["history"]:
+            card, _, capture = entry["action"].partition(":")
+            if capture == "-":
+                continue
+            team = "team_a" if entry["position"] in (1, 3) else "team_b"
+            other = "team_b" if team == "team_a" else "team_a"
+            if card in message["hand"]["captured"][team]:
+                _move_card_between_piles(message, card, team, other)
+                return True
+        return False
+
+    _forge_suffix(edit)
