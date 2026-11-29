@@ -83,5 +83,11 @@ and multi-agent adapter.
 
 ## Review
 
-- Pending independent review (`docs/review/P03-protocol-sdk.md`). The
-  implementer does not self-approve.
+- Independent review (`docs/review/P03-protocol-sdk.md`, `52d9594`):
+  **FAIL**, blocking B1 (non-adjacent agent reuse), B2 (stateful
+  deterministic agents rejected), B3 (impossible history accepted); notes
+  N1-N2.
+- Rework `9818de7` addresses B1-B3 and N2 (see report); suite `340 passed`, CI run
+  #46291864119 success.
+  An independent re-check is required; the implementer does not
+  self-approve.

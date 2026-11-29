@@ -51,3 +51,7 @@ input, stable canonical action ids, contract/negative/regression tests;
 suite 315 passed. ADR-0005 (contracts) **Proposed**: requires independent
 review PASS and human sign-off. Status **WAITING_INDEPENDENT_REVIEW**; no
 self-approval, no merge.
+Independent review 2026-11-29: **FAIL** (B1 agent reuse on non-adjacent
+hands, B2 stateful agents rejected by conformance, B3 impossible history
+accepted). Rework `9818de7` corrects B1-B3 and N2; suite 340 passed. Status
+stays **WAITING_INDEPENDENT_REVIEW** pending re-check.

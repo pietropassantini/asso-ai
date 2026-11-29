@@ -29,8 +29,8 @@ requires non-interference tests, stable actions and contract tests.
   scope, last_capturing_team, hand_sizes, history}, legal_actions`.
   Parsing is strict (exact key sets, version match) and fully validated
   (dealer/turn rotation, hand sizes, card uniqueness, table invariants,
-  history numbering/positions, scope consistent with a complete history,
-  legal actions recomputed from `my_hand` + `table`).
+  history numbering/positions, legal actions recomputed from `my_hand` +
+  `table`, a completed hand always has a last capturing team).
 - **What is public.** Table (engine order), captured piles of both teams
   (every capture is face up and derivable from the history), scope, last
   capturing team, hand sizes, dealer, move number, turn, match score and
@@ -41,6 +41,19 @@ requires non-interference tests, stable actions and contract tests.
   consecutive suffix (mid-hand snapshots such as the P01 fixtures have no
   earlier log) but must end at the last played move. Earlier hands are
   summarised by `game_points` only.
+- **History validation boundary (review rework B3).** A *complete* history
+  (starting at move 1) is replayed from the empty initial table using public
+  information only: each card is played once, each capture must be in the
+  §4 legal set for the replayed table, the scopa flag must be exact (never on
+  move 40), residuals go to the last capturer at move 40, and the replayed
+  table (order included), piles, scope and last capturing team must equal
+  the advertised ones. A *suffix* history only gets the locally decidable
+  checks: single use of each card inside the suffix, a card captured after
+  being played in the suffix must have been deposited, no scopa on move 40,
+  a final capture sets the last capturing team (and a final scopa leaves an
+  empty table), a final deposit is the last table card. Reachability of an
+  arbitrary snapshot and sender authentication are out of scope. The same
+  checks run in `observe` and on received messages; none uses hidden hands.
 - **Actions.** Canonical ids from ADR-0004 (`7D:-`, `7D:3C+4S`); the parser
   rejects any non-canonical spelling instead of normalising it. The rules §10
   wire object `{"card", "capture"}` is accepted with exact keys and canonical
@@ -59,9 +72,15 @@ requires non-interference tests, stable actions and contract tests.
 - **Agent interface.** `Agent.act(observation) -> action id` and optional
   `on_hand_end(final_observation)`. Agents are created by an `AgentFactory`
   with a `SeatContext(seat, team, hand_number)`.
-- **State separation.** `MultiAgentAdapter` calls the factory once per seat
-  per hand and rejects an object shared across seats or re-used from the
-  previous hand. Shared read-only resources (weights) live in the factory.
+- **State separation (review rework B1).** `MultiAgentAdapter` calls the
+  factory once per seat per hand. An `AgentLifetimeGuard` admits each agent
+  object once for its whole lifetime: issuing the same *live* object again —
+  other seat, next hand or any later hand — is an `AgentError`. The guard
+  holds weak references keyed by `id()` and checks identity, so recycled ids
+  of collected agents are never reported, while factory caches (which keep
+  agents alive) always are. A guard can be shared across adapters (the
+  conformance kit does). Shared read-only resources (weights) live in the
+  factory.
 - **No fallback.** An agent that raises, returns a non-string or an id not in
   `legal_actions` produces `AgentError(seat, move, reason)`; no move is
   substituted (PRD §5). The tournament forfeit rule is out of scope (P10/P11).
@@ -69,9 +88,17 @@ requires non-interference tests, stable actions and contract tests.
   initial state, the action ids and the final digest; loading re-plays and
   re-verifies it. A record contains every hand and is an audit/replay
   artifact only, never an agent input.
-- **Conformance kit.** `check_agent` reports illegal/raising agents, shared
-  instances and (by default) decisions that depend on anything other than the
-  observation (repeat-hand and fresh-agent-after-JSON-round-trip probes).
+- **Conformance kit (review rework B2).** `check_agent` always reports
+  illegal/raising agents and lifetime violations (one guard for every hand,
+  repeat and probe of the run; hand numbers increase across seeds). With
+  `require_deterministic` (default) it also requires an identical action log
+  on a repeated hand and, per seat, identical choices from a fresh agent fed
+  the *same ordered prefix* of JSON-round-tripped observations: deterministic
+  per-hand memory is legal. Stochastic agents pass only if their randomness
+  is derived from the factory/`SeatContext`; otherwise use
+  `require_deterministic=False` (mandatory checks still apply). The stricter
+  `require_stateless` (default off) demands that a fresh agent given only the
+  latest observation agrees, for agents that claim to be pure functions.
 
 ## Alternatives considered
 
@@ -89,6 +116,11 @@ requires non-interference tests, stable actions and contract tests.
 - **NumPy arrays from the encoder**: deferred to P05 (runtime); P03 adds no
   dependency.
 
+- **Encoder rotation invariance (review N2).** Verified metamorphically: the
+  same situation rotated by one seat (teams, piles, scope, points, last
+  capture swapped, dealer advanced) encodes to identical rows for all 257
+  features.
+
 ## Consequences
 
 - P04 baselines implement `Agent`; P05 consumes `encoder_spec()` for
@@ -100,3 +132,11 @@ requires non-interference tests, stable actions and contract tests.
   sign-off.
 - `.asso` export, argmax tie-break and declarative encoder customisation
   belong to P05 and are not decided here.
+
+## Notes
+
+- **Independent review (2026-11-29):** FAIL with blocking findings B1
+  (non-adjacent agent reuse), B2 (stateful deterministic agents rejected by
+  conformance), B3 (impossible complete history accepted) and notes N1-N2.
+  The rework records the decisions above; status stays Proposed until the
+  re-check PASS and human sign-off.

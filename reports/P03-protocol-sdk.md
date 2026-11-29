@@ -1,7 +1,8 @@
 # Report — P03 Protocol e SDK
 
 Branch: `p03-protocol-sdk` (from `main` @ `879abeb`, after the P02 merge `b7e2b5a`)
-Code commit: `f536d5b` — `feat(p03): per-seat protocol views, canonical encoder and multi-agent SDK`
+Code commit: `f536d5b` — `feat(p03): per-seat protocol views, canonical encoder and multi-agent SDK`;
+rework after independent review FAIL: `9818de7` — `fix(p03): rework after independent review (B1-B3, N2)`
 Implementer: Claude Code agent (P03)
 Date: 2026-11-29
 Rules version: `scopone-0.1.0` · Protocol: `asso-protocol-0.1.0` · Encoder: `asso-canonical@0.1.0`
@@ -110,9 +111,11 @@ Hashes are `sha256` of the committed blobs (`git show f536d5b:<path>`).
 - The adapter runs agents in-process: it guarantees *protocol* separation
   (fresh objects, immutable views) but not *process* isolation — a malicious
   Python agent could still read module globals. Sandboxed workers are P05/P11.
-- The conformance determinism probe cannot detect an agent that keys its
-  hidden state on the observation itself; it detects dependence on anything
-  outside the observation for the sampled decisions only.
+- The conformance determinism probes (repeat hand, ordered-prefix replay)
+  detect dependence on anything outside the ordered observation sequence for
+  the sampled deals only; they cannot prove determinism in general.
+- Suffix histories (mid-hand snapshots) get only locally decidable checks;
+  reachability of an arbitrary snapshot is not verified (ADR-0005).
 - Encoder v0.1.0 does not encode history order (memory features → P08/P09,
   new encoder version). Points/scope scalars can exceed 1.0 in rare cases
   (oltranza above target, > 10 scope).
@@ -122,3 +125,59 @@ Hashes are `sha256` of the committed blobs (`git show f536d5b:<path>`).
   agents only).
 - Observations are only built for the current hand; earlier hands appear as
   `game_points` only.
+
+## Rework after independent review (commit `9818de7`)
+
+The independent review (`docs/review/P03-protocol-sdk.md`, commit `52d9594`)
+recorded **FAIL** with blocking findings B1-B3 and notes N1-N2. All are
+addressed; no engine, rule, fixture or dependency change; all six earlier
+pinned digests are unchanged.
+
+| Finding | Correction | Regression tests |
+|---|---|---|
+| B1 — agent reuse on non-adjacent hands; conformance misses caches | `AgentLifetimeGuard` (`sdk/agent.py`): weak refs keyed by `id()` + identity check; every issued object admitted once for the guard's lifetime; adapter owns one or takes a shared one; `check_agent` uses one guard and one adapter for all hands/repeats/probes, hand numbers increasing | `test_alternating_agent_pools_are_rejected_on_non_adjacent_hands` (3 hands), `test_guard_shared_across_adapters_catches_reuse`, `test_guard_identity_semantics` (no false positive after GC), `test_fresh_agents_over_many_hands_never_trip_the_guard` (30 hands), `test_cached_per_seat_factory_fails_even_without_determinism`, `test_fresh_factory_passes_with_and_without_determinism` |
+| B2 — deterministic stateful agents falsely fail | default probe replays the same ordered prefix of JSON-round-tripped observations into a fresh agent per seat; old per-decision probe kept as explicit `require_stateless` (default off); stochastic-agent policy documented in ADR-0005 | `test_deterministic_stateful_agent_passes_default_contract`, `test_stateful_agent_fails_explicit_stateless_contract`, `test_stateless_agents_pass_stateless_contract`, `test_stochastic_agent_seeded_by_factory_passes`; global-state and illegal agents still fail |
+| B3 — impossible complete history accepted | `_check_complete_history`: public replay from the empty table (single use, §4 legal capture, exact scopa never on move 40, residuals at move 40, final table order/piles/scope/last capturer must match); `_check_history_suffix`: locally decidable checks; completed hand requires a last capturer. Runs in `observe` and `from_dict`; public data only | reviewer forgery (`test_forged_duplicate_play_in_complete_history_is_rejected`), null last capturer, illegal capture, scopa on move 40, missing scopa flag, wrong last capturer, wrong piles, wrong table order, all seats × moves 0..40 accepted, valid suffix accepted, 4 suffix negatives |
+| N1 — report CI evidence | CI recorded for the rework commit below | — |
+| N2 — rotation test overstated | renamed to `test_self_hand_size_slot_matches_own_hand`; new `test_metamorphic_seat_rotation_preserves_every_feature`: 80 positions × 4 seats rotated by one seat (teams/piles/scope/points/last capture swapped, dealer advanced) → identical 257-feature rows and legal ids | itself |
+
+Reviewer probes from the review, re-run on `9818de7`: all four now fail
+their "defect present" assertions — `alternating_reuse` raises `AgentError`
+("factory re-used an agent object"), `cached_conformance` reports
+`passed=False`, `deterministic_memory` reports `passed=True`,
+`forged_history` raises `ProtocolError` ("history move 2: AD was already
+played").
+
+### Commands and outcomes (rework commit `9818de7`)
+
+| Command | Outcome |
+|---|---|
+| `.venv/Scripts/python -m pytest` | **`340 passed in 121.38s (0:02:01)`** (315 + 25 new) |
+| `.venv/Scripts/python -m ruff check .` | `All checks passed!` |
+| `.venv/Scripts/python -m ruff format --check .` | `46 files already formatted` |
+| `.venv/Scripts/python -m mypy` | `Success: no issues found in 46 source files` |
+
+### SHA-256 of blobs changed by the rework (commit `9818de7`)
+
+| File | SHA-256 |
+|---|---|
+| `src/asso/protocol/observation.py` | `574bd503683db87598d5a0e9268e8cac46ca26890aedebce4136d84e03402bd7` |
+| `src/asso/sdk/__init__.py` | `9fea5af161325a99673a0cca775c2feaf0de96d903ed8f8bf1b0d9122e5d5992` |
+| `src/asso/sdk/adapter.py` | `0132c997882a6fdf6c6197d24bcfa1997982bcc0c939a999438de322034d6f31` |
+| `src/asso/sdk/agent.py` | `60f08376f17ae1ca654ddf1dbbc3d687f9898bf0de67510e06891c5e3a931cca` |
+| `src/asso/sdk/conformance.py` | `4aa57bb6be8016a60f2dc25887a86d3c11564ebeb27f21bc2957e4ac6b84577e` |
+| `tests/test_protocol_observation.py` | `0485fe2d941cde533c7b167e0f6af44098db520e9b348f499f1b13ddcd04793e` |
+| `tests/test_sdk_adapter.py` | `98457e72814cff412ef8ee4e482fede714d7627d8c983b24d2884f2a825439b6` |
+| `tests/test_sdk_conformance.py` | `90a1606d6078454b5af01f9baf8cc608065e7ab9e712eb97742c7aa7224436f4` |
+| `tests/test_sdk_encoder.py` | `f8aaa03b17369477bdb6a44bb7be3a281a361bfb01a4eba198cd41ecf4247df3` |
+
+Other blobs are unchanged from the table above (`f536d5b`).
+
+### CI (rework)
+
+Run **#46291864119** on rework commit `9818de7`: jobs `Quality (Python 3.12)`,
+`Quality (Python 3.14)`, `Secret scan`, `Dependency inventory` — all
+**success** (verified via GitHub API).
+
+Status remains **WAITING_INDEPENDENT_REVIEW**: an independent re-check of
+`9818de7` is required; no self-approval, no merge.
