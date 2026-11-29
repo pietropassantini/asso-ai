@@ -3,7 +3,8 @@
 Branch: `p03-protocol-sdk` (from `main` @ `879abeb`, after the P02 merge `b7e2b5a`)
 Code commit: `f536d5b` — `feat(p03): per-seat protocol views, canonical encoder and multi-agent SDK`;
 rework after independent review FAIL: `9818de7` — `fix(p03): rework after independent review (B1-B3, N2)`;
-rework after re-check FAIL: `f3e31b3` — `fix(p03): enforce every locally decidable suffix-history constraint (B3 re-check)`
+rework after re-check FAIL: `f3e31b3` — `fix(p03): enforce every locally decidable suffix-history constraint (B3 re-check)`;
+rework after second re-check FAIL: `fac1557` — `fix(p03): tie suffix captures and residuals to the advertised piles (B3 re-check)`
 Implementer: Claude Code agent (P03)
 Date: 2026-11-29
 Rules version: `scopone-0.1.0` · Protocol: `asso-protocol-0.1.0` · Encoder: `asso-canonical@0.1.0`
@@ -240,3 +241,69 @@ Other blobs unchanged from `9818de7`.
 
 Status remains **WAITING_INDEPENDENT_REVIEW**: an independent re-check of
 `f3e31b3` is required; no self-approval, no merge.
+
+## Third rework after second re-check FAIL (commit `fac1557`)
+
+The second re-check (`docs/review/P03-protocol-sdk.md`, commit `8c4345f`)
+resolved the arithmetic and last-capturer cases and kept **B3 open on pile
+ownership**: a capture proven by the suffix could be advertised in the other
+team's pile (total count, uniqueness and canonical order preserved), and
+the residual cards of a completed hand were unchecked against the last
+capturing team's pile.
+
+`_check_history_suffix` now additionally enforces, with public data only:
+
+- **capture ownership**: for every capture of the suffix, the played card
+  and every captured card must be in the capturing team's advertised pile
+  (a card never changes owning team after a capture);
+- **§6 residual collection**: on a completed hand, the cards known to remain
+  on the table after the last move (the deposits of the suffix, not
+  captured) must be in the last capturing team's pile.
+
+The mid-hand snapshot boundary is unchanged: no unseen earlier history and
+no hidden hands are used; unknown table cards before the suffix stay out of
+scope. B1/B2 and all prior B3 regressions are retained in the suite.
+
+| Second re-check acceptance item | Tests |
+|---|---|
+| played card moved to the wrong team (exact reviewer example) | `test_recheck_suffix_capture_ownership_is_enforced_played_card` (positive control first) |
+| one captured card moved to the wrong team | `test_recheck_suffix_capture_ownership_is_enforced_captured_card` |
+| residual card moved to the wrong team (completed hand ending in a deposit) | `test_recheck_suffix_residual_belongs_to_last_capturing_team` (positive control first) |
+| mid-hand ownership forgery sweep | `test_mid_hand_suffix_capture_ownership_is_enforced` (≥ 5 real suffixes rejected, none accepted) |
+| positive unchanged suffixes | inside the three regressions above plus the existing `test_every_valid_suffix_of_random_hands_is_accepted` / `test_valid_suffixes_ending_in_a_deposit_are_accepted` (unchanged, still green) |
+
+The reviewer's second re-check script, re-run on `fac1557`: the final
+assertion now raises
+`ProtocolError: history move 40: 8S:8C must place the played card and the
+captured cards in team_b's captured pile` — the forged message is rejected.
+
+| Command (commit `fac1557`) | Outcome |
+|---|---|
+| `.venv/Scripts/python -m pytest` | **`351 passed in 84.16s (0:01:24)`** (347 + 4 new) |
+| `.venv/Scripts/python -m ruff check .` | `All checks passed!` |
+| `.venv/Scripts/python -m ruff format --check .` | `46 files already formatted` |
+| `.venv/Scripts/python -m mypy` | `Success: no issues found in 46 source files` |
+
+Environment: Python 3.14.0 (`.venv`, Windows); pinned dev dependencies
+unchanged. Scope of `8c4345f..fac1557`: exactly 2 paths
+(`src/asso/protocol/observation.py`, `tests/test_protocol_observation.py`);
+no engine, rule, fixture or dependency change; all previously pinned
+blobs/digests unchanged.
+
+| File (commit `fac1557`) | SHA-256 |
+|---|---|
+| `src/asso/protocol/observation.py` | `579f1759ca38609f32959831ba0de7c197cc72dc06044adea7ae6b75a9c1abc9` |
+| `tests/test_protocol_observation.py` | `5bb3f4558f44469caa62f537f788b3e8dbcfa1f3b65cc1633db633635ef6908b` |
+
+Other blobs unchanged from `f3e31b3`.
+
+### CI (third rework)
+
+Run **#46295606079** on rework commit `fac1557`: all four jobs —
+`Quality (Python 3.12)`, `Quality (Python 3.14)`, `Secret scan`,
+`Dependency inventory` — **success**, every step verified individually via
+the GitHub Actions API.
+
+Status remains **WAITING_INDEPENDENT_REVIEW**: an independent re-check of
+`fac1557` is required; no self-approval, no merge. ADR-0005 remains
+Proposed.

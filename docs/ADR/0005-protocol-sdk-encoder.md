@@ -58,7 +58,12 @@ requires non-interference tests, stable actions and contract tests.
   must equal it; known table cards remaining must be the most recent cards
   of the advertised table; no scopa on move 40; suffix scopas never exceed
   the advertised scope; the last capturing team is the team of the latest
-  capture in the suffix. Reachability of an
+  capture in the suffix; every capture of the suffix must be recorded in the
+  capturing team's advertised pile (played card and captured cards — a card
+  never changes owning team after a capture); on a completed hand, cards
+  known to remain on the table after the last move were collected by the
+  last capturing team (§6 residuals) and must be in that team's pile.
+  Reachability of an
   arbitrary snapshot and sender authentication are out of scope. The same
   checks run in `observe` and on received messages; none uses hidden hands.
 - **Actions.** Canonical ids from ADR-0004 (`7D:-`, `7D:3C+4S`); the parser
@@ -151,3 +156,8 @@ requires non-interference tests, stable actions and contract tests.
   suffix histories accepted impossible capture arithmetic and a last
   capturer contradicted by an earlier capture in the suffix. The second
   rework enforces all locally decidable suffix constraints listed above.
+- **Second re-check (2026-11-29):** the arithmetic and last-capturer fixes
+  verified; B3 still open on pile ownership — a capture proven by the
+  suffix could be advertised in the other team's pile, and residual cards
+  of a completed hand were unchecked. The third rework adds the two pile
+  constraints listed above (capture ownership and §6 residual collection).

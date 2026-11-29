@@ -94,3 +94,11 @@ and multi-agent adapter.
 - Second rework `f3e31b3` enforces every locally decidable suffix
   constraint; suite `347 passed`. An independent re-check is required; the
   implementer does not self-approve.
+- Second re-check (`8c4345f`): **FAIL**, B3 still open — suffix capture
+  ownership (a capture proven by the suffix could sit in the other team's
+  pile; residual cards of a completed hand unchecked).
+- Third rework: `_check_history_suffix` now requires every suffix capture's
+  played and captured cards to be in the capturing team's advertised pile,
+  and the cards known to remain on the table at the end of a completed hand
+  to be in the last capturing team's pile (§6 residuals). Regression,
+  negative and positive tests added; suite `351 passed`.

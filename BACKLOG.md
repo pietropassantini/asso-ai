@@ -58,3 +58,8 @@ stays **WAITING_INDEPENDENT_REVIEW** pending re-check.
 Re-check 2026-11-29: **FAIL** (B1/B2 resolved; B3 open on suffix histories).
 Second rework `f3e31b3` enforces all locally decidable suffix constraints;
 suite 347 passed. Status stays **WAITING_INDEPENDENT_REVIEW**.
+Second re-check 2026-11-29: **FAIL** (B3 open on suffix capture ownership:
+no link between suffix captures and the advertised piles, residuals
+unchecked). Third rework enforces capture-ownership and §6 residual checks
+in `_check_history_suffix`; suite 351 passed. Status stays
+**WAITING_INDEPENDENT_REVIEW**.
