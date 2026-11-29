@@ -115,11 +115,17 @@ catturata dalla squadra in quel seme; **seme mancante → 0** (§11.5):
 ## 8. Partita: obiettivo e pareggi
 
 - **Target** (§11.1): la partita termina quando una squadra raggiunge **21
-  punti** cumulati di smazzata (alternative comuni da confermare: 11, 16, 31).
-- Se entrambe le squadre raggiungono o superano il target alla fine della
-  stessa smazzata (**pareggio a target**), si giocano smazzate aggiuntive
-  (**a oltranza**) finché a fine smazzata una squadra non è **strettamente in
-  vantaggio** sull'altra (§11.10).
+  punti** cumulati di smazzata (alternative 11/16/31 valutate e non
+  adottate).
+- **Chiusura della partita**: a fine smazzata, se almeno una squadra ha
+  raggiunto il target e una delle due è **strettamente in vantaggio**
+  sull'altra, la partita termina subito a favore della squadra in vantaggio
+  (es. 23–18, o 22–21: entrambe oltre il target ma A in vantaggio → vince
+  A). I punti non si contendono oltre la smazzata conclusiva.
+- **Pareggio a target**: se entrambe le squadre raggiungono o superano il
+  target alla fine della stessa smazzata **a parità di punti** (es. 22–22),
+  si giocano smazzate aggiuntive (**a oltranza**) finché a fine smazzata una
+  squadra non è strettamente in vantaggio (§11.10).
 
 ## 9. Casi limite
 

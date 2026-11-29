@@ -54,3 +54,7 @@ CP01 requires fixtures approved and `rules_version` frozen by the expert.
 - **Human/expert sign-off (2026-11-29):** the expert approved the rules and
   the fixture set ("Ok APPROVATO da esperto"); decision accepted, status
   Accepted.
+- Post-approval note (review re-check R4, 2026-11-29): fixture `FIX-009`
+  (`match_over` / `target_reached`) was added to the approved fixture set at
+  the independent reviewer's request, under the same frozen `rules_version`
+  `scopone-0.1.0`; the set now counts 9 fixtures. No rule was changed.

@@ -59,23 +59,41 @@ stati riscritti da zero. Lo stato resta `WAITING_INDEPENDENT_REVIEW`
 - **`rules_version` congelata**: `scopone-0.1.0` (suffisso `-draft` rimosso
   in spec, fixture, contratto di stato §10 e test).
 - **Fixture congelate**: `fixture_version` `scopone-0.2.0`; `status`
-  `APPROVED`; `approved_by` / `approved_at` valorizzati in tutte le 8 fixture.
+  `APPROVED`; `approved_by` / `approved_at` valorizzati in tutte le fixture.
 - Le decisioni locali §11 della spec sono approvate con i valori di default
   (target 21, antiorario, mazziere pos 4, no scopa su ultima carta, primiera
   seme mancante 0, asso piglia tutto/napola/re bello esclusi, cattura
   obbligatoria, oltranza); ogni modifica futura richiede nuova
   `rules_version` + ADR + approvazione umana.
-- **Il merge resta bloccato** in attesa del PASS del re-check della review
-  indipendente (`docs/review/P01-rules.md`, attualmente FAIL sul commit
-  ff5d9b7): AGENTS.md vieta merge su FAIL e auto-approvazioni.
+
+## Review re-check (PASS) e rilievi R1–R5
+
+- La review indipendente ha eseguito il re-check (commit `534d03d`,
+  `2a7c33a`): verdetto **PASS** (`docs/review/P01-rules.md`), con simulazione
+  di riferimento indipendente su tutte le fixture e mutation check del
+  validatore; CI runs #8 e #9 **success** verificate dal revisore via API.
+- Rilievi non bloccanti R1–R5 ("fix prima del gate esperto") corretti dopo
+  il sign-off, prima del merge:
+  - **R1**: FIX-007 `summary` corretto (7C sta nella squadra A; il migliore
+    di coppe di B è 6C = 18 → 78).
+  - **R2**: FIX-008 `summary` corretto (20-20 iniziali; il target è
+    raggiunto a 22-22 dopo la smazzata).
+  - **R3**: spec §8 esplicita la chiusura a vantaggio stretto (es. 22-21
+    → partita conclusa) distinta dal pareggio a target (22-22 → oltranza).
+  - **R4**: aggiunta fixture **FIX-009** (`match_over`, 20-18 → 23-18,
+    `reason: target_reached`) su richiesta del revisore, sotto le regole
+    congelate (nota post-approvazione in ADR-0003); il set conta ora 9
+    fixture.
+  - **R5**: aggiunto test negativo dedicato: somma scelta al posto della
+    carta di pari valore → rifiutata (§4.1).
 
 ## Evidence
 
-### Commands (eseguiti dopo la rilavorazione + sign-off, output reali)
+### Commands (eseguiti dopo rilavorazione + sign-off + fix R1–R5, output reali)
 
 | Command | Outcome |
 |---|---|
-| `.venv/Scripts/python -m pytest` | `35 passed in 0.42s` (8 preesistenti + 27 nuovi) |
+| `.venv/Scripts/python -m pytest` | `37 passed in 0.27s` (8 preesistenti + 29 fixture) |
 | `.venv/Scripts/python -m ruff check .` | `All checks passed!` |
 | `.venv/Scripts/python -m ruff format --check .` | `12 files already formatted` |
 | `.venv/Scripts/python -m mypy` | `Success: no issues found in 12 source files` |
@@ -86,13 +104,13 @@ rimosso dal working tree): ha evidenziato e corretto 4 errori di trascrizione
 nelle pile attese e 1 errore aritmetico di primiera (6C=18 > AC=16) prima
 del commit; la stessa logica vive ora in `tests/test_fixtures.py`.
 
-### SHA256 (snapshot post-rilavorazione + sign-off)
+### SHA256 (snapshot finale: rilavorazione + sign-off + fix R1–R5)
 
-- `docs/rules/001-scopone-rules.md` → `7e7ed5b716567947f516bf62fee0509bc8baab7132218cdc949b8954ba6d3a0c`
-- `docs/rules/fixtures/fixtures.json` → `26c510989377e05da5f219514c391855dadb6c44c1e3e143a2cb56cc43bc295e`
-- `tests/test_fixtures.py` → `4750c5750110b9ca7f5d3fde7055a308a6ceeed53e621b23e1a46d03e4bbb872`
-- `docs/steps/P01-rules.md` → `1bac0a39948a5109a73e8452b25b9f4b80cfbd7cc3814731676e82d1e6e4ea93`
-- `docs/ADR/0003-scopone-rules-approval.md` → `37f77482961703db2f1ac59855aef0bb6f10b1b137f65e416e40f572877fe820`
+- `docs/rules/001-scopone-rules.md` → `3320cf64fe756b5e1659d98ddec947e92e8a42069ac7d539f7c4a7d98e2ad6c0`
+- `docs/rules/fixtures/fixtures.json` → `7e151185c678578ccee640b0e083ae35bd19633ab8987f2a11d82b83a641da79`
+- `tests/test_fixtures.py` → `3f274ed1a80f0c30b5e1f905dfa5871131a793ada5dce574349e17f27592454a`
+- `docs/ADR/0003-scopone-rules-approval.md` → `ac686fbca545c63a61f423c457ccfc4b846fd869ffbfa641c8d84622b60f5283`
+- `docs/steps/P01-rules.md` → `7498c425762dc08c63daa2dca965d241ce713ade789aaf1558eb966a6164db9d`
 
 ### CI (via API GitHub, nessun `gh` CLI disponibile)
 
@@ -112,15 +130,15 @@ del commit; la stessa logica vive ora in `tests/test_fixtures.py`.
 - **Snapshot non necessariamente raggiungibili**: le fixture partizionano le
   40 carte in modo consistente, ma non derivano da partite giocate
   dall'inizio (scelta dichiarata in `001-scopone-rules.md` §14).
-- **Merge bloccato**: la review indipendente deve registrare PASS sul re-check
-  prima del merge su `main` (AGENTS.md).
+- **Merge eseguito dopo entrambi i gate**: review indipendente PASS (con
+  fix R1–R5 prima del merge) + sign-off esperto; P01 APPROVED.
 - Secret scan: nessun segreto aggiunto (diff docs/JSON/test, ispezionato
   manualmente); i test `test_secrets.py` continuano a passare in CI e in
   locale.
 
 ## Not done
 
-- Merge su `main`: bloccato finché la review indipendente non registra PASS
-  sul re-check (verdetto attuale: FAIL su ff5d9b7).
 - Fixture di flusso partita completo (deal → 40 mosse → match): rimandate a
   P02 come test di integrazione dell'engine.
+- Implementazione dell'engine: è lo step P02 (`src/asso/engine`) e consumerà
+  `scopone-0.1.0` e le 9 fixture approvate come test di accettazione.

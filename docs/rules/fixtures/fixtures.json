@@ -1699,7 +1699,7 @@
       "rules_version": "scopone-0.1.0",
       "approved_by": "expert (human sign-off, ADR-0003)",
       "approved_at": "2026-11-29",
-      "summary": "Smazzata completata (stato finale): squadra A senza bastoni (primiera 21+21+18+0=60), squadra B con 7 di coppe, spade e bastoni (18+18+21+21=78); il punto va a B. Carte 20-20: nessun punto.",
+      "summary": "Smazzata completata (stato finale): squadra A senza bastoni (primiera 21+21+18+0=60), squadra B con 6D e 6C (18) piu' 7S e 7B (21) -> 78; il punto va a B. Carte 20-20: nessun punto.",
       "initial": {
         "dealer": 1,
         "hand_number": 6,
@@ -1872,7 +1872,7 @@
       "rules_version": "scopone-0.1.0",
       "approved_by": "expert (human sign-off, ADR-0003)",
       "approved_at": "2026-11-29",
-      "summary": "Smazzata completata con punti 2-2 (carte e settebello ad A, denari e primiera a B): pareggio. Punti partita 20-20: entrambe le squadre raggiungono il target 21 e restano in parita', quindi si continua a oltranza.",
+      "summary": "Smazzata completata con punti 2-2 (carte e settebello ad A, denari e primiera a B): pareggio. Punti partita iniziali 20-20: dopo la smazzata 22-22, entrambe raggiungono il target 21 restando in parita', quindi si continua a oltranza.",
       "initial": {
         "dealer": 2,
         "hand_number": 11,
@@ -2034,6 +2034,179 @@
           },
           "match_over": false,
           "reason": "tie_at_target"
+        }
+      }
+    },
+    {
+      "id": "FIX-009",
+      "title": "Fine partita: raggiungimento del target con vantaggio stretto",
+      "category": "match_over",
+      "status": "APPROVED",
+      "rules_version": "scopone-0.1.0",
+      "approved_by": "expert (human sign-off, ADR-0003; aggiunta post-approvazione su richiesta della review R4)",
+      "approved_at": "2026-11-29",
+      "summary": "Smazzata completata con punti 3-0 (come FIX-001); punti partita iniziali 20-18: dopo la smazzata 23-18, la squadra A raggiunge il target 21 ed e' in vantaggio stretto -> partita conclusa (match_over: true, reason: target_reached).",
+      "initial": {
+        "dealer": 2,
+        "hand_number": 7,
+        "turn": null,
+        "move_number": 41,
+        "game_points": {
+          "team_a": 20,
+          "team_b": 18
+        },
+        "hands": {
+          "pos1": [],
+          "pos2": [],
+          "pos3": [],
+          "pos4": []
+        },
+        "table": [],
+        "captured": {
+          "team_a": [
+            "2B",
+            "2C",
+            "2D",
+            "2S",
+            "3B",
+            "3C",
+            "3D",
+            "3S",
+            "4C",
+            "4D",
+            "4S",
+            "5C",
+            "5D",
+            "5S",
+            "6C",
+            "6S",
+            "7B",
+            "7D",
+            "8C",
+            "8D",
+            "9B",
+            "10D",
+            "AB",
+            "AD",
+            "AS"
+          ],
+          "team_b": [
+            "4B",
+            "5B",
+            "6B",
+            "6D",
+            "7C",
+            "7S",
+            "8B",
+            "8S",
+            "9C",
+            "9D",
+            "9S",
+            "10B",
+            "10C",
+            "10S",
+            "AC"
+          ]
+        },
+        "scope": {
+          "team_a": 0,
+          "team_b": 0
+        },
+        "last_capturing_team": "team_a"
+      },
+      "moves": [],
+      "expected": {
+        "events": [],
+        "final": {
+          "hand_over": true,
+          "turn": null,
+          "move_number": 41,
+          "table": [],
+          "residual_cards": [],
+          "residuals_to": null,
+          "captured": {
+            "team_a": [
+              "2B",
+              "2C",
+              "2D",
+              "2S",
+              "3B",
+              "3C",
+              "3D",
+              "3S",
+              "4C",
+              "4D",
+              "4S",
+              "5C",
+              "5D",
+              "5S",
+              "6C",
+              "6S",
+              "7B",
+              "7D",
+              "8C",
+              "8D",
+              "9B",
+              "10D",
+              "AB",
+              "AD",
+              "AS"
+            ],
+            "team_b": [
+              "4B",
+              "5B",
+              "6B",
+              "6D",
+              "7C",
+              "7S",
+              "8B",
+              "8S",
+              "9C",
+              "9D",
+              "9S",
+              "10B",
+              "10C",
+              "10S",
+              "AC"
+            ]
+          },
+          "scope": {
+            "team_a": 0,
+            "team_b": 0
+          },
+          "last_capturing_team": "team_a"
+        },
+        "hand_score": {
+          "carte": {
+            "team_a": 25,
+            "team_b": 15,
+            "point_to": "team_a"
+          },
+          "denari": {
+            "team_a": 8,
+            "team_b": 2,
+            "point_to": "team_a"
+          },
+          "settebello": "team_a",
+          "primiera": {
+            "team_a": 78,
+            "team_b": 78,
+            "point_to": null
+          },
+          "scope_points": {
+            "team_a": 0,
+            "team_b": 0
+          },
+          "hand_points": {
+            "team_a": 3,
+            "team_b": 0
+          },
+          "game_points_after": {
+            "team_a": 23,
+            "team_b": 18
+          },
+          "match_over": true,
+          "reason": "target_reached"
         }
       }
     }

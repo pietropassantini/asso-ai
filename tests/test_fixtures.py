@@ -61,6 +61,7 @@ EXPECTED_IDS = [
     "FIX-006",
     "FIX-007",
     "FIX-008",
+    "FIX-009",
 ]
 EXPECTED_CATEGORIES = {
     "multiple_captures",
@@ -71,6 +72,7 @@ EXPECTED_CATEGORIES = {
     "residue",
     "primiera",
     "tie",
+    "match_over",
 }
 
 
@@ -396,7 +398,7 @@ def test_hand_scores_match_spec_scoring_tables() -> None:
         scored += 1
         got = _hand_score(fx, _replay(fx)["final"])
         assert got == fx["expected"]["hand_score"], f"{fx['id']}: hand_score mismatch"
-    assert scored == 6, "expected exactly six hand-ending fixtures"
+    assert scored == 7, "expected exactly seven hand-ending fixtures"
 
 
 def test_game_points_accumulate_and_match_over_is_decided() -> None:
@@ -525,6 +527,18 @@ def test_negative_drop_with_mandatory_capture_is_rejected() -> None:
         _replay(tampered)
 
 
+def test_negative_sum_instead_of_equal_value_card_is_rejected() -> None:
+    """R5 (review): a sum capture is illegal when an equal-value card sits
+    on the table (§4.1 priority), even though the sum itself is correct."""
+    fx = next(f for f in _fixtures() if f["id"] == "FIX-002")
+    tampered = dict(fx)
+    tampered["moves"] = [dict(m) for m in tampered["moves"]]
+    # 3C + 4S sums to 7 (a valid sum) but 7B (equal value) is on the table.
+    tampered["moves"][0]["capture"] = ["3C", "4S"]
+    with pytest.raises(AssertionError, match="illegal capture"):
+        _replay(tampered)
+
+
 def test_negative_tampered_hand_score_is_detected() -> None:
     fx = next(f for f in _fixtures() if f["id"] == "FIX-001")
     got = _hand_score(fx, _replay(fx)["final"])
@@ -562,6 +576,7 @@ def test_regression_fixture_ids_and_categories_remain_pinned() -> None:
         ("FIX-006", "residue"),
         ("FIX-007", "primiera"),
         ("FIX-008", "tie"),
+        ("FIX-009", "match_over"),
     ]
 
 
@@ -572,3 +587,15 @@ def test_regression_tie_fixture_stays_a_two_two_hand() -> None:
     assert score["game_points_after"] == {"team_a": 22, "team_b": 22}
     assert score["match_over"] is False
     assert score["reason"] == "tie_at_target"
+
+
+def test_regression_match_over_fixture_closes_the_match() -> None:
+    """R4 (review): the match_over=true / target_reached path is pinned."""
+    fx = next(f for f in _fixtures() if f["id"] == "FIX-009")
+    score = fx["expected"]["hand_score"]
+    assert score["hand_points"] == {"team_a": 3, "team_b": 0}
+    assert score["game_points_after"] == {"team_a": 23, "team_b": 18}
+    assert score["match_over"] is True
+    assert score["reason"] == "target_reached"
+    got = _hand_score(fx, _replay(fx)["final"])
+    assert got == score
