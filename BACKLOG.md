@@ -9,7 +9,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P00 | Bootstrap e sanificazione | CP00 | — | APPROVED |
 | P01 | Regolamento e specifiche | CP01 | 00 | APPROVED |
 | P02 | Engine | CP02 | 01 | APPROVED |
-| P03 | Protocol e SDK | CP03 | 02 | WAITING_INDEPENDENT_REVIEW |
+| P03 | Protocol e SDK | CP03 | 02 | APPROVED |
 | P04 | Baseline | CP04 | 03 | TODO |
 | P05 | Runtime e formato | CP05 | 03 | TODO |
 | P06 | CLI e server | CP06 | 04, 05 | TODO |
@@ -63,3 +63,7 @@ no link between suffix captures and the advertised piles, residuals
 unchecked). Third rework enforces capture-ownership and §6 residual checks
 in `_check_history_suffix`; suite 351 passed. Status stays
 **WAITING_INDEPENDENT_REVIEW**.
+Third re-check 2026-11-29: **PASS** on `117d218` (code `fac1557`) —
+B1/B2/B3/N1/N2 all resolved; suite, lint, format, mypy and exact-HEAD CI
+green. **Human sign-off 2026-11-29 ("review pass e ADR-005 approvato")**:
+ADR-0005 accepted, P03 **APPROVED**; merge `p03-protocol-sdk` → `main`.

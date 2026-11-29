@@ -5,7 +5,8 @@ B1, B2, B3, N1 and N2 are resolved. The latest independent probes reject
 both capture-ownership forgeries and incorrect residual ownership; valid
 suffixes remain accepted. Full suite: 351 passed; lint, format, mypy and
 exact-HEAD CI green. No blocking findings remain in the reviewed scope.
-ADR-0005 still requires human sign-off before approval/merge. See the third
+Human sign-off for ADR-0005 was recorded on 2026-11-29 (see the final
+section): P03 is APPROVED and merged. See the third
 re-check below; earlier FAIL reviews and probes are historical evidence.
 
 | Field | Value |
@@ -503,6 +504,24 @@ worker isolation remain outside P03 as documented in ADR-0005.
 This review records technical PASS only. No implementation change, human
 sign-off, ADR acceptance, backlog approval or merge was performed. Earlier
 FAIL evidence is retained below/in prior sections and in Git history.
+
+---
+
+## Human sign-off and merge record (2026-11-29) — governance record, not a reviewer verdict
+
+- **Human sign-off:** the repository owner approved P03
+  ("review pass e ADR-005 approvato"), accepting ADR-0005's protocol
+  (`asso-protocol-0.1.0`), canonical encoder (`asso-canonical@0.1.0`) and
+  SDK contracts, including the review reworks `9818de7`, `f3e31b3` and
+  `fac1557`. This closes the human gate left open by the third re-check
+  above (technical PASS).
+- **Status:** BACKLOG P03 → **APPROVED**; ADR-0005 → **Accepted**;
+  `docs/steps/P03-protocol-sdk.md` → APPROVED.
+- **Merge:** `p03-protocol-sdk` → `main` (no force, history preserved).
+- The implementer did not modify the reviewer verdict or findings above; the
+  reviewer's third re-check PASS is the technical gate, and this record only
+  documents the human approval actually given. Any future change to these
+  contracts requires a new ADR and human sign-off.
 
 ## Original reproducible independent probes
 

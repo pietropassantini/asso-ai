@@ -1,7 +1,6 @@
 # ADR-0005 — Protocol, canonical encoder and SDK contracts
 
-Status: Proposed (P03; requires independent review PASS and human sign-off —
-it freezes contracts consumed by P04..P11)
+Status: Accepted (P03 human sign-off, 2026-11-29)
 Date: 2026-11-29
 
 ## Context
@@ -161,3 +160,12 @@ requires non-interference tests, stable actions and contract tests.
   suffix could be advertised in the other team's pile, and residual cards
   of a completed hand were unchecked. The third rework adds the two pile
   constraints listed above (capture ownership and §6 residual collection).
+- **Third re-check (2026-11-29, `117d218` / code `fac1557`):** **PASS** —
+  B1, B2, B3, N1 and N2 all resolved; full suite, lint, format, mypy and
+  exact-HEAD CI green; independent ownership/residual probes rejected and
+  positive controls accepted.
+- **Human sign-off (2026-11-29):** the repository owner approved P03
+  ("review pass e ADR-005 approvato"), accepting this ADR's protocol,
+  encoder and SDK contracts, including the reworks `9818de7`, `f3e31b3`
+  and `fac1557`. P03 is APPROVED and merged into `main`; any future change
+  to these contracts requires a new ADR and human sign-off.

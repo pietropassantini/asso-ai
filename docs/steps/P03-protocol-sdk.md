@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P03 |
 | Title | Protocol e SDK |
-| Status | WAITING_INDEPENDENT_REVIEW |
+| Status | APPROVED (review PASS + human sign-off 2026-11-29; merged into `main`) |
 | Depends on | P02 (APPROVED; engine merged into `main` @ `b7e2b5a`, ADR-0004 accepted) |
 | PRD section | docs/PRD.md §2 (Protocol, SDK), §4 P03 |
 | Branch | `p03-protocol-sdk` |
@@ -79,7 +79,7 @@ and multi-agent adapter.
 
 - `reports/P03-protocol-sdk.md`: commands and outcomes, hashes, pinned
   digests, CP03 mapping and explicit limits.
-- ADR-0005 (Proposed) — needs human sign-off (contracts).
+- ADR-0005 — **Accepted** (human sign-off 2026-11-29).
 
 ## Review
 
@@ -102,3 +102,10 @@ and multi-agent adapter.
   and the cards known to remain on the table at the end of a completed hand
   to be in the last capturing team's pile (§6 residuals). Regression,
   negative and positive tests added; suite `351 passed`.
+- Third re-check (`d5389d2`): **PASS** on `117d218` (code `fac1557`) —
+  B1/B2/B3/N1/N2 all resolved; suite, lint, format, mypy, pip check and
+  exact-HEAD CI green; independent ownership/residual probes rejected and
+  positive controls accepted.
+- Human sign-off 2026-11-29 ("review pass e ADR-005 approvato"): ADR-0005
+  accepted; P03 APPROVED and merged into `main`. The implementer did not
+  self-approve: the reviewer PASS and the human gate are the approving acts.

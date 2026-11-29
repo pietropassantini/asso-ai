@@ -13,9 +13,11 @@ Rules version: `scopone-0.1.0` · Protocol: `asso-protocol-0.1.0` · Encoder: `a
 
 P02 is APPROVED (ADR-0004 accepted, merged into `main`). P03 implements the
 per-seat views, serialization, canonical encoder, agent interface and
-multi-agent adapter (PRD §4 P03). Status is **WAITING_INDEPENDENT_REVIEW**;
-this report claims **no PASS**. ADR-0005 (contracts) is Proposed and needs
-human sign-off.
+multi-agent adapter (PRD §4 P03). At submission time the status was
+**WAITING_INDEPENDENT_REVIEW** and the report claimed **no PASS**; the
+independent review (three FAIL re-checks then PASS after three reworks) and
+the human sign-off closed the gate — see "Sign-off and merge" below. ADR-0005
+(contracts) is **Accepted**.
 
 ## What was done
 
@@ -305,6 +307,20 @@ Run **#46295606079** on rework commit `fac1557`: all four jobs —
 the GitHub Actions API. Run **#46295904475** on the docs-only follow-up
 `123e03f` (same code and tests): all four jobs **success** as well.
 
-Status remains **WAITING_INDEPENDENT_REVIEW**: an independent re-check of
-`fac1557` is required; no self-approval, no merge. ADR-0005 remains
-Proposed.
+Status at submission of `fac1557`: **WAITING_INDEPENDENT_REVIEW** (no
+self-approval, no merge). The third re-check PASS and the human sign-off
+are recorded in the next section; ADR-0005 is now Accepted.
+
+## Sign-off and merge
+
+- **Independent third re-check (2026-11-29, `d5389d2`):** **PASS** on
+  submitted HEAD `117d218` (code `fac1557`) — B1, B2, B3, N1 and N2 all
+  resolved; suite 351 passed, lint/format/mypy/pip check green, exact-HEAD
+  CI run #46296108255 success; the reviewer's independent ownership/residual
+  probes reject all three forgeries and accept the untouched suffixes.
+- **Human sign-off (2026-11-29):** repository owner approved P03 ("review
+  pass e ADR-005 approvato"): ADR-0005 accepted, P03 **APPROVED**, branch
+  `p03-protocol-sdk` merged into `main`. The implementer did not
+  self-approve.
+- Post-merge gate: `main` must stay green (CI run recorded on the merge
+  commit below).
