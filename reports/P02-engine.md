@@ -74,6 +74,13 @@ Environment: Python 3.14.0 (`.venv`); CI matrix 3.12/3.14 runs the same
 commands. No new runtime dependency was added; dev dependencies remain the
 pinned P00 set (`pytest==9.0.2`, `ruff==0.15.15`, `mypy==2.4.1`).
 
+### CI (GitHub Actions, verified via API — no `gh` CLI in the environment)
+
+- Branch `p02-engine` pushed to `origin`.
+- Run **#46285825245** on commit `3efb911` (`p02-engine`): conclusion
+  **success**; jobs: `Quality (Python 3.12)` success, `Quality (Python 3.14)`
+  success, `Secret scan` success, `Dependency inventory` success.
+
 ## Digest evidence
 
 Fixture aggregate (SHA-256 over `"<id>:<final state digest>"` in FIX-001..009
