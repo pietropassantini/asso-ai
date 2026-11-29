@@ -1,7 +1,7 @@
 # ADR-0002 — License selection
 
-Status: Proposed
-Date: 2026-11-29
+Status: Accepted
+Date: 2026-11-29 (human sign-off)
 
 ## Context
 
@@ -42,5 +42,10 @@ code), and no asset is licensed yet.
 
 ## Notes
 
-- Status Proposed pending the same approval step as the rest of P00 — do not
-  relicense before independent review PASS.
+- **Human sign-off (2026-11-29):** the owner confirmed ADR-0002 — MIT for code
+  and CC BY 4.0 for original educational materials. Decision accepted,
+  status Accepted.
+- License of each repository file follows this ADR: code → MIT (`LICENSE`);
+  Academy course materials (lesson.md, dispense, notebook, quiz, etc.) →
+  CC BY 4.0, restated explicitly in each asset once added.
+- Any future change requires a new ADR + human approval.

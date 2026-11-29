@@ -6,7 +6,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 
 | Step | Title | Checkpoint | Depends on | Status |
 |------|-------|-----------|------------|--------|
-| P00 | Bootstrap e sanificazione | CP00 | — | WAITING_INDEPENDENT_REVIEW |
+| P00 | Bootstrap e sanificazione | CP00 | — | APPROVED |
 | P01 | Regolamento e specifiche | CP01 | 00 | TODO |
 | P02 | Engine | CP02 | 01 | TODO |
 | P03 | Protocol e SDK | CP03 | 02 | TODO |

@@ -99,9 +99,10 @@ All commands re-executed by the reviewer, in both the working repo and a
    (`gitleaks/gitleaks-action@v2`, `actions/checkout@v4`,
    `actions/setup-python@v5`) — self-reported by the implementer. SHA-pinning
    recommended as supply-chain hardening (can be done in a later step).
-3. **ADR-0002 (license) is status Proposed.** Code on this branch is MIT, but
-   AGENTS.md reserves contract decisions for human sign-off. This is a
-   **merge-gate item**, not a step defect — see Merge gate below.
+3. ~~**ADR-0002 (license) is status Proposed.**~~ **RESOLVED (2026-11-29)**:
+   human sign-off recorded — ADR-0002 accepted as MIT for code + CC BY 4.0
+   for original educational materials; status Proposed → Accepted. See the
+   Merge gate below.
 4. **Hash provenance nuance (informational):** report hashes recorded at
    `d57d4a4` while branch HEAD moved (docs-only commits since); the
    intervening commits touch only report/workflow files, so the evidence
@@ -129,24 +130,26 @@ Trigger: implementer follow-up commits `cefedc2` (CI trigger on all branches),
   tree identical to `0344355` for all code — only docs/workflow changed).
 - Workflow diff since first review: trigger only (`branches: [main]` filter
   removed); job definitions untouched — no gate weakened.
-- ADR-0002 status: still **Proposed** (unchanged) → human sign-off remains
-  the only open merge-gate item.
+- ADR-0002 status: **Accepted** (2026-11-29 human sign-off) — the only open
+  merge-gate item is now main branch protection, an infra action pending
+  on the GitHub side.
 
 ## Merge gate
 
 - [x] At least one independent reviewer PASS recorded — **this re-check**
       (original FAIL was procedural and is resolved with API evidence).
-- [ ] Human sign-off for scope/thresholds — **pending**: ADR-0002 license
-      decision (accept MIT for code + CC BY 4.0 default for course material,
-      or defer explicitly). Required before merging.
-- [ ] PR/merge only after APPROVED — BACKLOG.md P00 stays
-      `WAITING_INDEPENDENT_REVIEW` until the human records the ADR-0002
-      decision; then P00 → APPROVED and the branch can merge into `main`
-      (configure `main` branch protection on GitHub with the merge).
+- [x] Human sign-off for scope/thresholds — **recorded 2026-11-29**: ADR-0002
+      accepted as MIT for code + CC BY 4.0 for original educational materials
+      (owner: Pietro Passantini). Required before merging.
+- [x] PR/merge only after APPROVED — human recorded the ADR-0002 decision
+      (2026-11-29); BACKLOG.md P00 → **APPROVED**; ADR-0002 → Accepted;
+      `p00-bootstrap` → `main` merge authorized (configure `main` branch
+      protection on the GitHub remote with/after the merge).
 
 **Review outcome: PASS.** All CP00 criteria are now evidenced: clone pulito
 installabile (fresh-clone install + suite), CI verde (verified via GitHub
 Actions API on branch HEAD), secret scan + inventario dipendenze (gitleaks
 job + reviewer's independent scan + inventory job), nessun codice estraneo
-(structure tests + tracked-file audit). Remaining actions are human-side:
-ADR-0002 sign-off, main branch protection, then APPROVED + merge.
+(structure tests + tracked-file audit). Human sign-off recorded (ADR-0002,
+2026-11-29). Remaining human-side infra action: configure `main` branch
+protection on the GitHub remote — then the merge can land.
