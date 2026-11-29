@@ -111,8 +111,11 @@ comparison above runs in ~15 s total for the three pairings.
   finding (the same diff-only docs change contains no candidate secret).
 - Re-run **`46302569571`** on `2677c18` (empty re-trigger commit):
   conclusion **success**; all four jobs success, `Secret scan` included.
-- Run **`46303069535`** on HEAD `6193ee6` (this evidence commit):
-  conclusion **success**; all four jobs success, `Secret scan` included.
+- Run **`46303069535`** on `6193ee6` and run **`46303272594`** on
+  `8604d7b` (the evidence commits): both conclusion **success**, all four
+  jobs success, `Secret scan` included. The final documentation-only commit
+  that records these runs changes no code; the reviewer re-runs the four
+  local commands on the exact HEAD as usual.
 
 ## Pinned digests
 

@@ -78,7 +78,8 @@ descriptive stats, pinned digests — NOT the P10 protocol). CP04 evidence in
 reproducibility pinned by digests, paired comparison on dev seeds 0..63,
 no strength claim anywhere. Suite 389 passed, lint/format/mypy green; CI
 run #39 (`46301795289`) on `b0b0718`, run `46302569571` on `2677c18`
-and run `46303069535` on HEAD `6193ee6` all success (Quality 3.12/3.14, secret scan, dependency
+and runs `46303069535` (`6193ee6`) / `46303272594` (`8604d7b`)
+all success (Quality 3.12/3.14, secret scan, dependency
 inventory). One intermediate docs-only run (`46302269596`) failed its
 secret-scan job in 8 s; local gitleaks 8.28.0 over the exact range and
 the whole 45-commit history found no leaks, and the re-run passed —
