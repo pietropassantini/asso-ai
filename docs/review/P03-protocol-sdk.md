@@ -1,10 +1,10 @@
 # Independent review — P03 (Protocol e SDK)
 
-**Latest re-check (2026-11-29, `43159c6` / code `9818de7`): FAIL.**
-B1 and B2 are resolved; B3's complete-history validation is fixed, but two
-locally decidable contradictions still pass suffix-history parsing. N1/N2
-are resolved. See the re-check section below. Original review and probes
-are preserved as historical evidence.
+**Latest re-check (2026-11-29, `bb97673` / code `f3e31b3`): FAIL.**
+B1, B2, N1 and N2 remain resolved. The two suffix cases from the previous
+re-check are now rejected. B3 still lacks a check connecting captures in
+the suffix to their owning team's advertised pile. See the second re-check
+below; earlier findings and probes are preserved as historical evidence.
 
 | Field | Value |
 |---|---|
@@ -301,6 +301,114 @@ PY
 P03 remains **WAITING_INDEPENDENT_REVIEW**, ADR-0005 remains Proposed.
 No implementation change, approval or merge performed. Next re-check must
 close the remaining B3 cases and repeat the relevant checks on the new SHA.
+
+## Second re-check — rework `f3e31b3`, HEAD `bb97673` (2026-11-29)
+
+| Field | Value |
+|---|---|
+| Reviewer | Codex, independent reviewer; no implementation changes authored |
+| Implementation | `f3e31b323abb8d89f443885086e143df4503e764` |
+| Submitted HEAD | `bb97673c9d78bc5fd74064a38365cf8e8328e02f` |
+| Verdict | **FAIL — remaining B3 suffix/pile consistency** |
+
+### Verification
+
+The exact previous seed-0 arithmetic forgery (`8S:AC`) now raises
+`ProtocolError: history move 40: 8S:AC captures value 1, not 8`.
+The exact seed-2 last-capturer forgery now raises
+`ProtocolError: last_capturing_team must be the team of the latest capture`.
+Untouched observations are accepted as positive controls. Those fixes are
+correct; B1/B2's fixes are unchanged, and their regression tests remain in
+the full suite. The new validation of known table cards and exact table
+state after a scopa was inspected, as were all six changed paths.
+
+Local checks repeated on submitted HEAD (Python 3.12.14, pinned tools):
+
+| Command | Result |
+|---|---|
+| `.venv/bin/python -m pytest` | **347 passed in 34.92s** |
+| `.venv/bin/python -m ruff check .` | All checks passed! |
+| `.venv/bin/python -m ruff format --check .` | 46 files already formatted |
+| `.venv/bin/python -m mypy` | Success: no issues found in 46 source files |
+
+The two second-rework SHA-256 hashes (observation.py and its test file) were
+independently recomputed at `f3e31b3`, **2/2 match**. Follow-up commits to
+`bb97673` change only backlog, ADR-0005, step doc and report; engine, rules,
+fixtures and dependencies remain unchanged.
+
+CI independently checked through GitHub Actions API:
+[run 46293683575](https://github.com/pietropassantini/asso-ai/actions/runs/46293683575)
+at exact submitted HEAD `bb97673c9d78bc5fd74064a38365cf8e8328e02f` is
+**success**. Quality Python 3.12, Quality Python 3.14, Secret scan and
+Dependency inventory, including all their steps, succeeded. The earlier
+failed run at `f3e31b3` does not substitute for this newer green evidence.
+
+### B3 remaining case — suffix capture ownership is not checked [P2, blocking]
+
+Location: `src/asso/protocol/observation.py`, `_check_history_suffix`.
+The function records the suffix's captured cards in a temporary set, but
+never checks their presence in the advertised capturing team's pile.
+`validate_observation` only enforces total card count and uniqueness across
+the piles, so moving a known captured card to the other team still passes.
+
+Reproduction: seed 0 with the first-legal agent, completed hand, suffix
+containing only move 40. Pos4 / team B plays the valid action **`8S:8C`**.
+Move **`8S` from team B's captured pile to team A's pile**, leaving every
+other field, the legal history and `last_capturing_team=team_b` unchanged.
+`Observation.from_dict` accepts the message.
+
+The suffix proves that both `8S` and `8C` belong to team B's pile, regardless
+of all preceding play. Capture ownership never transfers after a capture.
+This is an observable contradiction, not an unprovable reachability issue.
+It matters because captured piles determine points and enter the canonical
+encoder; accepted wire data can thus disagree with its own public trace.
+The original B3 already required consistency of history with public piles
+and locally decidable suffix constraints; this check is still missing.
+
+Required correction / finite acceptance checklist:
+
+- For every capture in the supplied suffix, require the played card and
+  every captured card to be in that move's team's advertised captured pile.
+- For a completed hand, require any cards known to remain on the table
+  after the suffix's last move to belong to the recorded last capturing
+  team's pile (residual collection), where those cards are locally known.
+- Add independent negatives moving the played card or one captured card
+  to the wrong team while preserving total count, uniqueness, canonical
+  order and last-capturer field; include a positive unchanged suffix.
+- Preserve the supported arbitrary mid-hand snapshot boundary: do not
+  require unseen earlier history or hidden hands. Repeat suite and CI,
+  retain prior B1/B2/B3 regressions and refresh the report.
+
+### Reproduction
+
+Run at `bb97673`; the final assertion currently succeeds on invalid data:
+
+```bash
+.venv/bin/python - <<'PY'
+import random
+from asso.engine import Card, deal_hand
+from asso.protocol import Observation, observe
+from asso.sdk import Agent, MultiAgentAdapter
+
+class First(Agent):
+    def act(self, obs):
+        return obs.legal_action_ids[0]
+
+r = MultiAgentAdapter.clone(lambda c: First()).play_hand(deal_hand(random.Random(0)))
+m = observe(r.final_state, 1, r.history[-1:]).to_dict()
+assert [(e['position'], e['action']) for e in m['hand']['history']] == [(4, '8S:8C')]
+assert Observation.from_dict(m).to_dict() == m  # positive control
+m['hand']['captured']['team_b'].remove('8S')
+m['hand']['captured']['team_a'].append('8S')
+m['hand']['captured']['team_a'].sort(key=lambda c: Card.from_id(c).sort_key)
+parsed = Observation.from_dict(m)
+assert '8S' in parsed.to_dict()['hand']['captured']['team_a']
+print('BUG: accepted 8S in A pile despite suffix proving capture by pos4 / B')
+PY
+```
+
+No implementation change, approval or merge performed. P03 remains
+WAITING_INDEPENDENT_REVIEW and ADR-0005 remains Proposed.
 
 ## Original reproducible independent probes
 
