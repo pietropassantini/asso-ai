@@ -82,15 +82,16 @@ pathspec==1.1.1, colorama==0.4.6, typing_extensions==4.16.0.
 
 ## Limits / honesty
 
-- **CI is not green yet**: the repo has no GitHub remote; `.github/workflows/ci.yml`
-  is validated (yaml parse, job/matrix inspection) and locally replicates every
-  CI step (`install`, `ruff check`, `ruff format --check`, `mypy`, `pytest`).
-  CI must be made green on first push — do not claim CP00.
-- `main` protection rules cannot be enforced locally — to be configured in the
-  remote repository.
+- **CI not yet evidenced**: `origin` remote was added and `main` + `p00-bootstrap`
+  pushed on 2026-11-29 (`origin` = https://github.com/pietropassantini/asso-ai.git).
+  The workflow triggers on all branches (`.github/workflows/ci.yml`), so the push
+  to `p00-bootstrap` should trigger a run of all three jobs (quality × 3.12/3.14,
+  secrets, inventory). Until the green run is observed, CP00 is NOT claimed.
+- `main` protection rules are not configured on the remote yet (configure
+  GitHub branch protection; can't be done from this machine).
 - ADR-0002 (LICENSE) is recorded as **Proposed**, pending human sign-off;
-  code in this commit is MIT; Academy course materials are not yet added.
-- gitleaks ref in CI is pinned to a major-version action tag (`@v2`), not a
+  code in this branch is MIT; Academy course materials are not yet added.
+- gitleaks ref in CI is pinned to a major-version action tag (`@v2`) — not a
   commit SHA — SHA-pinning recommended for production use.
 - ADR-0001 records a `py.typed` marker deliberately deferred (package is empty).
 
