@@ -1,0 +1,87 @@
+# P03 — Protocol e SDK
+
+| Field | Value |
+|-------|-------|
+| ID | P03 |
+| Title | Protocol e SDK |
+| Status | WAITING_INDEPENDENT_REVIEW |
+| Depends on | P02 (APPROVED; engine merged into `main` @ `b7e2b5a`, ADR-0004 accepted) |
+| PRD section | docs/PRD.md §2 (Protocol, SDK), §4 P03 |
+| Branch | `p03-protocol-sdk` |
+
+## Prompt (agent)
+
+```
+Read the PRD, AGENTS.md, ADR and backlog; verify dependencies and commits;
+implement only the assigned step; add positive, negative and regression
+tests; run the test suite, lint and type check; record commands, outcomes,
+hashes and limits in reports/<step>.md; update the backlog; do not declare
+PASS without evidence; stop in WAITING_INDEPENDENT_REVIEW.
+
+Implement per-seat views, serialization, canonical encoder, agent interface
+and multi-agent adapter.
+```
+
+## What was implemented
+
+- `src/asso/protocol/observation.py` — `PROTOCOL_VERSION`
+  (`asso-protocol-0.1.0`), `PublicMove`, `Observation` (frozen, canonical
+  JSON, strict `from_dict`/`from_json`, digest), `observe(state, seat,
+  history)`, `validate_observation`.
+- `src/asso/protocol/actions.py` — canonical action ids (strict parser) and
+  rules §10 wire object.
+- `src/asso/protocol/errors.py` — `ProtocolError` hierarchy.
+- `src/asso/sdk/agent.py` — `Agent`, `AgentFactory`, `SeatContext`,
+  `AgentError`.
+- `src/asso/sdk/encoder.py` — canonical encoder `asso-canonical@0.1.0`
+  (257 features, batch over N candidates, pinned spec digest).
+- `src/asso/sdk/adapter.py` — `MultiAgentAdapter` (fresh agent per seat and
+  hand, no fallback move), `HandRecord` (verified replay log), `MatchRecord`.
+- `src/asso/sdk/replay.py` — `verify_record`, `seat_observations`.
+- `src/asso/sdk/conformance.py` — `check_agent` conformance kit.
+- Tests: `tests/test_protocol_{actions,observation,noninterference,layering}.py`,
+  `tests/test_sdk_{encoder,adapter,conformance}.py`, helpers
+  `tests/protocol_support.py`.
+- ADR-0005 (Proposed) records the protocol / encoder / SDK contracts.
+
+## Acceptance / checkpoint
+
+- [x] CP03 — **non interferenza**: `test_protocol_noninterference.py`
+      re-deals the hidden hands of the other seats for 400 random positions
+      × 4 seats × 3 variants (4.800 comparisons, every move number 0..39):
+      observation JSON, digest, legal action ids and encoder batch are
+      identical; negative controls prove sensitivity to the own hand and to
+      public history. `test_no_hidden_card_ever_appears_in_any_seat_view`
+      scans every card id in every view.
+- [x] CP03 — **azioni stabili**: every legal action of 50 seeded hands
+      round-trips id ↔ action ↔ wire; ids unique; non-canonical spellings
+      rejected; stream digest pinned; adapter result equals the engine
+      `play_hand` with the same choice rule.
+- [x] CP03 — **test contratti**: exact observation key set, strict
+      versioned parsing with 20 tampering negatives, fixture observations
+      pinned, encoder spec digest and row digest pinned, `HandRecord`
+      round-trip with tamper detection, layering test.
+- [x] Model state separated per seat and per hand; shared or re-used agent
+      objects rejected.
+- [x] No scope drift: only `src/asso/{protocol,sdk}`, new tests and P03
+      docs/report/backlog; engine, rules and fixtures untouched.
+
+## Commands to run (must all be green to submit)
+
+```bash
+.venv/Scripts/python -m pytest
+.venv/Scripts/python -m ruff check .
+.venv/Scripts/python -m ruff format --check .
+.venv/Scripts/python -m mypy
+```
+
+## Evidence & report
+
+- `reports/P03-protocol-sdk.md`: commands and outcomes, hashes, pinned
+  digests, CP03 mapping and explicit limits.
+- ADR-0005 (Proposed) — needs human sign-off (contracts).
+
+## Review
+
+- Pending independent review (`docs/review/P03-protocol-sdk.md`). The
+  implementer does not self-approve.

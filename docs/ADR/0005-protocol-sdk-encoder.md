@@ -1,0 +1,102 @@
+# ADR-0005 — Protocol, canonical encoder and SDK contracts
+
+Status: Proposed (P03; requires independent review PASS and human sign-off —
+it freezes contracts consumed by P04..P11)
+Date: 2026-11-29
+
+## Context
+
+P03 (PRD §4) implements per-seat views, serialization, a canonical encoder,
+the agent interface and a multi-agent adapter on top of the P02 engine
+(ADR-0004, rules `scopone-0.1.0`). PRD §2 fixes the content of an
+observation (own hand, table, ordered public history, public scores,
+position, legal actions; never other hands, evaluation seeds or RNG state),
+the action identity (card played + set of captured cards, canonical id),
+the separation of model state per seat and per hand, and the runtime input
+(observation + candidate move, batch of N moves, N finite scores). CP03
+requires non-interference tests, stable actions and contract tests.
+
+## Decision
+
+- **Layering.** `asso.engine` ← `asso.protocol` ← `asso.sdk`. All three are
+  pure standard library; none imports a runtime/ML package. Enforced by
+  `tests/test_protocol_layering.py`.
+- **Protocol version `asso-protocol-0.1.0`.** An `Observation` is a frozen
+  dataclass of tuples, serialized to canonical JSON (sorted keys, compact)
+  with exactly these fields:
+  `protocol_version, rules_version, seat, match{hand_number, target_score,
+  game_points}, hand{dealer, move_number, turn, my_hand, table, captured,
+  scope, last_capturing_team, hand_sizes, history}, legal_actions`.
+  Parsing is strict (exact key sets, version match) and fully validated
+  (dealer/turn rotation, hand sizes, card uniqueness, table invariants,
+  history numbering/positions, scope consistent with a complete history,
+  legal actions recomputed from `my_hand` + `table`).
+- **What is public.** Table (engine order), captured piles of both teams
+  (every capture is face up and derivable from the history), scope, last
+  capturing team, hand sizes, dealer, move number, turn, match score and
+  target. `my_hand` and piles are sets and are listed in canonical card
+  order. Legal actions are listed only for the seat in turn.
+- **History.** The orchestrator supplies the public history of the current
+  hand as `PublicMove(move, position, action, scopa)`; it may be a
+  consecutive suffix (mid-hand snapshots such as the P01 fixtures have no
+  earlier log) but must end at the last played move. Earlier hands are
+  summarised by `game_points` only.
+- **Actions.** Canonical ids from ADR-0004 (`7D:-`, `7D:3C+4S`); the parser
+  rejects any non-canonical spelling instead of normalising it. The rules §10
+  wire object `{"card", "capture"}` is accepted with exact keys and canonical
+  capture order.
+- **Encoder `asso-canonical@0.1.0`.** Reads only an `Observation`.
+  257 features: 4×40 card blocks (hand, table, pile mine, pile theirs),
+  15 seat-relative scalars (move progress, scope, game points, hand sizes in
+  order self/next/partner/prev, last capture mine/theirs, dealer relative
+  one-hot), then 82 action features (played-card one-hot, captured cards,
+  is_capture, is_scopa). Cards in `DECK_IDS` order; values are finite
+  floats (in [0, 1] except points beyond target in oltranza or more than
+  10 scope). `encode_batch` emits one row per candidate in canonical
+  legal-action order and rejects illegal or duplicate candidates. The spec
+  (`encoder_spec()`) and its SHA-256 are pinned; any layout or scale change
+  requires a new encoder version. History order is not encoded in v0.1.0.
+- **Agent interface.** `Agent.act(observation) -> action id` and optional
+  `on_hand_end(final_observation)`. Agents are created by an `AgentFactory`
+  with a `SeatContext(seat, team, hand_number)`.
+- **State separation.** `MultiAgentAdapter` calls the factory once per seat
+  per hand and rejects an object shared across seats or re-used from the
+  previous hand. Shared read-only resources (weights) live in the factory.
+- **No fallback.** An agent that raises, returns a non-string or an id not in
+  `legal_actions` produces `AgentError(seat, move, reason)`; no move is
+  substituted (PRD §5). The tournament forfeit rule is out of scope (P10/P11).
+- **Records.** `HandRecord` (`asso-hand-record-0.1.0`) stores the full
+  initial state, the action ids and the final digest; loading re-plays and
+  re-verifies it. A record contains every hand and is an audit/replay
+  artifact only, never an agent input.
+- **Conformance kit.** `check_agent` reports illegal/raising agents, shared
+  instances and (by default) decisions that depend on anything other than the
+  observation (repeat-hand and fresh-agent-after-JSON-round-trip probes).
+
+## Alternatives considered
+
+- **Dropping captured piles from the view** (force agents to rebuild them
+  from history): rejected — piles are public, mid-hand snapshots have no
+  full history, and the encoder needs them.
+- **Absolute seat/team encoding**: rejected — seat-relative features let one
+  model play any seat without learning four mappings.
+- **Reusing one agent object per seat for the whole match**: rejected — PRD
+  §2 requires state separated per seat and per hand; memory across hands
+  would also leak information between evaluation deals.
+- **Lenient action-id parsing** (normalise capture order): rejected — one
+  action must have exactly one identifier on the wire, so logs and caches
+  compare by string equality.
+- **NumPy arrays from the encoder**: deferred to P05 (runtime); P03 adds no
+  dependency.
+
+## Consequences
+
+- P04 baselines implement `Agent`; P05 consumes `encoder_spec()` for
+  `encoder.json` and converts `EncodedBatch.rows` to float32 arrays; P06/P11
+  speak the observation JSON on the wire; P07 builds datasets with
+  `seat_observations`.
+- A change to the observation fields, the action id grammar, the encoder
+  layout or the separation policy requires a new version, an ADR and human
+  sign-off.
+- `.asso` export, argmax tie-break and declarative encoder customisation
+  belong to P05 and are not decided here.

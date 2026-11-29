@@ -9,7 +9,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P00 | Bootstrap e sanificazione | CP00 | — | APPROVED |
 | P01 | Regolamento e specifiche | CP01 | 00 | APPROVED |
 | P02 | Engine | CP02 | 01 | APPROVED |
-| P03 | Protocol e SDK | CP03 | 02 | TODO |
+| P03 | Protocol e SDK | CP03 | 02 | WAITING_INDEPENDENT_REVIEW |
 | P04 | Baseline | CP04 | 03 | TODO |
 | P05 | Runtime e formato | CP05 | 03 | TODO |
 | P06 | CLI e server | CP06 | 04, 05 | TODO |
@@ -42,3 +42,12 @@ fixtures exact. Independent review PASS (no blocking findings, notes N1-N8);
 rework `dba8ee9` addressed N1-N7 and re-pinned the digests (suite 217 passed,
 CI #46287322750 green). **Human sign-off 2026-11-29 ("Ok P02 Approvato"):**
 ADR-0004 accepted, P02 **APPROVED**; merge `p02-engine` → `main`.
+
+Note P03 (2026-11-29): protocol `asso-protocol-0.1.0`, encoder
+`asso-canonical@0.1.0` and SDK implemented on branch `p03-protocol-sdk`
+(code commit `f536d5b`). CP03 evidence in `reports/P03-protocol-sdk.md`:
+4.800 hidden-hand redistributions with identical observation and encoder
+input, stable canonical action ids, contract/negative/regression tests;
+suite 315 passed. ADR-0005 (contracts) **Proposed**: requires independent
+review PASS and human sign-off. Status **WAITING_INDEPENDENT_REVIEW**; no
+self-approval, no merge.

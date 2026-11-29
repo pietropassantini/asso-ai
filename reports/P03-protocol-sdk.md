@@ -1,0 +1,124 @@
+# Report — P03 Protocol e SDK
+
+Branch: `p03-protocol-sdk` (from `main` @ `879abeb`, after the P02 merge `b7e2b5a`)
+Code commit: `f536d5b` — `feat(p03): per-seat protocol views, canonical encoder and multi-agent SDK`
+Implementer: Claude Code agent (P03)
+Date: 2026-11-29
+Rules version: `scopone-0.1.0` · Protocol: `asso-protocol-0.1.0` · Encoder: `asso-canonical@0.1.0`
+
+## Context
+
+P02 is APPROVED (ADR-0004 accepted, merged into `main`). P03 implements the
+per-seat views, serialization, canonical encoder, agent interface and
+multi-agent adapter (PRD §4 P03). Status is **WAITING_INDEPENDENT_REVIEW**;
+this report claims **no PASS**. ADR-0005 (contracts) is Proposed and needs
+human sign-off.
+
+## What was done
+
+- `asso.protocol` — `observe(state, seat, history)` builds an immutable
+  `Observation` with exactly: own hand, table, public captured piles, scope,
+  last capturing team, hand sizes, dealer, move number, turn, match score and
+  target, ordered public history of the hand, seat and (only for the seat in
+  turn) legal actions. Canonical JSON (`to_json`), SHA-256 digest, strict
+  `from_dict`/`from_json` with full consistency validation. Strict canonical
+  action ids and §10 wire objects.
+- `asso.sdk` — `Agent`/`AgentFactory`/`SeatContext`; encoder
+  `asso-canonical@0.1.0` (257 seat-relative features, `encode_batch` over N
+  candidates); `MultiAgentAdapter` (fresh agent per seat and hand, rejects
+  shared/re-used agents, raises `AgentError` and never substitutes a move);
+  `HandRecord` (re-verified on load), `verify_record`, `seat_observations`;
+  `check_agent` conformance kit.
+- No engine, rule or fixture change. No new dependency (stdlib only).
+
+## CP03 mapping (evidence, not claims)
+
+| CP03 requirement | Evidence |
+|---|---|
+| Non-interference: different hidden hands, same observation → identical input | `tests/test_protocol_noninterference.py::test_hidden_redistribution_never_changes_observation_or_encoder_input`: 400 LCG positions (each move number 0..39 ×10, hand numbers 1..7) × 4 seats × 3 random re-deals of the other seats' hands = **4.800 comparisons**; JSON, digest, legal ids and every encoder row identical; >90% of variants really changed the hidden hands; aggregate digest pinned. Negative controls: own-hand swap changes the view of the seat (and not of the two blind seats); different public history changes the view. `test_no_hidden_card_ever_appears_in_any_seat_view` scans every card id (incl. inside action ids) of every seat's view at moves 0/1/7/20/39/40. |
+| Stable actions | `tests/test_protocol_actions.py`: every legal action of 50 seeded hands round-trips id ↔ `Action` ↔ wire, ids unique, legal-id stream digest pinned; 12 malformed/non-canonical ids and 6 bad wire objects rejected. `test_sdk_adapter.py`: adapter action log equals engine `play_hand` with the same choice rule; seeded match reproducible, digest pinned. |
+| Contract tests | `tests/test_protocol_observation.py`: exact key sets, versions, JSON round-trip, 20 tampering negatives (versions, seat, dealer, turn, hand sizes, cards, scope, team, legal actions, extra/missing keys, duplicate card, hand order, truncated history, scope vs complete history), all 9 P01 fixtures × 4 seats observed and pinned. `tests/test_sdk_encoder.py`: layout 175+82=257, spec digest pinned, rows finite and aligned, block semantics, scopa flag (FIX-004 yes / FIX-005 move 40 no), illegal/duplicate candidates rejected, float32 row digest pinned. `tests/test_sdk_adapter.py`: per-seat/per-hand separation, `HandRecord` tamper detection, `AgentError` cases. `tests/test_sdk_conformance.py`. `tests/test_protocol_layering.py`: engine ↛ protocol/sdk/runtime, stdlib-only. |
+
+## Commands and outcomes (real output, run on the committed tree)
+
+| Command | Outcome |
+|---|---|
+| `.venv/Scripts/python -m pytest` | **`315 passed in 132.55s (0:02:12)`** (217 pre-existing + 98 new) |
+| `.venv/Scripts/python -m ruff check .` | `All checks passed!` |
+| `.venv/Scripts/python -m ruff format --check .` | `46 files already formatted` |
+| `.venv/Scripts/python -m mypy` | `Success: no issues found in 46 source files` |
+
+Environment: Python 3.14.0 (`.venv`, Windows). Dev dependencies unchanged
+(`pytest==9.0.2`, `ruff==0.15.15`, `mypy==2.4.1`). Slowest tests: P02 soak
+~75 s, P03 non-interference ~7 s, everything else < 1 s.
+
+### CI
+
+Not yet run: the branch has not been pushed (outward-facing action left to
+the repository owner). The reviewer must verify a green CI run (3.12/3.14,
+secret scan, inventory) on the submitted commit.
+
+## Pinned digests
+
+| What | SHA-256 |
+|---|---|
+| Encoder spec (`encoder_spec_digest()`) | `3f7b0facb178729bb120edbdd0e54f7c4c5853f393522b68635e3b383cabf918` |
+| Encoder float32 rows, 120 seeded positions | `8cad6c2c8e65fbcfd2c8d95a395af60aafb8549de44ad4000f58981cf25b052a` |
+| Fixture observations (9 fixtures × 4 seats) | `d16a70ce8b8caa281cf2f95359dd5d0612e8298414e8075501b6fd44d1de496f` |
+| Non-interference run (1.600 base observations) | `6c75a15aec66462db63b64870134e0ade2d11995c7ffac3776b4d4956af6983d` |
+| Legal action id stream, 50 seeded hands | `94778d8afb00a71119f56840908d679c9fa2dd01bf7add8fc06b4a00965f300b` |
+| Seeded match final digests (LCG 99, first vs last legal) | `daa092a29b335dc36ac182eb101f91caf439f8437a7b34c36ef2d4d7e59282c3` |
+
+## SHA-256 of committed blobs (commit `f536d5b`)
+
+| File | SHA-256 |
+|---|---|
+| `src/asso/protocol/__init__.py` | `a90711e2c4353e31dce6e8d461c49c0b0c101413c387af187b6563ad9a9aea46` |
+| `src/asso/protocol/actions.py` | `c7956d29c7395286ddfd67bbe205813ef4c760e7a0487fb5b4c8c3c75ce2f379` |
+| `src/asso/protocol/errors.py` | `7b8bedc198355055fb99005d52e2942082804189dbec2fc8324bc399825031b3` |
+| `src/asso/protocol/observation.py` | `e0a1820b4a612d122b367ad431ad0921c613e667e8ca66a752a7e81b5e4fe180` |
+| `src/asso/sdk/__init__.py` | `0d8df80d073a58fb09fb09071e3574aa7f38f59501e79e13e593d5812536e762` |
+| `src/asso/sdk/adapter.py` | `cf04fbbef5a9766bd0888f3d69cfa99a38812025229595201cd3de388229d33f` |
+| `src/asso/sdk/agent.py` | `69928488bb00e3f8b6d55dd5b3bda49fda0814d7d9c1eb9d9dd0d39d17b815ad` |
+| `src/asso/sdk/conformance.py` | `4b7411d05f64bbf082163a1a3d1eaa81d99459e8b52c2c6f6374d8ac511cbaa8` |
+| `src/asso/sdk/encoder.py` | `5683a5080c2266729c3018dda5457095e4b7c57eeeec854aa83787e2a80ba260` |
+| `src/asso/sdk/replay.py` | `9a39b97b6601bb4720fd0aeac71cd7b7670bc98009dee7a71aa0b4f723ddf20c` |
+| `tests/protocol_support.py` | `137a87e07951f333095f529613d0d6f1d069655f422647185191d4043f36ba7c` |
+| `tests/test_protocol_actions.py` | `61173d6318f732acc2c10dc166459548f412d6e490268f96f10cb497c5018da5` |
+| `tests/test_protocol_layering.py` | `a9e517d960d60adcdb9be1e3138cf88293d8d4da8b01a77e38a3a0f5060176f1` |
+| `tests/test_protocol_noninterference.py` | `693cf405d76cc5744a9f3c46ab1b3938b33a272a27e969dcae2b65f5759eeb75` |
+| `tests/test_protocol_observation.py` | `d28efae46f00b5c75f66900439f20e729263b1bb8f560e4bb68511f199d1198e` |
+| `tests/test_sdk_adapter.py` | `f6050ba4bb752f18504349c8b87e80f807239360775e88e72f4ac11e2074a3bd` |
+| `tests/test_sdk_conformance.py` | `3486acce65a893176e2fcf37dbb59b0310f0e53b54acf02392dd1801ca01de1e` |
+| `tests/test_sdk_encoder.py` | `a047ab088090dd7f6e08d8638f99f207608c894cd3cce6fd9c123c345270a495` |
+
+Hashes are `sha256` of the committed blobs (`git show f536d5b:<path>`).
+
+## Secret scan / dependency inventory
+
+- No secret, credential, token or `.env` file added; pure Python and docs.
+  `tests/test_secrets.py` passes in the suite.
+- No dependency added; `tests/test_protocol_layering.py` asserts that
+  engine/protocol/sdk import only `asso` and the standard library.
+
+## Limits (explicit)
+
+- Non-interference is tested empirically (4.800 randomized comparisons +
+  exhaustive card-id scan) and by construction (the encoder reads only the
+  `Observation`); it is not a formal proof.
+- The adapter runs agents in-process: it guarantees *protocol* separation
+  (fresh objects, immutable views) but not *process* isolation — a malicious
+  Python agent could still read module globals. Sandboxed workers are P05/P11.
+- The conformance determinism probe cannot detect an agent that keys its
+  hidden state on the observation itself; it detects dependence on anything
+  outside the observation for the sampled decisions only.
+- Encoder v0.1.0 does not encode history order (memory features → P08/P09,
+  new encoder version). Points/scope scalars can exceed 1.0 in rare cases
+  (oltranza above target, > 10 scope).
+- `.asso` export, argmax tie-break, declarative encoder customisation and
+  NumPy conversion are P05; technical-forfeit policy is P10/P11; Random /
+  Greedy / Classic baselines are P04 (tests use local first/last-legal
+  agents only).
+- Observations are only built for the current hand; earlier hands appear as
+  `game_points` only.
+- CI not run yet (branch not pushed).
