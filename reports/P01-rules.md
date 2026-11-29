@@ -75,8 +75,8 @@ del commit; la stessa logica vive ora in `tests/test_fixtures.py`.
 
 - Run su `ff5d9b7` (commit recensito): run #7, conclusion **failure** —
   coerente con la review (ruff rosso localmente).
-- Run sul commit di questa rilavorazione: vedi sezione successiva (aggiornata
-  dopo il push).
+- Run su `534d03d` (questa rilavorazione): run #8, conclusion **success**
+  (verificato via API dopo il push).
 
 ## Limits
 
