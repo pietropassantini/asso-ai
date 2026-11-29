@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P04 |
 | Title | Baseline |
-| Status | WAITING_INDEPENDENT_REVIEW (reworked after independent review FAIL, B1-RNG/N1/N2) |
+| Status | APPROVED (re-check PASS + human sign-off 2026-11-29; ADR-0006 accepted) |
 | Depends on | P03 (APPROVED; merged into `main` @ `c38a3d0`, ADR-0005 accepted) |
 | PRD section | docs/PRD.md §4 P04 |
 | Branch | `p04-baseline` |
@@ -97,7 +97,11 @@ seeds.
 
 - Independent review `docs/review/P04-baseline.md`: **FAIL** (blocking B1
   RNG low-bit cycle; notes N1, N2). Rework `3407334` corrects all three;
-  suite `397 passed`; all digests regenerated. Status stays
-  `WAITING_INDEPENDENT_REVIEW` pending an independent re-check. No merge
-  before a PASS and, since ADR-0006 freezes contracts, human sign-off. The
-  implementer does not self-approve.
+  suite `397 passed`; all digests regenerated.
+- Re-check: **PASS** on the rework (SplitMix64 + Lemire sampling; 24/24
+  four-card permutations; no forced alternation; read-only weights; CI
+  wording refreshed), with two non-blocking notes applied in `f56b83fc`
+  follow-up: the seed prefix in ADR-0006 and an explicit `randrange`
+  domain limit (`1 <= stop <= 2**64`, larger bounds rejected).
+- **Human sign-off 2026-11-29** ("Ok review pass e approvo ADR 0006"):
+  ADR-0006 **Accepted**, P04 **APPROVED** and merged into `main`.

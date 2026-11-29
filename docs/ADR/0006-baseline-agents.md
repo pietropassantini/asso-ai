@@ -1,9 +1,10 @@
 # ADR-0006 — Baseline agents and development paired comparison
 
-Status: Proposed (P04 rework after the independent review FAIL on B1;
-requires a new independent review PASS and human sign-off before the
-contracts below are frozen)
-Date: 2026-11-29 (reworked)
+Status: Accepted (independent re-check PASS on the rework and human
+sign-off 2026-11-29: "Ok review pass e approvo ADR 0006"; two non-blocking
+notes applied: seed prefix in §3 corrected and an explicit `randrange`
+domain limit added)
+Date: 2026-11-29 (reworked and accepted)
 
 ## Context
 
@@ -28,7 +29,8 @@ contract that later steps pin by digest.
   - **Random** — uniform choice among the current legal actions, driven by
     a stream derived per `(base_seed, seat, hand)` (documented formula:
     first 8 bytes, big endian, of
-    `sha256("asso-baselines-0.1.0:random:<seed>:<seat>:<hand>")`). Passes the
+    `sha256("<BASELINES_VERSION>:random:<seed>:<seat>:<hand>")` - i.e.
+    `"asso-baselines-0.2.0:random:..."` at this version). Passes the
     conformance kit's `require_deterministic`; it is *not* stateless and
     the kit's `require_stateless` must not be claimed for it.
   - **Greedy** — deterministic, stateless. Lexicographic material ranking:
@@ -49,7 +51,11 @@ contract that later steps pin by digest.
   multiply-shift bounded sampling** (Lemire 2019: draw `x`, return the high
   64 bits of `x * n`, retry when the low 64 bits fall below
   `(2**64 - n) % n`) and an in-place descending Fisher-Yates shuffle on
-  top. One generator and one bounded sampler serve both the Random agent
+  top. The sampler's documented domain is `1 <= n <= 2**64`: a larger bound
+  raises `ValueError` instead of silently truncating or looping, because a
+  64-bit stream cannot sample more outcomes uniformly (every baseline call
+  site is at most 40, so this is a guard, not a practical restriction). One
+  generator and one bounded sampler serve both the Random agent
   and the paired harness dealing; nothing touches CPython's `random`, so
   pinned action-stream and comparison digests are platform- and
   CPython-version independent.

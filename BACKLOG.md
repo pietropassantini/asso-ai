@@ -10,7 +10,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P01 | Regolamento e specifiche | CP01 | 00 | APPROVED |
 | P02 | Engine | CP02 | 01 | APPROVED |
 | P03 | Protocol e SDK | CP03 | 02 | APPROVED |
-| P04 | Baseline | CP04 | 03 | WAITING_INDEPENDENT_REVIEW |
+| P04 | Baseline | CP04 | 03 | APPROVED |
 | P05 | Runtime e formato | CP05 | 03 | TODO |
 | P06 | CLI e server | CP06 | 04, 05 | TODO |
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | TODO |
@@ -100,5 +100,16 @@ alternation over 1000 seeds / 200 agent seeds, first-slot distribution +
 pinned counts digest, RNG reference vectors). Suite `397 passed`, lint,
 format and mypy green; CI run `46305345068` on the rework evidence HEAD
 `f886872` success (Quality 3.12/3.14, secret scan, dependency inventory).
-Status stays **WAITING_INDEPENDENT_REVIEW** pending an independent re-check;
-ADR-0006 remains **Proposed**.
+Status stayed **WAITING_INDEPENDENT_REVIEW** pending the re-check;
+ADR-0006 was **Proposed** until the human gate.
+Re-check 2026-11-29: **PASS** on the rework (`3407334` + evidence `f886872`)
+— B1 resolved (SplitMix64 `asso-splitmix64-1.0.0` with Lemire multiply-shift
+sampling: no forced alternation, 24/24 four-card permutations, first-slot
+82..127 vs 102.4 expected), N1/N2 resolved. Two gate notes applied in
+`f56b83fc`: **N3** ADR-0006 seed prefix corrected to the versioned
+`<BASELINES_VERSION>` form; **N4** explicit `randrange` domain
+(`1 <= stop <= 2**64`, larger bounds raise `ValueError`) documented, guarded
+and tested (streams and digests unchanged; suite `398 passed`, lint, format,
+mypy green).
+**Human sign-off 2026-11-29 ("Ok review pass e approvo ADR 0006"):**
+ADR-0006 **Accepted**, P04 **APPROVED**; merge `p04-baseline` → `main`.

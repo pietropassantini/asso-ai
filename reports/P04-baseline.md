@@ -8,8 +8,10 @@ Implementer: Claude Code agent (P04)
 Date: 2026-11-29
 Rules: `scopone-0.1.0` · Protocol: `asso-protocol-0.1.0` · Baselines: `asso-baselines-0.2.0` · RNG: `asso-splitmix64-1.0.0` · Paired dev harness: `asso-paired-dev-0.2.0`
 
-**Status: WAITING_INDEPENDENT_REVIEW (reworked after the independent FAIL).
-This report claims NO PASS.** The reviewer found one blocking finding (B1,
+**Status: APPROVED (independent re-check PASS + human sign-off 2026-11-29;
+ADR-0006 accepted) after the reworked submission below.** The report body
+records the evidence; the PASS belongs to the reviewer and the approval to
+the human gate, not to the implementer. The reviewer found one blocking finding (B1,
 RNG low-bit cycle) and two notes (N1, N2); all three are corrected below
 with fresh evidence, and the digests were regenerated. ADR-0006 (Proposed)
 still requires an independent PASS and human sign-off because it freezes
@@ -54,8 +56,9 @@ that CP04 requires. Engine, protocol, rules and fixtures are untouched.
   spans the whole comparison and every hand is re-verified through
   `verify_record`. Explicitly **not** the P10 statistical protocol.
 - `src/asso/sdk/__init__.py`: new exports (baselines, paired).
-- Tests: 46 new tests in `tests/test_sdk_baselines.py` (33, including the
-  B1 regression battery and RNG reference vectors) and
+- Tests: 47 new tests in `tests/test_sdk_baselines.py` (34, including the
+  B1 regression battery, RNG reference vectors and the `randrange` domain
+  test) and
   `tests/test_sdk_paired.py` (13), helper `tests/baselines_support.py`
   (`crafted_position`: valid mid-hand engine positions observed through the
   real protocol path with an empty suffix history).
@@ -91,7 +94,7 @@ statement about playing strength (P10 owns that, with its frozen protocol).
 
 | Command | Outcome |
 |---|---|
-| `.venv/Scripts/python -m pytest` | **`397 passed in 96.81s (0:01:36)`** (351 pre-existing + 46 new) |
+| `.venv/Scripts/python -m pytest` | **`398 passed in 96.36s (0:01:36)`** (351 pre-existing + 47 new) |
 | `.venv/Scripts/python -m ruff check .` | `All checks passed!` |
 | `.venv/Scripts/python -m ruff format --check .` | `51 files already formatted` |
 | `.venv/Scripts/python -m mypy` | `Success: no issues found in 51 source files` |
@@ -151,14 +154,14 @@ breaks these pins and requires a new baseline version + ADR.
 
 | File | SHA-256 |
 |---|---|
-| `src/asso/sdk/baselines.py` | `9fcaf717eba100e76256f52d777559185e3bfe217f6850432a718057a1bfc10e` |
+| `src/asso/sdk/baselines.py` | `f56b83fc789c0085821cad57b635080b1673e0820dbd53f6839e4aeedc0d8b11` |
 | `src/asso/sdk/paired.py` | `9af9ad054f6a1c888fa84d7e3c6802f01041d4623db6ee874796621fa06b25bc` |
 | `src/asso/sdk/__init__.py` | `f6c89a7e5965a680a35cad7e83c365c1099019ed6e00b422dee574302c249620` |
 | `tests/baselines_support.py` | `ade3caef9d7490e479ad2ff98c745955f0cc16b8f4bbe86c8052c37a2e08f46b` |
-| `tests/test_sdk_baselines.py` | `a4f8da28d4e898aa5257dc1df4fa3e924f7f6279cf069d55a1ad85efd6e7d193` |
+| `tests/test_sdk_baselines.py` | `0bb22b2c8d7fa3376cf2d7c0c61b38dbd1e37babb0d75b63a9723f9f112ebdf3` |
 | `tests/test_sdk_paired.py` | `978fbb27375b22c12fe4e74686ac1ef7c8d13a369cdea24cc37eedbd39837a19` |
 
-Hashes are `sha256` of the committed code blobs (`git show 3407334:<path>`).
+Hashes are `sha256` of the committed code blobs (`git show f56b83fc:<path>`).
 The ADR/step/report blobs are documentation and are hashed by the reviewer
 from the final evidence commit.
 
@@ -217,7 +220,7 @@ rather than a re-pin.
 
 | Command | Result |
 |---|---|
-| `.venv/Scripts/python -m pytest` | **`397 passed in 96.81s (0:01:36)`** |
+| `.venv/Scripts/python -m pytest` | **`398 passed in 96.36s (0:01:36)`** (+1 domain test) |
 | `.venv/Scripts/python -m ruff check .` | `All checks passed!` |
 | `.venv/Scripts/python -m ruff format --check .` | `51 files already formatted` |
 | `.venv/Scripts/python -m mypy` | `Success: no issues found in 51 source files` |
@@ -225,6 +228,19 @@ rather than a re-pin.
 No inference, strength claim or contract acceptance is implied: ADR-0006
 stays **Proposed**, the step stays **WAITING_INDEPENDENT_REVIEW**, and a new
 independent reviewer must reproduce the evidence above.
+
+## Sign-off and merge
+
+- Independent re-check (recorded in `docs/review/P04-baseline.md`): **PASS**
+  on the rework (`3407334` code, `f886872` evidence) - B1/N1/N2 resolved.
+- Two further non-blocking gate notes applied in `f56b83fc`:
+  **N3** ADR-0006 seed prefix corrected to the versioned
+  `<BASELINES_VERSION>` (`asso-baselines-0.2.0:random:...`); **N4**
+  explicit `randrange` domain (`1 <= stop <= 2**64`, larger bounds
+  rejected) documented, guarded and tested - streams and digests unchanged.
+- **Human sign-off 2026-11-29** ("Ok review pass e approvo ADR 0006"):
+  ADR-0006 **Accepted**, P04 **APPROVED**, merged `p04-baseline` -> `main`.
+  The implementer did not self-approve.
 
 ## Limits (explicit)
 
@@ -242,6 +258,10 @@ independent reviewer must reproduce the evidence above.
   digests on 20 deals; this is empirical pinning, not a formal proof of
   determinism. Statistical quality is evidenced empirically
   (binary/permutation/first-slot checks in the suite), not proved.
+- `randrange` has an explicit domain: `1 <= stop <= 2**64`, larger bounds
+  raise `ValueError` (a 64-bit stream cannot sample more outcomes
+  uniformly). Every baseline call site uses at most 40, so the guard is
+  documentation plus a defensive check, not a practical restriction.
 - The stateless-probe negative for `RandomAgent`
   (`test_random_is_not_stateless_and_the_kit_reports_it`) relies on the
   recorded hand's choices diverging from a fixed first draw; the divergence

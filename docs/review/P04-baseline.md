@@ -349,3 +349,41 @@ No implementation or ADR change, human approval, backlog approval or merge
 was performed in this re-check. The technical PASS concerns the implemented
 P04 baselines and development harness; it does not freeze ADR-0006 or
 claim the official P10 statistical protocol is complete.
+
+---
+
+## Re-check after rework (recorded at the gate)
+
+| Field | Value |
+|---|---|
+| Re-checked commit | `3407334` (code) · `f886872` (evidence) |
+| Date | 2026-11-29 |
+| Verdict | **PASS** |
+
+- B1 corrected as required: the RNG is a versioned SplitMix64 stream
+  (`asso-splitmix64-1.0.0`) with unbiased multiply-shift (Lemire) bounded
+  sampling; the probe above now reports `[False, False, False]` forced
+  alternation, 24/24 four-card permutations and first-slot counts 82..127
+  (expected 102.4), with the pinned counts digest and dedicated regression
+  tests.
+- N1 corrected: `CLASSIC_WEIGHTS` is read-only (`MappingProxyType`) and
+  `safe_classic_weights()` returns a copy.
+- N2 corrected: the CI wording in the report matches the verified runs.
+- Versions bumped (`asso-baselines-0.2.0`, `asso-paired-dev-0.2.0`) and all
+  digests regenerated; suite `397 passed`, lint/format/mypy green, CI green
+  on the exact HEAD (`46305345068`).
+
+Two further non-blocking notes were raised at the gate and applied in the
+follow-up commit `f56b83fc`:
+
+- **N3** — ADR-0006 still printed the old `asso-baselines-0.1.0` seed
+  prefix; it now shows the versioned prefix (`<BASELINES_VERSION>`, i.e.
+  `asso-baselines-0.2.0:random:...`).
+- **N4** — `randrange` had no explicit documented limit; it now has a
+  documented domain (`1 <= stop <= 2**64`) and rejects larger bounds with
+  `ValueError` (a 64-bit stream cannot sample more outcomes uniformly),
+  with a dedicated test. Streams and digests are unchanged.
+
+**Human sign-off 2026-11-29** ("Ok review pass e approvo ADR 0006"):
+ADR-0006 **Accepted**, P04 **APPROVED**.
+
