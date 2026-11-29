@@ -1,10 +1,12 @@
 # Independent review — P03 (Protocol e SDK)
 
-**Latest re-check (2026-11-29, `bb97673` / code `f3e31b3`): FAIL.**
-B1, B2, N1 and N2 remain resolved. The two suffix cases from the previous
-re-check are now rejected. B3 still lacks a check connecting captures in
-the suffix to their owning team's advertised pile. See the second re-check
-below; earlier findings and probes are preserved as historical evidence.
+**Latest re-check (2026-11-29, `117d218` / code `fac1557`): PASS.**
+B1, B2, B3, N1 and N2 are resolved. The latest independent probes reject
+both capture-ownership forgeries and incorrect residual ownership; valid
+suffixes remain accepted. Full suite: 351 passed; lint, format, mypy and
+exact-HEAD CI green. No blocking findings remain in the reviewed scope.
+ADR-0005 still requires human sign-off before approval/merge. See the third
+re-check below; earlier FAIL reviews and probes are historical evidence.
 
 | Field | Value |
 |---|---|
@@ -16,7 +18,7 @@ below; earlier findings and probes are preserved as historical evidence.
 | Base main | `879abebfef0faa8b41970ed8f735fd811debebd6` |
 | Date | 2026-11-29 |
 
-## Verdict
+## Original verdict (superseded by third re-check PASS)
 
 - [ ] PASS
 - [x] FAIL
@@ -409,6 +411,98 @@ PY
 
 No implementation change, approval or merge performed. P03 remains
 WAITING_INDEPENDENT_REVIEW and ADR-0005 remains Proposed.
+
+## Third re-check — rework `fac1557`, HEAD `117d218` (2026-11-29)
+
+| Field | Value |
+|---|---|
+| Reviewer | Codex, independent reviewer; authored none of the implementation |
+| Implementation | `fac1557abde899d2f37ed2da9b88e0a8091173e2` |
+| Submitted HEAD | `117d2183dc9d780b79dfd0b85e41823c25369237` |
+| Verdict | **PASS** |
+
+- [x] PASS
+- [ ] FAIL
+- [ ] WAITING_INDEPENDENT_REVIEW (re-check)
+
+### Evidence repeated independently
+
+| Command / verification | Result |
+|---|---|
+| `.venv/bin/python -m pytest` | **351 passed in 35.25s** |
+| `.venv/bin/python -m ruff check .` | All checks passed! |
+| `.venv/bin/python -m ruff format --check .` | 46 files already formatted |
+| `.venv/bin/python -m mypy` | Success: no issues found in 46 source files |
+| `.venv/bin/python -m pip check` | No broken requirements found |
+| `git diff --check 8c4345f..117d218` | Clean |
+| Third-rework SHA-256 blob hashes at `fac1557` | **2/2 match** report |
+| Full diff inspection since previous review | Six paths: observation validator/tests plus P03 backlog/ADR/step/report. No engine, rules, fixture or dependency change. |
+
+The entire implementation diff `8c4345f..fac1557` is confined to
+`src/asso/protocol/observation.py` and
+`tests/test_protocol_observation.py`. The commits from `fac1557` to
+`117d218` change only documentation/evidence. Tests were run at the exact
+submitted HEAD using Python 3.12.14 and the existing pinned dev tools.
+The full suite reproduces the earlier non-interference, action, encoder
+and replay digests and retains all B1/B2 and previous B3 regressions.
+
+CI verified directly with GitHub Actions API:
+[run 46296108255](https://github.com/pietropassantini/asso-ai/actions/runs/46296108255)
+at exact SHA `117d2183dc9d780b79dfd0b85e41823c25369237`, conclusion
+**success**. Secret scan, Dependency inventory, Quality Python 3.12 and
+Quality Python 3.14 all succeeded, with every job step checked (none failed
+or skipped). Report-cited runs 46295606079 at `fac1557` and 46295904475
+at `123e03f` were also independently verified as success.
+
+### Independent probe outcomes
+
+Ran a separate script against the unchanged submitted code, without using
+the new test helpers. For each case the untouched suffix first round-trips
+exactly, then a single card is moved between canonical piles, preserving
+uniqueness and total card count:
+
+| Case | Outcome |
+|---|---|
+| Seed 0; suffix move 40, pos4 `8S:8C`; played `8S` moved B → A | **Rejected:** capture must place played/captured cards in team B's pile |
+| Same suffix; captured `8C` moved B → A | **Rejected:** same ownership guard |
+| Seed 2; suffix pos3 `10S:10D`, pos4 `10B:-`; residual `10B` moved A → B | **Rejected:** residual must be in last capturing team's pile |
+| Original valid suffixes for all three probes | **Accepted**, exact round-trip |
+
+All three independent negatives and their positive controls passed.
+The four new in-repo regression tests also pass, including mid-hand
+ownership tampering; earlier valid-suffix sweeps still pass.
+
+### Findings disposition
+
+| Finding | Final disposition |
+|---|---|
+| B1 — state survives non-adjacent hands | **Resolved**, lifetime guard and conformance regressions retained |
+| B2 — legal deterministic memory rejected | **Resolved**, ordered-prefix conformance and opt-in stateless probe retained |
+| B3 — inconsistent public history | **Resolved for the reviewed acceptance cases:** complete public replay, suffix intrinsic legality/latest capture, capture ownership and locally known final residual ownership enforced |
+| N1 — CI evidence | **Resolved**, exact code/documentation CI recorded and checked |
+| N2 — rotation coverage | **Resolved**, full-feature metamorphic test retained |
+
+The ownership fix checks the played card and every card of each suffix
+capture against the capturing team's public pile. The final residual check
+checks known remaining deposited cards against the last capturer's pile.
+Both operate on public data only and do not require unseen prior history,
+hidden hands or a change to the supported snapshot boundary.
+
+No new blocking finding identified in this re-check. This is implementation
+review evidence, not a formal proof of all reachable states, message
+authentication or process sandboxing. Arbitrary snapshot reachability and
+worker isolation remain outside P03 as documented in ADR-0005.
+
+### Current merge gate
+
+- [x] Independent review **PASS** at `117d218` / implementation `fac1557`.
+- [ ] Human sign-off on ADR-0005's protocol, encoder and SDK contracts.
+- [ ] P03 APPROVED only after the contract sign-off is recorded.
+- [ ] PR/merge only after APPROVED.
+
+This review records technical PASS only. No implementation change, human
+sign-off, ADR acceptance, backlog approval or merge was performed. Earlier
+FAIL evidence is retained below/in prior sections and in Git history.
 
 ## Original reproducible independent probes
 
