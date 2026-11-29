@@ -1,0 +1,111 @@
+{
+  "fixture_version": "scopone-0.1.0-draft",
+  "status": "DRAFT",
+  "description": "Fixture manuali P01: approvazione esperto richiesta prima del congelamento (rules_version).",
+  "fixtures": [
+    {
+      "id": "FIX-001",
+      "title": "Prese multiple consecutive di una squadra",
+      "category": "multiple_captures",
+      "status": "DRAFT",
+      "hands": {
+        "pos1": ["Spazi 10", "Spazi 5", "Cuori 10", "Fiori 10", "Quadri 10", "Spazi 2", "Cuori 2", "Fiori 2", "Quadri 2", "Spazi 3"],
+        "pos2": ["Spazi 2", "Cuori 3", "Fiori 3", "Quadri 3", "Spazi 4", "Cuori 4", "Fiori 4", "Quadri 4", "Spazi 5", "Cuori 5"],
+        "pos3": ["Spazi 6", "Cuori 6", "Fiori 6", "Quadri 6", "Spazi 7", "Cuori 7", "Fiori 7", "Quadri 7", "Spazi 8", "Cuori 8"],
+        "pos4": ["Spazi 9", "Cuori 9", "Fiori 9", "Quadri 9", "Spazi 2", "Cuori 2", "Fiori 2", "Quadri 2", "Assi Spazi", "Assi Cuori"]
+      },
+      "expected": {
+        "captures": "pos1 vinca la maggior parte delle prese e pos1 è la prima presa vincendo",
+        "notes": "Sottomissione intenzionale: manuali, da approvare"
+      },
+      "rules_version": "scopone-0.1.0-draft",
+      "owner": "expert-approval-pending"
+    },
+    {
+      "id": "FIX-002",
+      "title": "Presa di pari valore — prevalenza temporale",
+      "category": "equal_value_priority",
+      "status": "DRAFT",
+      "hands": {
+        "pos1": ["Spazi 10"],
+        "pos2": ["Spazi 10"],
+        "pos3": ["Cuori 2"],
+        "pos4": ["Fiori 2"]
+      },
+      "trick_input": ["Spazi 10", "Spazi 10", "Cuori 2", "Fiori 2"],
+      "trick_led_suit": "Spazi",
+      "expected": {
+        "winner": "pos1",
+        "notes": "pos1 gioca prima della pari valore; prevalenza temporale"
+      },
+      "rules_version": "scopone-0.1.0-draft",
+      "owner": "expert-approval-pending"
+    },
+    {
+      "id": "FIX-003",
+      "title": "Primiera — bonus +5 alla squadra della prima presa",
+      "category": "primiera",
+      "status": "DRAFT",
+      "trick_input": ["Spazi 10", "Cuori 2", "Fiori 2", "Quadri 2"],
+      "trick_led_suit": "Spazi",
+      "expected": {
+        "winner": "pos1",
+        "team_bonus_first_captured_by": "team(1,3)",
+        "bonus_points": 5
+      },
+      "rules_version": "scopone-0.1.0-draft",
+      "owner": "expert-approval-pending"
+    },
+    {
+      "id": "FIX-004",
+      "title": "Ultima mossa — presa n°10 e fine smazzata",
+      "category": "last_move",
+      "status": "DRAFT",
+      "hands": {
+        "pos1": ["Spazi 2"],
+        "pos2": ["Cuori 2"],
+        "pos3": ["Fiori 2"],
+        "pos4": ["Quadri 2"]
+      },
+      "expected": {
+        "last_trick_complete": true,
+        "tricks_after_last": 10,
+        "no_further_legal_moves": true
+      },
+      "rules_version": "scopone-0.1.0-draft",
+      "owner": "expert-approval-pending"
+    },
+    {
+      "id": "FIX-005",
+      "title": "Pareggio tra squadre",
+      "category": "tie",
+      "status": "DRAFT",
+      "hands": {
+        "pos1": ["Spazi 2"],
+        "pos2": ["Spazi 2"],
+        "pos3": ["Spazi 2"],
+        "pos4": ["Spazi 2"]
+      },
+      "expected": {
+        "total_team_a": "equal_to_total_team_b",
+        "smazzata_score": 0,
+        "result": "pareggio"
+      },
+      "rules_version": "scopone-0.1.0-draft",
+      "owner": "expert-approval-pending"
+    },
+    {
+      "id": "FIX-006",
+      "title": "Carte residue — nessuna residue al termine smazzata",
+      "category": "residue",
+      "status": "DRAFT",
+      "expected": {
+        "remaining_cards_after_smazzata": 0,
+        "total_cards_captured": 40,
+        "total_tricks": 10
+      },
+      "rules_version": "scopone-0.1.0-draft",
+      "owner": "expert-approval-pending"
+    }
+  ]
+}
