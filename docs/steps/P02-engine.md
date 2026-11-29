@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P02 |
 | Title | Engine |
-| Status | WAITING_INDEPENDENT_REVIEW |
+| Status | APPROVED (review PASS + human sign-off 2026-11-29; merged into `main`) |
 | Depends on | P01 (APPROVED; rules `scopone-0.1.0` frozen, 9 fixtures approved) |
 | PRD section | docs/PRD.md §4 P02 |
 | Branch | `p02-engine` |
@@ -63,6 +63,11 @@ fixtures as acceptance vectors).
       identical events, final state (table, piles, scope, last capture,
       residuals) and hand scores (7 scored fixtures); the fixture snapshot
       round-trips byte-for-byte.
+- [x] Review rework N1-N7 applied in `dba8ee9` (state validation, scored
+      hand guard, canonical hands, replay validation, `play_hand` guard,
+      fixture move/position assertions, dead code); digests re-pinned.
+- [x] Human sign-off 2026-11-29 ("Ok P02 Approvato"): ADR-0004 accepted;
+      P02 APPROVED and merged into `main`.
 - [x] No scope drift: only `src/asso/engine/*`, `tests/*` and the P02 docs/
       report/backlog entries are touched; no rule, fixture, threshold or
       protocol contract is modified.
@@ -95,5 +100,6 @@ fixtures as acceptance vectors).
   `217 passed`, CI run #46287322750 success (3.12/3.14, secret scan,
   inventory). An independent re-check of `dba8ee9` is required before the
   merge gate opens; no self-approval.
-- Status left at `WAITING_INDEPENDENT_REVIEW`; no merge and no PASS claimed by
-  the implementer.
+- **Human sign-off 2026-11-29:** P02 APPROVED (ADR-0004 Accepted, this step
+  APPROVED, merge into `main`). The implementer did not self-approve: the
+  review PASS and the human gate are the approving acts.

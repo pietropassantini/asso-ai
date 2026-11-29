@@ -202,12 +202,18 @@ self-approval). CP02 evidence above (10.000 deals, 40 moves, replay identity,
 - **No expert re-approval was needed**: no rule, fixture, threshold or PRD
   contract changed; the engine targets the frozen `scopone-0.1.0`.
 
+## Sign-off and merge
+
+- **Independent review (2026-11-29):** PASS, no blocking findings, notes
+  N1-N8; rework `dba8ee9` resolved N1-N7 (see above).
+- **Human sign-off (2026-11-29):** repository owner approved P02
+  ("Ok P02 Approvato"): ADR-0004 accepted, P02 **APPROVED**, branch
+  `p02-engine` merged into `main`. The implementer did not self-approve.
+- Post-merge gate: `main` must stay green (CI run recorded on the merge
+  commit).
+
 ## Not done
 
 - Per-seat views/observation encoding and protocol versioning (P03).
 - Baselines (P04), `.asso` runtime (P05), CLI/server (P06).
-- Any merge on `main`: branch `p02-engine` stops at
-  `WAITING_INDEPENDENT_REVIEW`; the reviewer re-runs the four commands and
-  independently checks CP02.
 
-**PASS is not declared by the implementer.**

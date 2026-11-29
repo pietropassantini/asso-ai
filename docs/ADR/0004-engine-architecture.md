@@ -1,6 +1,6 @@
 # ADR-0004 — Engine architecture and state contract
 
-Status: Proposed (pending independent review of P02)
+Status: Accepted (P02 human sign-off, 2026-11-29)
 Date: 2026-11-29
 
 ## Context
@@ -112,3 +112,17 @@ threshold and no PRD scope.
   every single move.
 - `src/asso/engine` stays dependency-free, so later steps can reuse it in
   isolated workers without pulling in NumPy/ONNX.
+
+## Notes
+
+- **Independent review of P02 (2026-11-29):** PASS, no blocking findings,
+  non-blocking notes N1–N8; the implementer reworked N1–N7 in commit
+  `dba8ee9` (state validation, `hand_scored` guard, canonical hands, replay
+  validation, `play_hand` guard, fixture move/position assertions, dead code)
+  and re-pinned the digests. Re-check of `dba8ee9` and this ADR's contract
+  were the open merge-gate items.
+- **Human sign-off (2026-11-29):** the repository owner approved P02
+  ("Ok P02 Approvato"), covering the engine including the review rework and
+  accepting this ADR's state / action-id contract. P02 is APPROVED and merged
+  into `main`; any future change to these contracts requires a new ADR and
+  human sign-off.

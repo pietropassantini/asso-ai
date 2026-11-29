@@ -272,3 +272,18 @@ Requested re-check: repeat the four gates and the appendix probes on
 `dba8ee9` (probes 5, 6, 8, 9 should now be rejected; probe 7 should report
 `equal=True digest equal=True`). Human sign-off for ADR-0004 remains the open
 merge-gate item; the implementer does not self-approve.
+
+---
+
+## Human sign-off and merge record (2026-11-29) — governance record, not a reviewer verdict
+
+- **Human sign-off:** the repository owner approved P02
+  ("Ok P02 Approvato"), covering the engine implementation including the
+  review rework `dba8ee9`, and accepted ADR-0004 (engine state / action-id
+  contract). This closes the human-gate item left open above.
+- **Status:** BACKLOG P02 → **APPROVED**; ADR-0004 → **Accepted**;
+  `docs/steps/P02-engine.md` → APPROVED.
+- **Merge:** `p02-engine` → `main` (no force, history preserved).
+- The implementer did not modify the reviewer verdict or findings above; the
+  reviewer re-check of `dba8ee9` remains a reviewer activity, and this record
+  only documents the human approval actually given.

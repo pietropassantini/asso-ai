@@ -8,7 +8,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 |------|-------|-----------|------------|--------|
 | P00 | Bootstrap e sanificazione | CP00 | — | APPROVED |
 | P01 | Regolamento e specifiche | CP01 | 00 | APPROVED |
-| P02 | Engine | CP02 | 01 | WAITING_INDEPENDENT_REVIEW |
+| P02 | Engine | CP02 | 01 | APPROVED |
 | P03 | Protocol e SDK | CP03 | 02 | TODO |
 | P04 | Baseline | CP04 | 03 | TODO |
 | P05 | Runtime e formato | CP05 | 03 | TODO |
@@ -40,5 +40,5 @@ fixtures. CP02 evidence in `reports/P02-engine.md`: 10.000 random deals /
 moves per hand, every action log replayed to an identical state/digest, 9/9
 fixtures exact. Independent review PASS (no blocking findings, notes N1-N8);
 rework `dba8ee9` addressed N1-N7 and re-pinned the digests (suite 217 passed,
-CI #46287322750 green). Re-check of the rework and human sign-off for ADR-0004
-are pending; no merge, no PASS claimed by the implementer.
+CI #46287322750 green). **Human sign-off 2026-11-29 ("Ok P02 Approvato"):**
+ADR-0004 accepted, P02 **APPROVED**; merge `p02-engine` → `main`.
