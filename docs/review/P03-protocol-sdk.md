@@ -1,5 +1,11 @@
 # Independent review — P03 (Protocol e SDK)
 
+**Latest re-check (2026-11-29, `43159c6` / code `9818de7`): FAIL.**
+B1 and B2 are resolved; B3's complete-history validation is fixed, but two
+locally decidable contradictions still pass suffix-history parsing. N1/N2
+are resolved. See the re-check section below. Original review and probes
+are preserved as historical evidence.
+
 | Field | Value |
 |---|---|
 | Reviewer | Codex — independent session; authored none of the P03 implementation |
@@ -188,7 +194,115 @@ retain valid full histories and explicitly supported suffix snapshots.
 - [ ] Only after those gates: P03 APPROVED, then PR/merge. No merge was
   performed by this review.
 
-## Reproducible independent probes
+## Re-check — rework `9818de7`, submitted HEAD `43159c6` (2026-11-29)
+
+| Field | Value |
+|---|---|
+| Reviewer | Codex, same independent reviewer; no implementation changes authored |
+| Reworked implementation | `9818de76298b766b9620d5c176c764b88c5f36e6` |
+| Submitted HEAD | `43159c6b4a121f07a1fa8df7b352aa243642bf68` |
+| Verdict | **FAIL — B3 remains partly open** |
+
+### Repeated evidence
+
+- `.venv/bin/python -m pytest` → **340 passed in 34.20s**.
+- `.venv/bin/python -m ruff check .` → **All checks passed!**
+- `.venv/bin/python -m ruff format --check .` → **46 files already formatted**.
+- `.venv/bin/python -m mypy` → **Success: no issues found in 46 source files**.
+- Inspected all 13 changed paths since the original review. Engine, rules,
+  fixtures and dependencies unchanged; changes stay within P03 scope.
+- Recomputed **9/9 changed blob hashes** at `9818de7`, all match the rework
+  report. `9818de7..43159c6` changes only backlog, ADR-0005, step doc and
+  report, so tests run at submitted HEAD exercise exactly the rework code.
+- Independently inspected GitHub Actions API for submitted HEAD:
+  [run 46292125379](https://github.com/pietropassantini/asso-ai/actions/runs/46292125379),
+  exact SHA `43159c6b4a121f07a1fa8df7b352aa243642bf68`: all four jobs
+  (Quality 3.12, Quality 3.14, Secret scan, Dependency inventory) and every
+  step succeeded. Also verified rework run 46291864119 has conclusion
+  success at `9818de76298b766b9620d5c176c764b88c5f36e6`.
+
+### Findings disposition
+
+| Finding | Independent outcome |
+|---|---|
+| B1, non-adjacent agent reuse | **Resolved.** Original alternating-pool probe now raises AgentError at hand 3; cached-per-seat conformance probe returns passed=False even with determinism disabled. Weak-reference guard checks identity across the full run, and registers instances before a partial spawn can fail. New lifetime/GC/shared-guard/fresh-factory tests pass. |
+| B2, deterministic stateful conformance | **Resolved.** Original counter agent now returns passed=True. Ordered-prefix probes retain per-seat memory; statelessness is a separate opt-in. New stateful/stochastic/stateless tests and prior negative controls pass. |
+| B3, impossible history | **Partially resolved.** Original duplicate-play forgery now raises ProtocolError ('history move 2: AD was already played'); full public replay checks legality, piles, table, last capturer and scopa. Completed-hand null last capturer is rejected. Suffix parsing still accepts intrinsically illegal captures and a last-capturer field contradicted by the suffix itself (details below). |
+| N1, CI evidence | **Resolved.** Rework report cites verified green CI. |
+| N2, encoder rotation coverage | **Resolved.** Actual metamorphic rotation test now compares all 257 features; old test renamed. Reproduced as part of the full suite. |
+
+### Remaining B3 — suffix validation skips facts already known locally [P2, blocking]
+
+Locations: `src/asso/protocol/observation.py`, `_check_history_suffix`.
+These are two instances of the original B3 validation gap, not a request
+for full reachability verification of arbitrary snapshots.
+
+1. **Illegal capture arithmetic.** For a real completed seed-0 hand, retain
+   only its last public move (move 40). Its actual action is `8S:8C`.
+   Change that action to `8S:AC` while keeping the view unchanged.
+   `Observation.from_dict` accepts the message, despite capture value
+   **8 != 1**. The action references known public cards and is canonical,
+   but cannot be legal on any possible prior table. Missing earlier moves
+   do not prevent checking this arithmetic or the equal-value priority
+   among the cards explicitly claimed as captured.
+2. **Wrong last capturing team after a final deposit.** For a real seed-2
+   hand, retain moves 39 and 40: pos3 plays `10S:10D`, then pos4 deposits
+   `10B:-`. Change `last_capturing_team` from `team_a` to `team_b`.
+   Parsing accepts it. The suffix itself proves the last capture belongs
+   to team A; the final deposit cannot change that. The current guard checks
+   only whether the *last move* is a capture, instead of using the latest
+   capture anywhere in the supplied suffix.
+
+Required correction: validate capture arithmetic/intrinsic legality for
+every suffix entry and derive the last capturer from the latest capture
+in the suffix whenever one exists. Add regression negatives for both
+examples and positive controls for valid suffixes ending in a deposit.
+These checks require public data only and preserve non-interference.
+Do not resolve this by weakening the documented validation boundary:
+original B3 explicitly required all locally decidable constraints.
+
+### Independent reproduction of remaining B3
+
+Run at submitted HEAD; both invalid messages are currently accepted:
+
+```bash
+.venv/bin/python - <<'PY'
+import random
+from asso.engine import deal_hand
+from asso.protocol import Observation, observe
+from asso.sdk import Agent, MultiAgentAdapter
+
+class First(Agent):
+    def act(self, obs):
+        return obs.legal_action_ids[0]
+
+def record(seed):
+    return MultiAgentAdapter.clone(lambda c: First()).play_hand(
+        deal_hand(random.Random(seed)))
+
+r = record(0)
+m = observe(r.final_state, 1, r.history[-1:]).to_dict()
+assert m['hand']['history'][0]['action'] == '8S:8C'
+m['hand']['history'][0]['action'] = '8S:AC'
+assert Observation.from_dict(m).history[0].action_id == '8S:AC'
+print('BUG: accepted move 40, 8S captures AC (8 != 1)')
+
+r = record(2)
+m = observe(r.final_state, 1, r.history[-2:]).to_dict()
+assert [(e['position'], e['action']) for e in m['hand']['history']] == [
+    (3, '10S:10D'), (4, '10B:-')]
+assert m['hand']['last_capturing_team'] == 'team_a'
+m['hand']['last_capturing_team'] = 'team_b'
+assert Observation.from_dict(m).last_capturing_team == 'team_b'
+print('BUG: accepted last capturer B despite last capture by pos3 / team A')
+PY
+```
+
+P03 remains **WAITING_INDEPENDENT_REVIEW**, ADR-0005 remains Proposed.
+No implementation change, approval or merge performed. Next re-check must
+close the remaining B3 cases and repeat the relevant checks on the new SHA.
+
+## Original reproducible independent probes
 
 Run from the repository root using its installed Python environment. The
 assertions below intentionally confirm the defects in **5c9aed8**; they
