@@ -1,6 +1,9 @@
 # ADR-0008 — CLI commands and authenticated REST server
 
-Status: Proposed (needs independent review PASS **and** human sign-off)
+Status: Accepted (independent final re-check PASS on `bdccd43` / CI
+`46470326194`; human sign-off 2026-11-30: "Ok review pass aggiungi questo e
+approva ADR 0008" — deployment scope, inference lock-wait semantics,
+`certified` meaning and success-only `isolation` wording below are approved)
 Date: 2026-11-30
 Step: P06 (CLI e server)
 
@@ -80,15 +83,26 @@ are JSON with sorted keys; every error is
 | `DELETE /v1/sessions/{id}` | yes | `200` | destroy (later access is `404`) |
 | `POST /v1/sessions/{id}/decision` | yes | `200` | client action (`action_id`, canonical id) |
 | `POST /v1/sessions/{id}/reset` | yes | `200` | deterministic restart from the same seed |
-| `POST /v1/inference/score` | yes | `200` | score 1..`max_observations` protocol observations; the response always carries `isolation` |
+| `POST /v1/inference/score` | yes | `200` | score 1..`max_observations` protocol observations; every **successful** response carries `isolation` |
 
-Every `/v1/inference/score` response (and `/health`, `/v1/metrics`) includes
+Every **successful** `/v1/inference/score` response (and `/health`,
+`/v1/metrics`) includes
 `"isolation": {"mode": "strict" | "diagnostic" | "none", "certified": bool}`.
-The mode is derived from the loaded package and the policy actually enforced:
-`strict` only when the P05 worker reports every strict fact, `diagnostic`
-whenever certification is not established (including `--diagnostic`), `none`
-when no model is configured. A diagnostic result is therefore never mistaken
-for a certified one by a REST client (review B4).
+Error responses keep the uniform error envelope and do not carry `isolation`
+metadata. The mode is derived from the loaded package and the policy actually
+enforced: `strict` only when the P05 worker reports every strict fact,
+`diagnostic` whenever certification is not established (including
+`--diagnostic`), `none` when no model is configured. A diagnostic result is
+therefore never mistaken for a certified one by a REST client (review B4).
+
+**What `certified` means.** `"certified": true` states only that the strict
+isolation contract of ADR-0007 was verified for that worker (no-network,
+memory cap, thread-group filter, one core). It is **not** a quality judgement
+of the model, not a strategy/strength claim, and not a tournament
+certification (the official tournament protocol and rating are P10/P11).
+Conversely, `certified: false` does not imply the model is unsafe to study —
+it means the isolation boundary was not verified, so the result must not be
+used as if it were contained.
 
 Status codes: `200/201` success, `400 invalid_request` (malformed JSON,
 missing/invalid field, unparseable observation, invalid `Content-Length`),
@@ -172,6 +186,23 @@ snapshots are protected by one lock (review N1). Quantiles use the shared
 (review N2): `[1, 2]` at p50 is `1`, `1..20` at p95 is `19`. Timing reports
 remain descriptive only.
 
+## Deployment scope and inference timing
+
+- **Local/didactic use only.** `serve` is intended for a developer machine, a
+  classroom laptop or an isolated lab. It ships no TLS, no CORS policy and no
+  header-read hardening. Exposing it on a network requires a reverse proxy
+  that terminates TLS and enforces limits on concurrent connections and on
+  request-header reading (slow-header protection); that proxy, not this
+  stdlib server, owns production ingress. The P13 infrastructure step covers
+  the deployment artifacts.
+- **One worker, serialized inference.** All inference requests of one server
+  share a single isolated worker and are serialized by its exchange lock, so
+  concurrency is safe but throughput is bounded. The per-decision model
+  budget (`decision_ms` from ADR-0007) covers the worker execution and the
+  send/receive exchange; it does **not** include the time a request waits to
+  acquire the lock behind other requests. Wait time is therefore not a model
+  timeout and is not counted as one.
+
 ## Consequences
 
 - Single-process, in-memory sessions: restarting the server loses sessions
@@ -222,9 +253,13 @@ configuration tests.
 - **Durable sessions on disk** — persistence without a schema/ownership model
   would create a second source of truth; deferred to P11.
 
-## Sign-off required
+## Sign-off
 
-Human sign-off is required for: the stdlib-only choice for P06, the static
-bearer token, in-memory non-persistent sessions, baseline-only opponents and
-the documented defaults/quotas. Until then P06 stays
-`WAITING_INDEPENDENT_REVIEW` and this ADR stays `Proposed`.
+**Human sign-off 2026-11-30 ("Ok review pass aggiungi questo e approva ADR
+0008"): Accepted.** Approved scope: the stdlib-only choice for P06, the
+static deployment bearer token, in-memory non-persistent sessions,
+baseline-only opponents, documented defaults/quotas and the total-body
+deadline/error contract, plus the four clarifications added at sign-off
+(deployment scope + reverse proxy, inference lock-wait excluded from the
+model budget, the precise meaning of `certified`, and `isolation` on
+successful `/score` responses only).

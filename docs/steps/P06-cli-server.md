@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P06 |
 | Title | CLI e server |
-| Status | WAITING_INDEPENDENT_REVIEW (ADR-0008 Proposed; no self-approval, no merge) |
+| Status | APPROVED (independent final re-check PASS on `bdccd43` / CI `46470326194`; human sign-off 2026-11-30; ADR-0008 Accepted) |
 | Depends on | P04 (APPROVED, merged) and P05 (APPROVED, merged, ADR-0007 Accepted) |
 | PRD section | docs/PRD.md §4 P06 |
 | Branch | `p06-cli-server` |
@@ -120,8 +120,13 @@ Implementa play/match/bench/serve, sessioni e metriche, auth e quote.
   registry) and N2 (off-by-one nearest-rank quantiles).
 - Rework `15d7b7c` + tests `7a2fdaa` addresses all six with deterministic
   regressions (see `reports/P06-cli-server.md`). Re-check pending.
-- ADR-0008 is **Proposed**: needs independent review PASS **and** human
-  sign-off (stdlib-only server, static bearer token, in-memory sessions,
-  baseline-only opponents, defaults/quotas/body deadline).
-- The implementer does not self-approve. Status stays
-  `WAITING_INDEPENDENT_REVIEW`; no merge to `main`.
+- Final independent re-check **PASS** (`docs/review/P06-cli-server.md`,
+  submitted HEAD `bdccd43`, CI run `46470326194`): B1–B4 and N1/N2 resolved.
+- **Human sign-off 2026-11-30 ("Ok review pass aggiungi questo e approva ADR
+  0008"):** ADR-0008 **Accepted** with four clarifications (local/didactic
+  deployment with TLS reverse proxy and connection/header limits; inference
+  lock wait excluded from the model budget; `certified` = verified strict
+  isolation only, not model quality or tournament certification;
+  `isolation` metadata on successful `/score` responses only). P06
+  **APPROVED**; merge to `main` only after the branch is published and its
+  CI is green.

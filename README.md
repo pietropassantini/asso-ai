@@ -58,7 +58,10 @@ asso serve --token "$ASSO_API_TOKEN" --port 8765
 `/v1/inference/score`, all behind a static bearer token with per-session and
 per-request quotas. Models run only in the P05 isolated worker (strict on
 Linux; `--diagnostic` elsewhere is never certified). Sessions live in memory:
-the Arena's persistent backend is P11. Contracts: `docs/ADR/0008-cli-and-rest-server.md`.
+the Arena's persistent backend is P11. `serve` is for local/didactic use;
+expose it only behind a reverse proxy that terminates TLS and limits
+connections and request-header reads. Contracts:
+`docs/ADR/0008-cli-and-rest-server.md`.
 
 ## License
 

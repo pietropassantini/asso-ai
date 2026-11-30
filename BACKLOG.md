@@ -12,7 +12,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P03 | Protocol e SDK | CP03 | 02 | APPROVED |
 | P04 | Baseline | CP04 | 03 | APPROVED |
 | P05 | Runtime e formato | CP05 | 03 | APPROVED |
-| P06 | CLI e server | CP06 | 04, 05 | WAITING_INDEPENDENT_REVIEW |
+| P06 | CLI e server | CP06 | 04, 05 | APPROVED |
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | TODO |
 | P08 | Reinforcement learning | CP08 | 07 | TODO |
 | P09 | Self-play e cooperazione | CP09 | 08 | TODO |
@@ -246,3 +246,18 @@ check/format and mypy (88 files) green. Status stays
 `5b2df4a` is green; the second rework (`aa1d625`, tests `f8a84d0`, docs
 `06a609b`) is local only (`git push` needs interactive credentials), so the
 operator must push and record the new run before the re-check.
+
+Final re-check 2026-11-30 (submitted HEAD `bdccd43`, deadline fix `aa1d625`,
+write-budget hardening `755021e`): **PASS** — B1–B4 and N1/N2 resolved;
+720 passed / 3 Linux skips; exact-HEAD CI `46470326194` green (Secret scan
+retry after a GitHub-side rate-limit infrastructure failure, no finding).
+**Human sign-off 2026-11-30 ("Ok review pass aggiungi questo e approva ADR
+0008"):** ADR-0008 **Accepted** with four clarifications — (1) `serve` is
+for local/didactic use; network exposure requires a TLS reverse proxy that
+limits connections and header reads; (2) inference requests share one worker
+and are serialized, the model budget covers execution but not lock wait;
+(3) `certified` means verified strict isolation, not strategic model quality
+nor tournament certification; (4) `isolation` metadata is carried by
+**successful** `/score` responses only (errors use the error envelope). A
+regression asserts the success/error split. P06 **APPROVED**; merge to
+`main` only after the branch is published with green CI.

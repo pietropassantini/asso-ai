@@ -1,10 +1,13 @@
 # P06 — CLI e server: evidence report
 
-Status: **WAITING_INDEPENDENT_REVIEW** (rework after independent review FAIL)
-— the implementer declares **no PASS**. ADR-0008 is **Proposed** and needs
-independent review PASS plus human sign-off. Branch `p06-cli-server`;
+Status: **APPROVED** — independent final re-check **PASS** on `bdccd43`
+(CI `46470326194`), human sign-off 2026-11-30 ("Ok review pass aggiungi
+questo e approva ADR 0008"), ADR-0008 **Accepted**. Branch `p06-cli-server`;
 dependencies P04 and P05 are APPROVED and merged into `main` (P05 merge
-`262c0ba`, ADR-0007 Accepted).
+`262c0ba`, ADR-0007 Accepted). The four sign-off clarifications are added to
+the ADR: local/didactic deployment with a TLS reverse proxy, inference
+lock-wait excluded from the model budget, the precise `certified` meaning,
+and `isolation` on successful `/score` responses only.
 
 ## Scope delivered
 
@@ -84,17 +87,17 @@ deadline → `408`, elapsed < 1.5 s, zero sessions, counter
 |---|---|
 | `.venv/Scripts/python -m pip check` | No broken requirements found. |
 | `.venv/Scripts/python -m pip freeze --exclude-editable` | exact pins from `pyproject.toml` (numpy 2.5.5, onnx 1.23.2, onnxruntime 1.32.0, protobuf 7.36.2, ml_dtypes 0.7.0, flatbuffers 25.12.19, packaging 26.4, typing_extensions 4.16.0, pytest 9.0.2, ruff 0.15.15, mypy 2.4.1) — unchanged by P06 |
-| `.venv/Scripts/python -m pytest` | **719 passed, 4 skipped in 208.90 s** (`PYTEST_EXIT=0`); skips are the two inherited POSIX-only P05 cases, P06's non-Linux strict-bench case and the Linux-only strict REST isolation check |
-| `.venv/Scripts/python -m pytest tests/test_runtime_server.py` | **56 passed** |
+| `.venv/Scripts/python -m pytest` | **720 passed, 4 skipped in 201.92 s** (`PYTEST_EXIT=0`); skips are the two inherited POSIX-only P05 cases, P06's non-Linux strict-bench case and the Linux-only strict REST isolation check |
+| `.venv/Scripts/python -m pytest tests/test_runtime_server.py` | **57 passed** |
 | `.venv/Scripts/python -m pytest tests/test_runtime_cli_games.py` | **39 passed** |
 | `.venv/Scripts/python -m pytest tests/test_runtime_quantiles.py` | **3 passed** |
 | `.venv/Scripts/python -m ruff check .` | All checks passed! |
 | `.venv/Scripts/python -m ruff format --check .` | 88 files already formatted |
 | `.venv/Scripts/python -m mypy` | Success: no issues found in 88 source files |
 
-Suite growth: 625 (P05 baseline on this platform) → 723 collected / 719
+Suite growth: 625 (P05 baseline on this platform) → 724 collected / 720
 passed + 4 platform skips (17 tests added by the first rework, 8 by the
-second).
+second, 1 for success-only `isolation`).
 
 ## CP06 mapping (evidence in the automated tests)
 
@@ -141,8 +144,7 @@ second).
 
 ## File hashes (SHA-256 of the submitted sources)
 
-Hashes are SHA-256 of the **committed blobs** (code `68b63c3`/`aa1d625`/`755021e`,
-tests `1107ce0`/`7a2fdaa`/`f8a84d0`); the Windows working tree keeps CRLF
+Hashes are SHA-256 of the **committed blobs** (code `68b63c3`/`aa1d625`/`755021e`, tests `1107ce0`/`7a2fdaa`/`f8a84d0`/`6c2d0ae`); the Windows working tree keeps CRLF
 line endings, so on-disk hashes differ only by line-ending normalisation.
 
 ```
@@ -161,7 +163,7 @@ c41ca1e49cae58297749e6e546d8ef93eecee24203a63c71ff18bf1955357f55  src/asso/runti
 0c92aa0919090bd6780717cea9320cd6f4b46e6401439352ff2e8cab670a2cab  src/asso/runtime/errors.py
 69e1e8caccb7f7294d645c905ee3de2229fb0882c5c29c1c3e010da72b1f716b  src/asso/runtime/worker.py
 067638c7a5e695721a284f216b3f899141fc871a075793530f141031cc1c00a4  src/asso/runtime/__init__.py
-7832fe3d25e6607c8163b3c316d4c351adf8f741e938fe6a59acebefbca405b4  tests/test_runtime_server.py
+a21d91572e5d75a8f00bd970d04cd565ff1af9eb6301204c76e8eaa0a2ebbb1b  tests/test_runtime_server.py
 d097770ec4a1e992bdd68e7efcc78796854bd75a4480c1a8b9f19c4faa1ccffd  tests/test_runtime_cli_games.py
 5bc16291ba5cacee601a45a21e38f54048c510800df071aabd3edc2b071f944b  tests/test_runtime_quantiles.py
 cf83a6b82696fa4a92f2e67218a5d21d71fb6255621ed816b73d5d749195b673  README.md
@@ -177,15 +179,15 @@ nothing. A first pushed revision failed the CI `gitleaks` job with two
 (`p06-fixture-…`); the test commit was rewritten to the low-entropy value and
 the branch re-pushed. Local gitleaks 8.28.0 on `6d8d1bb..HEAD` (8 commits,
 rework included) reports **no leaks found**.
-CI history: the first rework (`15d7b7c`/`7a2fdaa`, HEAD `5b2df4a`) was
-pushed by the operator and its exact-HEAD CI run `46444664616` is green
-(Quality 3.12/3.14, Secret scan, Dependency inventory), as verified in the
-re-check. The second rework for total body time (`aa1d625`/`f8a84d0`, docs
-`06a609b`) is committed locally but **could not be pushed from this
-environment** (`git push` → `could not read Username for
-'https://github.com'`; the credential manager needs an interactive session).
-**The operator must push `p06-cli-server` and record the new CI run** before
-the next re-check gate.
+CI history: the first rework (`15d7b7c`/`7a2fdaa`, HEAD `5b2df4a`) passed
+run `46444664616`. The total-body-deadline rework (`aa1d625`/`f8a84d0`/
+`755021e`, submitted HEAD `bdccd43`) was published by the operator and its
+exact-HEAD CI run `46470326194` is **green**: Quality 3.12/3.14 and
+Dependency inventory succeeded on the first attempt; the Secret scan job hit
+a GitHub-side rate-limit/account-lookup infrastructure failure before
+scanning, and the reviewer's re-run of the failed job succeeded with no
+finding (no code, credential or CI change was made). The independent review
+verified that run and the report SHA-256 identities (19/19).
 
 ## Limits and residual risks (for the reviewer)
 
