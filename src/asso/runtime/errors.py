@@ -33,3 +33,11 @@ class WorkerError(AssoRuntimeError):
 
 class WorkerTimeout(WorkerError):
     """The isolated worker exceeded its time budget and was killed."""
+
+
+class ModelLoadError(AssoRuntimeError):
+    """A ``.asso`` package could not be loaded or isolated (fail closed)."""
+
+
+class InvalidObservationError(AssoRuntimeError):
+    """A request observation could not be parsed as a protocol Observation."""
