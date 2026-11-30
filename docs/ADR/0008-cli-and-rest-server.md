@@ -106,10 +106,19 @@ model configured).
 declared-size quota. These rejections (`401`/`413`) are sent **before any
 body byte is read**, so a client that declares a body but never sends it
 cannot hold a handler thread. Only an accepted body is read, exactly
-`Content-Length` bytes, under the finite `body_timeout_s` socket deadline;
-a closed or expired body yields `408 request_timeout`. The declared length
-was already bounded by `max_request_body_bytes`, so the read buffer is
-bounded too. All returned `4xx`/`5xx` responses, including `405` and `503`,
+`Content-Length` bytes, under **one monotonic total deadline** of
+`body_timeout_s` (review re-check B3). Each iteration checks the remaining
+wall-clock budget and uses a partial read (`read1`), so a client that keeps
+trickling bytes faster than an idle timeout cannot extend the bound; an idle,
+closed or expired body yields `408 request_timeout` and the connection is
+closed before routing, so no session/decision side effect can occur. The
+declared length was already bounded by `max_request_body_bytes`, so the read
+buffer is bounded too. The same bound applies to bodies declared on the public
+`GET /health` path. `body_timeout_s` must be finite and `> 0` (validated in
+`Quotas` and via `serve --body-timeout`). Because the server is required to
+close immediately after a `408`, a client that is still streaming request
+bytes may observe a reset; a probe must read the response concurrently with
+its send. All returned `4xx`/`5xx` responses, including `405` and `503`,
 are counted once in `errors_by_code` (review N1).
 
 Auth: one static bearer token from `--token` or `ASSO_API_TOKEN`; the server
@@ -193,6 +202,15 @@ with `body_timeout_s`/`408`, client-visible isolation labels, centralized
 error counting with a locked registry, and the shared nearest-rank helper —
 are the corrections, each with deterministic regressions (see
 `reports/P06-cli-server.md`).
+
+The later re-check (`82def19`, HEAD `5b2df4a`) closed B1/B2/B4/N1/N2 but kept
+B3 open for total elapsed body time: the socket inactivity timeout did not
+bound a continuously trickling body. The ingress paragraph above now
+specifies the monotonic total deadline, the partial-read loop, the
+configuration validation and the `408` close; the regressions are a raw-socket
+trickle test (progress faster than the old idle timeout, bounded `408`, no
+session side effect), a health-body deadline test, and finite/positive
+configuration tests.
 
 ## Alternatives considered
 

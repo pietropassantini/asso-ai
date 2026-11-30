@@ -228,3 +228,18 @@ credential manager requires an interactive session). Local gitleaks 8.28.0
 over `6d8d1bb..HEAD` (8 commits) reports no leaks and the full suite is
 green; the operator must push the branch and record the rework CI run before
 the independent re-check gate.
+
+Re-check 2026-11-30 (review commit `82def19`, submitted HEAD `5b2df4a`):
+**FAIL** — B1/B2/B4/N1/N2 confirmed resolved; **B3 still open** because a
+socket inactivity timeout does not bound a continuously trickling body (probe:
+1.247 s elapsed with a 0.150 s setting, request executed). Second rework:
+`_read_body` enforces one monotonic total deadline with partial reads
+(`read1`), rejects expired bodies with `408 request_timeout` before routing
+(no session/decision side effect), applies the same bound to `/health`
+bodies, and `Quotas`/`serve --body-timeout` reject non-finite or non-positive
+values. Regressions (+8 tests): raw-socket trickle bounded to 408 with zero
+sessions and a counted error, health-body bound, four configuration cases and
+two CLI configuration cases. Suite **719 passed / 4 platform skips**, ruff
+check/format and mypy (88 files) green. Status stays
+**WAITING_INDEPENDENT_REVIEW** pending the next re-check; ADR-0008 still
+**Proposed**.

@@ -52,22 +52,49 @@ showed `top_keys = ["count", "decisions", "isolation"]` with
 `actual_mode = diagnostic`, `actual_certified = false`. The B3 probe showed
 bounded `401`/`413` responses with headers only.
 
+## Second rework — B3 total body deadline (re-check FAIL)
+
+The re-check (`docs/review/P06-cli-server.md`, review `82def19`, submitted
+HEAD `5b2df4a`) closed B1/B2/B4/N1/N2 and kept **B3** open: `settimeout`
+bounds only *inactivity*, so a body trickled faster than the idle timeout
+extended the handler past the advertised `body_timeout_s` and was executed
+(the probe observed `1.247 s` elapsed with a `0.150 s` setting). Fixes:
+
+- `_read_body` now computes **one monotonic deadline**
+  (`time.monotonic() + body_timeout_s`), checks the remaining budget on every
+  iteration, and uses `BufferedReader.read1` so partial progress cannot reset
+  the bound; an expired/closed body raises before routing and yields
+  `408 request_timeout` with no session/decision side effect.
+- The bound applies to any accepted body, including a body declared on the
+  public `GET /health` path.
+- `Quotas` rejects non-finite (`nan`/`inf`) or non-positive
+  `body_timeout_s`; `serve --body-timeout nan|inf|0` is a usage error.
+- The connection is closed immediately after the `408` (as required); a
+  client that keeps streaming may see a reset, so the regression probe reads
+  concurrently with its trickle.
+
+Regressions added (+8 tests): raw-socket trickle (1 byte/40 ms, 150 ms
+deadline → `408`, elapsed < 1.5 s, zero sessions, counter
+`request_timeout == 1`); health-body trickle → bounded `408` then a normal
+`200`; four finite/positive configuration cases; two CLI configuration cases.
+
 ## Commands and outcomes (Windows, Python 3.14.0, dev venv)
 
 | Command | Outcome |
 |---|---|
 | `.venv/Scripts/python -m pip check` | No broken requirements found. |
 | `.venv/Scripts/python -m pip freeze --exclude-editable` | exact pins from `pyproject.toml` (numpy 2.5.5, onnx 1.23.2, onnxruntime 1.32.0, protobuf 7.36.2, ml_dtypes 0.7.0, flatbuffers 25.12.19, packaging 26.4, typing_extensions 4.16.0, pytest 9.0.2, ruff 0.15.15, mypy 2.4.1) — unchanged by P06 |
-| `.venv/Scripts/python -m pytest` | **711 passed, 4 skipped in 184.13 s** (`PYTEST_EXIT=0`); skips are the two inherited POSIX-only P05 cases, P06's non-Linux strict-bench case and the Linux-only strict REST isolation check |
-| `.venv/Scripts/python -m pytest tests/test_runtime_server.py` | **50 passed** |
-| `.venv/Scripts/python -m pytest tests/test_runtime_cli_games.py` | **37 passed** |
+| `.venv/Scripts/python -m pytest` | **719 passed, 4 skipped in 204.31 s** (`PYTEST_EXIT=0`); skips are the two inherited POSIX-only P05 cases, P06's non-Linux strict-bench case and the Linux-only strict REST isolation check |
+| `.venv/Scripts/python -m pytest tests/test_runtime_server.py` | **56 passed** |
+| `.venv/Scripts/python -m pytest tests/test_runtime_cli_games.py` | **39 passed** |
 | `.venv/Scripts/python -m pytest tests/test_runtime_quantiles.py` | **3 passed** |
 | `.venv/Scripts/python -m ruff check .` | All checks passed! |
 | `.venv/Scripts/python -m ruff format --check .` | 88 files already formatted |
 | `.venv/Scripts/python -m mypy` | Success: no issues found in 88 source files |
 
-Suite growth: 625 (P05 baseline on this platform) → 715 collected / 711
-passed + 4 platform skips (17 tests added by the rework).
+Suite growth: 625 (P05 baseline on this platform) → 723 collected / 719
+passed + 4 platform skips (17 tests added by the first rework, 8 by the
+second).
 
 ## CP06 mapping (evidence in the automated tests)
 
@@ -114,28 +141,28 @@ passed + 4 platform skips (17 tests added by the rework).
 
 ## File hashes (SHA-256 of the submitted sources)
 
-Hashes are SHA-256 of the **committed blobs** (code commit `68b63c3`, tests
-and rework commit below); the Windows working tree keeps CRLF line endings,
-so on-disk hashes differ only by line-ending normalisation.
+Hashes are SHA-256 of the **committed blobs** (code `68b63c3`/`aa1d625`,
+tests `1107ce0`/`7a2fdaa`/`f8a84d0`); the Windows working tree keeps CRLF
+line endings, so on-disk hashes differ only by line-ending normalisation.
 
 ```
 f1c0304c32e501d6d52070b43749ee8dd26229336a1fe67db77d6227267a7498  src/asso/runtime/cli.py
 526bbaf43415687962fe9822f3a8d0e22aa71a4b00cd25edb4475e7603153127  src/asso/runtime/play.py
 ca6405110c3a5721ac2e09955dc3bda97750b58baaeeea7d6519c49e2a9916a9  src/asso/runtime/benchmark.py
 ce1904a4aa612532f3556742f87e056545dc9c5923c6982d1c185232d9af885a  src/asso/runtime/quantiles.py
-5eebc6898fc93673695185f97e8b527e78f50850127c81a31ab664d1d1fdaadf  src/asso/runtime/server.py
+84144138f21d35282654cdc0ad2bb177d1714d4658bc6dbd76ae8405b73c3c65  src/asso/runtime/server.py
 0265b6e0b68594a93af7f8004767fe07d727cdb4e126f435f155e9c337a68021  src/asso/runtime/server_auth.py
 c165ba3b7ae62128d5b1bdf7a20bc4df36891144b74ed61c00431c35fd3730ae  src/asso/runtime/server_errors.py
 c76d5ff79858a0c9adb2bcf752344d8fc194dcf31731e0178833b8c4903ca206  src/asso/runtime/server_inference.py
 f394c96ff1229ccfcc2788efa41ba0ac6ee38234d99987df44e7afd7d83af170  src/asso/runtime/server_metrics.py
-395daf512201621ac0f64990f6967dfc298af632930ab524b3176bc5a649951d  src/asso/runtime/server_quota.py
+5b9c58ca7e329d9dbd908906dfe9314655e1afadcfc083cbe9f60ae4c418d51f  src/asso/runtime/server_quota.py
 c41ca1e49cae58297749e6e546d8ef93eecee24203a63c71ff18bf1955357f55  src/asso/runtime/server_sessions.py
 4c2cb60c646d555edfe543a00606100843f9f39d76f94d73b4ab2d5c4fb25693  src/asso/runtime/server_store.py
 0c92aa0919090bd6780717cea9320cd6f4b46e6401439352ff2e8cab670a2cab  src/asso/runtime/errors.py
 69e1e8caccb7f7294d645c905ee3de2229fb0882c5c29c1c3e010da72b1f716b  src/asso/runtime/worker.py
 067638c7a5e695721a284f216b3f899141fc871a075793530f141031cc1c00a4  src/asso/runtime/__init__.py
-bba7c804165b2261b863d2ba8a3c9a52d862fd2b57190a8c39ff6167b2cf6546  tests/test_runtime_server.py
-46a89ea78373281f20b89b06dcae772a9be3e1e0f68336fe6014e58a0f6b3b1b  tests/test_runtime_cli_games.py
+7832fe3d25e6607c8163b3c316d4c351adf8f741e938fe6a59acebefbca405b4  tests/test_runtime_server.py
+d097770ec4a1e992bdd68e7efcc78796854bd75a4480c1a8b9f19c4faa1ccffd  tests/test_runtime_cli_games.py
 5bc16291ba5cacee601a45a21e38f54048c510800df071aabd3edc2b071f944b  tests/test_runtime_quantiles.py
 cf83a6b82696fa4a92f2e67218a5d21d71fb6255621ed816b73d5d749195b673  README.md
 ```

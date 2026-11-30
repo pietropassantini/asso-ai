@@ -82,8 +82,14 @@ Implementa play/match/bench/serve, sessioni e metriche, auth e quote.
       GET/decision stress keeps counters, history, move number, legal actions
       and observation coherent.
 - [x] Review B3 — raw-socket preflight: unauthenticated and declared-oversize
-      requests get bounded 401/413 without a body; an incomplete accepted
-      body gets a bounded 408 (`body_timeout_s`); invalid framing is 400.
+      requests get bounded 401/413 without a body; invalid framing is 400.
+      The accepted body read uses **one monotonic total deadline** with
+      partial reads: an incomplete body *and* a continuously trickling body
+      get a bounded `408` with no side effect, including on the public
+      `/health` body path; the configured deadline must be finite and > 0.
+- [x] Re-check B3 (total deadline) — rework after the second review FAIL;
+      raw-socket trickle regression, health-body bound and configuration
+      validation added.
 - [x] Review B4 — diagnostic/strict labels visible in `/score`, `/health`,
       `/v1/metrics` and text `match`/`play`; strict-only assertion runs on
       Linux.
