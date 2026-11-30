@@ -121,8 +121,9 @@ nothing. A first pushed revision failed the CI `gitleaks` job with two
 `generic-api-key` **false positives** on the earlier fake literals
 (`p06-fixture-…`); the test commit was rewritten to the low-entropy value and
 the branch re-pushed. Local gitleaks 8.28.0 on the exact range
-`6d8d1bb..HEAD` reports **no leaks found**; CI results for the final HEAD are
-recorded in the follow-up note.
+`6d8d1bb..HEAD` reports **no leaks found**; CI run `46423536522` on
+`bf13457` (Quality 3.12/3.14, Secret scan, dependency inventory) is
+**success**; the following note-only commit is docs-only.
 
 ## Limits and residual risks (for the reviewer)
 

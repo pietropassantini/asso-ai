@@ -171,7 +171,7 @@ Merge 2026-11-30: `p05-runtime` → `main` merge commit `262c0ba`; CI run
 dependency inventory). P05 **APPROVED/DONE**; ADR-0007 **Accepted**.
 
 Note P06 (2026-11-30): CLI and REST server implemented on branch
-`p06-cli-server` (code commit `68b63c3`, tests commit `1107ce0`). `asso play/match/bench/serve` live in
+`p06-cli-server` (code commit `68b63c3`, tests commit `1107ce0`, docs `bf13457`; CI run `46423536522` success). `asso play/match/bench/serve` live in
 `asso.runtime.cli` (+ `runtime/play.py`, `runtime/benchmark.py`); `serve` is
 a stdlib `ThreadingHTTPServer` with a static bearer token
 (`--token`/`ASSO_API_TOKEN`), quotas (sessions, **client-only** decisions,
@@ -195,4 +195,5 @@ CI note: the branch was pushed; Quality (3.12/3.14) and dependency inventory
 were green, but run `46422743716` failed `gitleaks` with two false positives
 on fake test literals. The test commit was rewritten (`1107ce0`) with
 low-entropy fixtures, local gitleaks 8.28.0 over `6d8d1bb..HEAD` reports no
-leaks, and the final CI run is recorded in the follow-up note.
+leaks, and CI run `46423536522` on `bf13457` is success (Quality 3.12/3.14,
+Secret scan, dependency inventory).
