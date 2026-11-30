@@ -1,5 +1,12 @@
 # Independent review — P06 (CLI e server)
 
+**Latest re-check (2026-11-30, HEAD `5b2df4a`, rework `15d7b7c`): FAIL.**
+B1, B2, B4 and N1/N2 are resolved. B3 auth/size preflight and idle-body
+rejection are fixed, but the advertised total body deadline remains
+unenforced for a continuously trickling body. Full suite: **712 passed,
+3 platform skips**; exact-HEAD CI green. See the re-check below; the
+original verdict and probes describe the earlier revision.
+
 | Field | Value |
 |---|---|
 | Reviewer | Codex, independent reviewer; authored none of the implementation |
@@ -10,7 +17,7 @@
 | Base main | `6d8d1bb` (P05 approved and merged) |
 | Date | 2026-11-30 |
 
-## Verdict
+## Original verdict (see latest re-check below)
 
 - [ ] PASS
 - [x] **FAIL — B1–B4 require rework and independent re-check**
@@ -244,7 +251,162 @@ Timings remain descriptive and do not establish model strength.
 - [ ] Human sign-off on ADR-0008 contracts/defaults/scope.
 - [ ] P06 APPROVED, then merge only after the gates above.
 
-## Reproducible independent probes
+## Re-check — rework `15d7b7c`, submitted HEAD `5b2df4a` (2026-11-30)
+
+| Field | Value |
+|---|---|
+| Reviewer | Codex, independent reviewer; no implementation changes authored |
+| Submitted HEAD | `5b2df4a8294a999bf8093a46390e2758d947564c` |
+| Code / regressions | `15d7b7c` / `7a2fdaa` |
+| Verdict | **FAIL — B3 remains open for total elapsed body time** |
+
+### Repeated checks
+
+| Check (Linux, Python 3.12.14, pinned tools) | Result |
+|---|---|
+| `.venv/bin/python -m pytest` | **712 passed, 3 skipped in 115.19s** |
+| `.venv/bin/python -m ruff check .` | All checks passed! |
+| `.venv/bin/python -m ruff format --check .` | 88 files already formatted |
+| `.venv/bin/python -m mypy` | Success: no issues found in 88 source files |
+| `.venv/bin/python -m pip check` | No broken requirements found |
+| `git diff --check 31c9dab..HEAD` | Clean |
+| Report source SHA-256 identities | **19/19 match** |
+| Independent credential-pattern re-scan | **135 tracked files, no matches** (same bounded patterns as original review) |
+
+All 17 changed paths since the first independent review were inspected.
+No dependency changes or implementation changes outside P06's runtime scope.
+The three skips are the same non-Linux strict-rejection cases as the first
+Linux review; the new strict REST test executes here.
+
+Exact-HEAD CI was independently verified:
+[run 46444664616](https://github.com/pietropassantini/asso-ai/actions/runs/46444664616),
+SHA `5b2df4a8294a999bf8093a46390e2758d947564c`, success. Quality Python
+3.12/3.14, Secret scan and Dependency inventory succeeded, with no failed
+or skipped inspected steps. The report still says the operator must push
+and obtain rework CI; the fetched branch and this run supersede that stale
+note. There is no outstanding push/CI blocker on the submitted revision.
+
+### Findings disposition
+
+| Finding | Re-check result |
+|---|---|
+| B1 — shared-worker race | **Resolved.** One RLock guards the complete exchange and lifecycle operations. Independent strict and diagnostic real-HTTP runs each completed 12 concurrent requests across candidate counts `[10,9,10]`; every score vector/action exactly matched its own serialized reference, and the sequential follow-up stayed healthy. Deterministic serialization regression also passes. |
+| B2 — mixed session snapshots | **Resolved.** Store create/get/reset/decide build detached snapshots under the same mutation lock. An independently paused GET now blocks the writer; it returns counters/move `[0,0,1]`, then the decision returns `[1,4,5]`. No mutable session reaches response rendering. |
+| B3 — ingress handling | **Partially resolved, still blocking.** Headers-only unauthenticated request returns 401 in 3 ms; authenticated oversized declaration returns 413 in 1 ms; a completely silent accepted body returns 408 in 151 ms with a 150 ms setting. A trickling body still exceeds that setting and is executed successfully. |
+| B4 — client-visible isolation | **Resolved.** Actual strict/diagnostic REST results carry the matching `isolation` mode and certification flag. Health/metrics and diagnostic text-mode match coverage also pass. |
+| N1 — metrics | **Resolved.** Central counting covers returned 405/503 plus preflight errors once; registry/windows use locks. Concurrent exact-count regressions pass. |
+| N2 — quantiles | **Resolved.** Shared nearest-rank helper used by bench/windows; boundary regressions pass. |
+
+The previous fixed-order B1/B2 reproduction scripts intentionally require
+the unsafe interleaving, so running them unchanged against the lock fix would
+only deadlock/time out the probe. The independent re-check instead uses
+concurrent exact reference comparisons and an event-controlled snapshot
+probe that asserts the writer waits until snapshot release. No code or
+transport bytes are changed to obtain the passing results.
+
+### Remaining B3 — P1: a socket inactivity timeout is not the advertised body deadline
+
+Location: `src/asso/runtime/server.py:399`, especially lines 410–414.
+
+`_read_body` sets `socket.settimeout(body_timeout_s)` once and calls the
+buffered `rfile.read(...)`. That timeout limits an underlying socket read
+when **no bytes arrive**. Buffered reads can make repeated successful socket
+reads as bytes trickle in, resetting the inactivity wait; neither the inner
+buffered read nor the outer loop checks a monotonic total deadline.
+
+The revised ADR says an accepted body that does not arrive within
+`body_timeout_s` yields 408; the CLI calls the option a deadline. The actual
+behavior does not enforce that contract:
+
+```
+Configured body_timeout_s: 0.150 s
+Authenticated POST /v1/sessions, valid 31-byte JSON, one byte every 0.040 s:
+  observed elapsed: 1.247 s
+  HTTP status: 201
+  session created: true
+Unauthenticated GET /health, declared 12-byte body, one byte every 0.040 s:
+  observed elapsed: 0.482 s
+  HTTP status: 200
+```
+
+Both sends complete successfully well after the promised deadline. The
+public health path also accepts bodies before responding, so the residual
+thread-retention path is reachable without a token. These are two bounded
+loopback probes, not a resource-exhaustion test. Header-read hardening is
+explicitly deferred by the implementer and is not a new finding here.
+
+**Required correction:** enforce one monotonic deadline across the entire
+accepted body read, including progress/partial reads. Ensure buffered reads
+cannot internally reset it; use an appropriate bounded single-read loop or
+an equivalent watchdog, then return 408 and close the connection before
+routing an expired request. Keep the working auth/declared-size preflight.
+Reject invalid/non-finite deadline configuration as part of keeping the
+configured bound meaningful. Add a raw-socket regression that continuously
+sends bytes faster than the idle timeout but takes longer than the total
+budget; assert 408 within a bounded tolerance and no session/decision side
+effect. Cover the public health-body path by rejecting/ignoring such bodies
+or enforcing the same bound. Re-run the suite and independent re-check.
+
+### Current merge gate
+
+- [x] B1/B2/B4 and N1/N2 corrected and independently verified.
+- [x] B3 authentication/declared-size preflight and idle rejection verified.
+- [ ] B3 total body deadline enforced despite continuous byte progress.
+- [ ] Independent reviewer PASS on the revised implementation SHA.
+- [ ] Human sign-off on ADR-0008, including ingress deadline/error contract.
+- [ ] P06 APPROVED, followed by merge only after those gates.
+
+No implementation change, ADR acceptance, approval or merge was performed.
+P06 remains WAITING_INDEPENDENT_REVIEW; ADR-0008 remains Proposed.
+
+### Independent total-deadline reproduction
+
+Save outside the repository and execute with the dev venv from its root
+(`PYTHONPATH=src`). The script starts only a loopback server and keeps the
+slow sends bounded to roughly 1.3 s and 0.5 s, closing all resources.
+
+```python
+import http.client
+import json
+import socket
+import threading
+import time
+
+from asso.runtime.server import build_server
+
+server = build_server(port=0, token="fixture", body_timeout_s=0.15)
+thread = threading.Thread(target=server.serve_forever, daemon=True)
+thread.start()
+try:
+    for method, path, body, auth in [
+        ("POST", "/v1/sessions", b'{"seat":1,"opponents":"random"}', True),
+        ("GET", "/health", b" " * 12, False),
+    ]:
+        sock = socket.create_connection(("127.0.0.1", server.server_address[1]), timeout=3)
+        try:
+            head = f"{method} {path} HTTP/1.1\r\nHost: localhost\r\n"
+            head += f"Content-Length: {len(body)}\r\n"
+            if auth:
+                head += "Authorization: Bearer fixture\r\n"
+            started = time.monotonic()
+            sock.sendall((head + "\r\n").encode())
+            for byte in body:
+                sock.sendall(bytes([byte]))
+                time.sleep(0.04)
+            response = http.client.HTTPResponse(sock)
+            response.begin()
+            payload = json.loads(response.read())
+            print(path, response.status, round(time.monotonic() - started, 3),
+                  "session_created", bool(payload.get("session_id")))
+        finally:
+            sock.close()
+finally:
+    server.shutdown()
+    server.server_close()
+    thread.join(timeout=3)
+```
+
+## Original reproducible independent probes
 
 Save the following two files outside the repository, in the same directory.
 From the repository root run them with the dev venv and
