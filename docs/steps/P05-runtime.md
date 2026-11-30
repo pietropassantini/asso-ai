@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P05 |
 | Title | Runtime e formato |
-| Status | WAITING_INDEPENDENT_REVIEW |
+| Status | WAITING_INDEPENDENT_REVIEW (re-check after review FAIL; rework `970cfdf`) |
 | Depends on | P03 (APPROVED; merged into `main`, ADR-0005 accepted) |
 | PRD section | docs/PRD.md §4 P05 |
 | Branch | `p05-runtime` |
@@ -29,7 +29,9 @@ validazione, CLI inspect/validate.
   select/affine over `asso-canonical@0.1.0`), `numpy_backend` (reference
   interpreter), `onnx_backend` (ORT CPU), `scoring` (checks, argmax
   tie-break, `ModelAgent`), `worker` (`IsolatedScorer`), `validate`,
-  `cli`, `builder` (MLP → ONNX export), `limits`, `errors`.
+  `cli`, `builder` (MLP → ONNX export), `limits`, `errors`, `sandbox`
+  (rework: seccomp/rlimits on Linux, Job object on Windows, fail-closed
+  `IsolationPolicy`).
 - `pyproject.toml`: `runtime` extra + dev pins; `asso` console script;
   mypy override for untyped `onnxruntime`.
 - Tests: `tests/test_runtime_{archive,graph,backends,pipeline,agent,worker,cli,layering}.py`
@@ -50,9 +52,12 @@ validazione, CLI inspect/validate.
       duplicates, bomb ratio, oversize, lying header, overlap, encryption,
       compression method, checksum/manifest tampering, custom ops, external
       data.
-- [x] CP05 — timeout: slow conformant model killed at 200 ms, no restart.
-- [x] CP05 — isolamento: separate PID, empty cwd, scrubbed env, network
-      denied, pickle-free IPC; POSIX rlimits (memory test runs on Linux CI).
+- [x] CP05 — timeout: slow model killed at 200 ms and at a 5 ms effective
+      budget via `validate`; deadline covers send/compute/receive; no restart.
+- [x] CP05 — isolamento: all untrusted execution in contained workers
+      (B1); effective manifest/runtime budgets (B2); Linux strict: seccomp
+      native no-egress, no exec, memory cap, no writes, one core (B4);
+      strict fails closed elsewhere; `--diagnostic` never certified.
 - [x] No scope drift: only `src/asso/runtime/`, new tests, pyproject, P05
       docs/report/backlog. play/match/bench/serve are P06.
 
@@ -68,5 +73,10 @@ validazione, CLI inspect/validate.
 
 ## Review
 
-- Independent review pending (`docs/review/P05-runtime.md`). Human sign-off
-  required for ADR-0007 (format, tolerance, tie-break, budgets).
+- Independent review `docs/review/P05-runtime.md`: **FAIL** (B1 caller-side
+  parity, B2 budgets/IPC deadline, B3 NUL alias, B4 native no-egress; notes
+  N1, N2). Rework `970cfdf` addresses all six with regressions; suite
+  621 passed / 1 skipped (Windows), 620 / 2 (Linux WSL). Re-check pending.
+- Human sign-off required for ADR-0007 (format, tolerance, tie-break,
+  budgets, isolation) **and** for the platform scope: certified isolation is
+  Linux-only; Windows/macOS run diagnostic mode only.

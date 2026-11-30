@@ -1,7 +1,8 @@
 # ADR-0007 — Runtime, `.asso` format, backends and isolation
 
-Status: Proposed (P05; requires independent review PASS and human sign-off)
-Date: 2026-11-30
+Status: Proposed (P05; independent review FAIL B1–B4 reworked in `970cfdf`; requires
+re-check PASS and human sign-off)
+Date: 2026-11-30 (reworked)
 
 ## Context
 
@@ -38,7 +39,10 @@ customisation to this step.
   NUL bytes, directories, nested paths, symlinks and special files,
   duplicates, encryption, compression other than stored/deflate,
   overlapping local entries, unknown members (so no external files),
-  non-UTF-8 text, empty model card. Nothing is extracted to disk. Writer is
+  non-UTF-8 text, empty model card. Names are checked on the **raw**
+  decoded name (`orig_filename`): NUL bytes and any name that zipfile would
+  normalise are rejected, and the local-header name must equal the
+  central-directory name (review B3). Nothing is extracted to disk. Writer is
   deterministic (sorted, 1980-01-01 timestamps, mode 0644, deflate 9) and
   re-loads its own output.
 - **Manifest.** Exact keys at every level (schema in
@@ -60,6 +64,14 @@ customisation to this step.
   nodes; one input / one output with the symbolic batch dimension;
   `onnx.checker` full check and strict shape inference, including a check
   that the *computed* output rank matches the declaration.
+- **Static cost bound (review B1).** Every intermediate tensor must have a
+  fully inferred shape (the batch symbol is the only free dimension). At
+  `N = max_candidates` (4096) the loader computes the peak of live tensors in
+  node order (+ initializers) and the FLOPs (`2·M·K·N` for MatMul/Gemm, one
+  per element otherwise); it rejects graphs above `memory_mib` (runtime and
+  manifest) or `max_flops_per_row` (4·10⁶) × N — before any execution. The
+  NumPy interpreter frees tensors after their last consumer, matching the
+  estimate.
 - **Backends.** `OnnxBackend` (official): in-memory session, only
   `CPUExecutionProvider`, 1 intra + 1 inter-op thread, sequential, basic
   optimisations, no arena, no custom-op libraries. `NumpyBackend`
@@ -76,18 +88,42 @@ customisation to this step.
   legal-action order**. `ModelAgent`/`model_factory` wrap a shared scorer;
   failures propagate as `AgentError` through the adapter — never a fallback
   move.
-- **Isolated worker.** `IsolatedScorer` runs ORT in a `spawn` child.
+- **Isolated worker (reworked, review B1/B2/B4/N2).** `IsolatedScorer` runs
+  either backend (`onnx` official, `numpy` reference) in a `spawn` child.
   IPC is pickle-free (`<u32 len><JSON header><raw LE float32>` over
-  `send_bytes`/`recv_bytes`). Child: fresh empty temp working directory,
-  environment reduced to OS-loader keys, Python-level socket denial, 1
-  thread; POSIX: `RLIMIT_AS` (optional), `RLIMIT_CPU` (optional),
-  `RLIMIT_FSIZE=0` with `SIGXFSZ` ignored. Per-call timeout (default
-  `decision_ms` = 100 ms): on expiry the child is killed and
-  `WorkerTimeout` raised; a dead worker is never restarted silently.
+  `send_bytes`/`recv_bytes(maxlength)`). Child order: scrubbed environment,
+  parent-owned empty working directory, imports (ORT telemetry disabled),
+  then **containment before any model byte is read**, a `ready` handshake
+  with the enforced facts, then the model. Containment
+  (`asso.runtime.sandbox`): Linux — seccomp-BPF (`NO_NEW_PRIVS`) makes
+  `socket()` for every family except `AF_UNIX`, `io_uring_setup`,
+  `execve`/`execveat` fail with `EACCES` and kills foreign/x32 syscalls;
+  `RLIMIT_AS` = virtual size after imports + `memory_mib`; `RLIMIT_FSIZE=0`;
+  optional `RLIMIT_CPU`; affinity pinned to one core. Windows — Job object:
+  committed memory = private usage after imports + `memory_mib`, one active
+  process, one-core affinity; no unprivileged native no-egress primitive.
+  **`IsolationPolicy.strict` (default) fails closed** unless native
+  no-network and a memory cap are both in force (parent re-checks the
+  reported facts); `strict=False` is an explicit diagnostic mode whose
+  results are never certified. A watchdog kills the child at the
+  wall-clock deadline, covering send, compute and the complete bounded
+  receive; late replies are discarded (`WorkerTimeout`); a dead worker is
+  never restarted silently; the parent removes the working directory on
+  every path.
+- **Effective budget (review B2).** `decision_ms` and `memory_mib` are the
+  stricter of the runtime limits and the manifest; a `--timeout-ms`
+  override may only tighten (a looser value is an error). ORT gets the
+  decision budget per batch, the NumPy reference `reference_time_factor`
+  (10) times it.
 - **CLI.** `asso inspect <pkg> [--json]`, `asso validate <pkg> [--json]
   [--seed] [--hands] [--timeout-ms]`; exit 0 valid, 1 invalid, 2 usage.
-  `validate` = load + parity on seeded development positions + a full hand
-  played legally through the adapter with the isolated worker.
+  `validate` = load (incl. static cost) + parity on seeded development
+  positions + a full hand played legally — **all model execution in
+  contained workers**, none in the caller (review B1). `--diagnostic`
+  allows non-strict platforms and prints `VALID (DIAGNOSTIC, NOT
+  CERTIFIED)`; reports carry `certified`, the effective `budget` and the
+  workers' enforced `isolation` facts. The in-process `parity()` helper is
+  trusted/didactic only.
 
 ## Alternatives considered
 
@@ -108,11 +144,24 @@ customisation to this step.
 - P06 builds `play/match/bench/serve` on `ModelAgent` + `IsolatedScorer`;
   P07 exports through `builder.mlp_model` + `write_package`; P10/P11 apply
   the forfeit rule on `AgentError`/`WorkerTimeout`.
-- Limits: memory/CPU rlimits and file-write denial are not enforced on
-  Windows (the probe reports it); network denial is Python-level only and
-  the OS sandbox (namespaces/containers without network, read-only FS)
-  belongs to P11/P13. The PRD §5 budgets are defaults to be measured, not
-  measurements. Opset/IR ranges are bounded by the pinned ORT/onnx.
+- Limits: certified (strict) validation and tournament execution are
+  Linux-only (x86_64/aarch64); Windows/macOS can only run the explicit
+  diagnostic mode — **a scope decision for the human gate**. The seccomp
+  filter is a syscall-level no-egress boundary, not a full container
+  (filesystem reads remain possible; read-only FS/namespaces stay P11/P13).
+  The memory cap excludes the measured interpreter/ORT baseline. The
+  PRD §5 budgets are defaults to be measured, not measurements. Opset/IR
+  ranges are bounded by the pinned ORT/onnx.
 - Any change to the archive members, manifest schema, op allow-list,
   tolerance, tie-break or IPC framing requires a new version, an ADR and
   human sign-off.
+
+## Notes
+
+- **Independent review (2026-11-30, `docs/review/P05-runtime.md`): FAIL** —
+  B1 untrusted parity executed in the caller; B2 manifest/default budgets
+  not enforced, IPC deadline excluded send/receive; B3 `model.onnx<NUL>junk`
+  accepted; B4 Python-only socket denial, ORT telemetry not disabled;
+  notes N1 (stale CI wording) and N2 (worker directory cleanup). The rework
+  `970cfdf` records the decisions above; status stays Proposed until the
+  re-check PASS and human sign-off.

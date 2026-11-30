@@ -131,3 +131,17 @@ tests. Suite 597 passed / 1 skipped (POSIX-only), lint, format, mypy green.
 New exact-pinned deps in the `runtime` extra. CI run `46371434680` on
 `f4602c4` success (Quality 3.12/3.14, secret scan, dependency inventory). ADR-0007 **Proposed**: needs independent review PASS and human
 sign-off. Status **WAITING_INDEPENDENT_REVIEW**; no self-approval, no merge.
+Independent review 2026-11-30: **FAIL** — B1 untrusted parity executed in
+the caller, B2 manifest/default budgets not enforced and IPC deadline
+excluding send/receive, B3 `model.onnx<NUL>junk` accepted, B4 Python-only
+network denial (ORT telemetry not disabled); notes N1 (stale CI wording),
+N2 (worker directory cleanup). Rework `970cfdf`: contained parity/play in
+`IsolatedScorer` workers (numpy + onnx), static cost bound, effective
+budgets (stricter of runtime/manifest, override only tightens), memory cap
+over measured baseline (Linux rlimit, Windows Job object), watchdog over the
+whole request, raw ZIP name checks, telemetry off, Linux seccomp no-egress/
+no-exec, strict isolation fail-closed by default (`--diagnostic` never
+certified), parent-owned cleanup. Suite 621 passed / 1 skipped (Windows),
+620 / 2 (Linux WSL Ubuntu 24.04, strict). CI on the rework pending. Status
+stays **WAITING_INDEPENDENT_REVIEW**; ADR-0007 **Proposed**; human scope
+decision needed: certified isolation is Linux-only.
