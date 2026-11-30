@@ -428,6 +428,9 @@ class _Handler(BaseHTTPRequestHandler):
             if not chunk:
                 raise _IncompleteBody("connection closed before the declared body")
             buffer += chunk
+        # Restore a sane write budget for the response (the read deadline may
+        # have shrunk the socket timeout to almost nothing).
+        self.connection.settimeout(timeout)
         return bytes(buffer)
 
     def _send(self, status: int, payload: dict[str, Any]) -> None:
@@ -463,6 +466,9 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             body = self._read_body(declared)
         except _IncompleteBody as exc:
+            # The read loop may have left a tiny socket timeout; give the
+            # error response the configured budget before closing.
+            self.connection.settimeout(app.quotas.body_timeout_s)
             self._send(
                 *app.reject(
                     408,
