@@ -95,16 +95,27 @@ customisation to this step.
   parent-owned empty working directory, imports (ORT telemetry disabled),
   then **containment before any model byte is read**, a `ready` handshake
   with the enforced facts, then the model. Containment
-  (`asso.runtime.sandbox`): Linux — seccomp-BPF (`NO_NEW_PRIVS`) makes
-  `socket()` for every family except `AF_UNIX`, `io_uring_setup`,
-  `execve`/`execveat` fail with `EACCES` and kills foreign/x32 syscalls;
-  `RLIMIT_AS` = virtual size after imports + `memory_mib`; `RLIMIT_FSIZE=0`;
-  optional `RLIMIT_CPU`; affinity pinned to one core. Windows — Job object:
-  committed memory = private usage after imports + `memory_mib`, one active
-  process, one-core affinity; no unprivileged native no-egress primitive.
+  (`asso.runtime.sandbox`): Linux — seccomp-BPF installed through the
+  `seccomp(2)` syscall with `SECCOMP_FILTER_FLAG_TSYNC` (`NO_NEW_PRIVS`
+  first): the filter covers the **entire worker thread group**, including
+  the threads NumPy/ONNX/ORT created at import time (a per-thread install
+  would leave them unprotected); a kernel that cannot synchronize the group
+  fails closed. The filter makes `socket()` for every family except
+  `AF_UNIX`, `io_uring_setup`, `execve`/`execveat` fail with `EACCES` and
+  kills foreign/x32 syscalls. CPU affinity is pinned on every existing
+  thread (`sched_setaffinity` per TID; later threads inherit the creator's
+  mask) and **verified from `/proc/<pid>/task/*/status`** — `single_core`
+  and `thread_group_synchronized` are only reported after every thread
+  shows the same filter stack and the one-core mask, and the `probe` op
+  re-inspects the group after initialization. `RLIMIT_AS` = virtual size
+  after imports + `memory_mib`; `RLIMIT_FSIZE=0`; optional `RLIMIT_CPU`.
+  Windows — Job object: committed memory = private usage after imports +
+  `memory_mib`, one active process, one-core affinity (job-wide); no
+  unprivileged native no-egress primitive.
   **`IsolationPolicy.strict` (default) fails closed** unless native
-  no-network and a memory cap are both in force (parent re-checks the
-  reported facts); `strict=False` is an explicit diagnostic mode whose
+  no-network, a memory cap and a thread-group-synchronized filter are all
+  in force (parent re-checks the reported facts); `strict=False` is an
+  explicit diagnostic mode whose
   results are never certified. A watchdog kills the child at the
   wall-clock deadline, covering send, compute and the complete bounded
   receive; late replies are discarded (`WorkerTimeout`); a dead worker is

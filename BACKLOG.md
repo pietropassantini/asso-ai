@@ -146,3 +146,16 @@ certified), parent-owned cleanup. Suite 621 passed / 1 skipped (Windows),
 success (Quality 3.12/3.14, secret scan, dependency inventory). Status
 stays **WAITING_INDEPENDENT_REVIEW**; ADR-0007 **Proposed**; human scope
 decision needed: certified isolation is Linux-only.
+Re-check 2026-11-30: B1/B3/N1/N2 closed, B2 closed except one-core; one
+remaining P1 — seccomp and affinity were installed per-thread (prctl /
+sched_setaffinity(0)) and never covered the threads NumPy/ORT created at
+import time while the facts claimed strict process-wide isolation. Rework
+`81ee40a`: filter installed via `seccomp(2)` with
+`SECCOMP_FILTER_FLAG_TSYNC` (whole thread group, fail closed if it cannot
+synchronize), affinity pinned on every existing thread and verified from
+`/proc/<pid>/task/*/status`, new strict fact `thread_group_synchronized`,
+probe re-inspection after initialization, regressions for the reviewer's
+waiting-thread reproduction and a parent-side /proc audit of real NumPy
+and ONNX workers. Suite 622 / 3 (Windows), 623 / 2 (Linux WSL, strict,
+TSYNC verified). Status **WAITING_INDEPENDENT_REVIEW**; no self-approval,
+no merge.

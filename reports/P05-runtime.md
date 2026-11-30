@@ -4,15 +4,18 @@ Branch: `p05-runtime` (from `main` @ `f1ffe4a`, after the P04 merge `45154c7`)
 Code commits: `a555aff` (first submission) — rework after the independent
 review FAIL (`docs/review/P05-runtime.md`, B1–B4, N1–N2): `970cfdf` —
 `fix(p05): rework B1-B4 — contained validation, effective budgets, raw ZIP names, native no-egress`
+— rework after the re-check FAIL (thread-group gap, remaining B4/B2):
+`81ee40a` — `fix(p05): seccomp TSYNC + thread-wide affinity — review re-check B4/B2`
 Implementer: Claude Code agent (P05)
 Date: 2026-11-30
 Format: `asso-format-0.1.0` · Runtime: `asso-runtime-0.1.0` · Pipeline: `asso-pipeline-0.1.0` · Encoder: `asso-canonical@0.1.0` · Rules: `scopone-0.1.0` · Protocol: `asso-protocol-0.1.0`
 
-**Status: WAITING_INDEPENDENT_REVIEW (re-check).** This report records
-evidence; PASS belongs to the independent reviewer and approval to the
-human gate. ADR-0007 is **Proposed**: it freezes the `.asso` format, the
-tolerance, the tie-break, the budgets and the isolation contract — including
-the platform scope decision below — so it needs human sign-off.
+**Status: WAITING_INDEPENDENT_REVIEW (re-check after the thread-group
+rework).** This report records evidence; PASS belongs to the independent
+reviewer and approval to the human gate. ADR-0007 is **Proposed**: it
+freezes the `.asso` format, the tolerance, the tie-break, the budgets and
+the isolation contract — including the platform scope decision below — so
+it needs human sign-off.
 
 ## Context
 
@@ -45,6 +48,57 @@ closure, unchanged by the rework): numpy 2.5.5, onnx 1.23.2,
 onnxruntime 1.32.0, protobuf 7.36.2, ml_dtypes 0.7.0, flatbuffers 25.12.19,
 packaging 26.4, typing_extensions 4.16.0 (wheels verified for cp312/cp314,
 `manylinux_2_28_x86_64` and `win_amd64`).
+
+## Rework after the re-check FAIL (`81ee40a`)
+
+Remaining finding (re-check, P1): `prctl(PR_SET_SECCOMP, …)` and
+`os.sched_setaffinity(0, …)` are **per-thread** — they covered only the
+worker's main thread, while the threads NumPy/ORT create at import time
+kept the wider CPU mask and no network policy, although the facts claimed
+`strict`, `native_network_denied` and `single_core` process-wide.
+
+| aspect | correction | regression tests |
+|---|---|---|
+| Filter installation | `seccomp(2)` syscall (`__NR_seccomp` 317/277) with `SECCOMP_FILTER_FLAG_TSYNC` after `PR_SET_NO_NEW_PRIVS`: the filter is synchronized across the **whole thread group**, including pre-existing import-time threads; later threads inherit it; any sync failure (unsupported kernel, unsynchronizable thread) raises `IsolationUnavailable` → strict fails closed | `test_seccomp_filter_is_installed_with_thread_synchronization` (TSYNC constant, no per-thread install, syscall call present — all platforms); `test_containment_covers_pre_existing_and_new_threads` (disposable child: main thread, a thread that predates containment and a thread created afterwards all denied C-level `AF_INET` socket creation; the reviewer's exact waiting-thread reproduction, no connection ever made) |
+| One-core fact | `sched_setaffinity` applied to **every** TID in `/proc/self/task` (new threads inherit their creator's mask), then verified: all threads must show one `Cpus_allowed_list`; `single_core` is only reported after verification | `test_every_worker_thread_shares_the_boundary` (parent inspects `/proc/<pid>/task/*/status` of a real NumPy **and** ONNX worker after full initialization: every thread has the same `Seccomp_filters` count and a single-CPU mask) |
+| Facts and re-inspection | new strict fact `thread_group_synchronized` (+ `threads` count) required by `IsolatedScorer`/`certified`; the `probe` op re-inspects the group after initialization via `sandbox.thread_containment` and reports it | `test_worker_isolation_probe` (now asserts `thread_group_synchronized`), `test_every_worker_thread_shares_the_boundary` (asserts the probe report `ok`) |
+
+Evidence of the fix on the reviewer's own standalone reproduction (WSL2
+Linux, Python 3.12.3): `main native denied: True`,
+`old_thread_can_create_socket: False` (was `True` — the defect), facts
+`{'single_core': True, 'thread_group_synchronized': True, 'threads': 10}`
+(9 OpenBLAS import-time threads + main at install time), and every
+remaining thread afterwards shows `Seccomp_filters=1`,
+`Cpus_allowed_list='0'`.
+
+## Commands and outcomes (thread-group rework `81ee40a`)
+
+Windows 11, Python 3.14.0 (`.venv`, diagnostic isolation):
+
+| command | outcome |
+|---|---|
+| `.venv/Scripts/python -m pytest` | **622 passed, 3 skipped** in 200.7 s (skips: Linux-only TSYNC/thread-state tests + the non-Linux strict skip) |
+| `.venv/Scripts/python -m ruff check .` | All checks passed |
+| `.venv/Scripts/python -m ruff format --check .` | 74 files already formatted |
+| `.venv/Scripts/python -m mypy` | Success: no issues found in 74 source files |
+
+Linux — WSL2 Ubuntu 24.04, x86_64, Python 3.12.3, same pinned deps (strict
+isolation, seccomp TSYNC active, verified through `/proc`):
+
+| command | outcome |
+|---|---|
+| `.venv/bin/python -m pytest` | **623 passed, 2 skipped** in 187.8 s (skips: the two “strict fails closed on non-Linux” tests) |
+| `.venv/bin/python -m pytest tests/test_runtime_worker.py` | 19 passed, 1 skipped in 7.4 s |
+| `.venv/bin/python -m mypy` | Success: no issues found in 74 source files |
+| `.venv/bin/python -m ruff check .` | All checks passed |
+| `.venv/bin/python -m ruff format --check .` | 74 files already formatted |
+
+**CI run `46383187843` on `81ee40a`:** success — Quality (Python 3.12),
+Quality (Python 3.14), Secret scan (gitleaks) and Dependency inventory all
+succeeded (every job's steps inspected via the GitHub Actions API). The
+Ubuntu runners execute the strict path, so the TSYNC, thread-state and
+one-core `/proc` tests run there; the local WSL run above is the direct
+evidence for that path.
 
 ## Rework after review FAIL (`970cfdf`)
 
@@ -104,7 +158,7 @@ Secret scan: `tests/test_secrets.py` passes; gitleaks runs in CI.
 | Shape | I/O rank, width, batch symbol, computed vs declared rank, `[N,2]`, score length/dtype, oversize/empty batches; every intermediate must have an inferable shape. |
 | Archive malevoli | traversal, absolute, backslash, NUL (incl. required-member aliases), local/central name mismatch, symlink, FIFO, directory, nested, unknown/external files, duplicates, too many entries, bomb ratio, oversize, budget, lying header, overlap, encryption, method, truncation, checksum/manifest tampering; graph: custom op/domain, disallowed op, external data, functions, sparse, subgraph attr, opsets, IR, static cost. |
 | Timeout | slow model killed at 200 ms (worker test) and at a 5 ms effective budget (validate test); transport delays count against the deadline; no restart. |
-| Isolamento | separate PID, parent-owned empty cwd removed on exit, scrubbed env, telemetry off, pickle-free bounded IPC; Linux strict: seccomp no-egress (native socket refused) + no exec + memory cap + no writes + one core; Windows: Job object memory/process/affinity, strict fails closed. |
+| Isolamento | separate PID, parent-owned empty cwd removed on exit, scrubbed env, telemetry off, pickle-free bounded IPC; Linux strict: seccomp no-egress **synchronized across the whole thread group (TSYNC)**, verified on every thread together with the one-core mask from `/proc`, no exec + memory cap + no writes; Windows: Job object memory/process/affinity, strict fails closed. |
 
 ## Hashes
 
@@ -112,11 +166,12 @@ Secret scan: `tests/test_secrets.py` passes; gitleaks runs in CI.
   `3f7b0facb178729bb120edbdd0e54f7c4c5853f393522b68635e3b383cabf918`
 - Pinned regression: `model.onnx` of `random_mlp(0)` SHA-256
   `8f048e2a6b4027169a1082af3e4e454ee780c151f89f1e3f57ec6df470ce9d4d`
-- Git blobs at `970cfdf`:
+- Git blobs at `81ee40a` (thread-group rework; only `__init__.py`, `sandbox.py`
+  and `worker.py` changed since `970cfdf`, the rest are identical blobs):
 
 | file | blob |
 |---|---|
-| `src/asso/runtime/__init__.py` | `3a13893810668bad6b9bea668d76c1f32a041f14` |
+| `src/asso/runtime/__init__.py` | `3220440fec1a638de92c3cc859e7f017e467b4a2` |
 | `src/asso/runtime/archive.py` | `15605159c8b2db68a7687e9b41d2f40ac964a6f2` |
 | `src/asso/runtime/builder.py` | `6517615ac9eb3686bf41f20d2e9420499920f9b3` |
 | `src/asso/runtime/cli.py` | `c9295eb68a61a5a892a52c84a632d5e9a3389bce` |
@@ -126,10 +181,10 @@ Secret scan: `tests/test_secrets.py` passes; gitleaks runs in CI.
 | `src/asso/runtime/numpy_backend.py` | `b8ca0ecbb345c3b10e2d617fab56d95969e8e04c` |
 | `src/asso/runtime/onnx_backend.py` | `d020ad5f0f2d043204a3f8ba6316cdd1864478e7` |
 | `src/asso/runtime/pipeline.py` | `dd2f6c393ebff3f7e1e692ccf11336f3621ff1a4` |
-| `src/asso/runtime/sandbox.py` | `122344c33927290b8940a527fa75bda55d9406e1` |
+| `src/asso/runtime/sandbox.py` | `e6c2c8a8af49a22e59632f2ba51c06bb9b3a0a9d` |
 | `src/asso/runtime/scoring.py` | `01372c180858903f12683178545c72f0053fa3ab` |
 | `src/asso/runtime/validate.py` | `8fc1ce9cac516a80ee2c0aa94c4f55c6022eec96` |
-| `src/asso/runtime/worker.py` | `e5b2124a0a29b60cac7be0d37907b42da81da16a` |
+| `src/asso/runtime/worker.py` | `8d5092f9b62ef12b220078016aef96d95ad75a5f` |
 
 ## Limits (explicit)
 
@@ -139,8 +194,16 @@ Secret scan: `tests/test_secrets.py` passes; gitleaks runs in CI.
   only the explicit `--diagnostic` mode runs (results `certified: false`).
   Tournament workers are expected to run on Linux (P11/P13).
 - seccomp is a syscall-level boundary (no new non-UNIX sockets, no exec,
-  no io_uring), not a full container: filesystem *reads* are still
-  possible; read-only FS / namespaces / containers remain P11/P13.
+  no io_uring) applied to the whole worker thread group through
+  `seccomp(2)` `SECCOMP_FILTER_FLAG_TSYNC`; kernels without TSYNC (< 3.19)
+  or unsynchronizable thread groups make strict containment fail closed.
+  It is not a full container: filesystem *reads* are still possible;
+  read-only FS / namespaces / containers remain P11/P13.
+- The one-core guarantee is thread affinity, not a CPU quota: every worker
+  thread is pinned to the same core (existing threads explicitly, later
+  threads by inheritance) and verified from `/proc`; total CPU *seconds*
+  are only bounded when `cpu_seconds` is set. Import-time OpenBLAS threads
+  remain alive on that core.
 - The memory cap is *budget above the measured baseline* after importing
   the interpreter, NumPy, ONNX and ORT (baseline reported per worker);
   Linux uses virtual size (`RLIMIT_AS`), Windows committed private memory.
