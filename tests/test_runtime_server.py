@@ -222,8 +222,10 @@ def test_malformed_json_is_rejected(server: RunningServer) -> None:
 
 
 def test_payload_too_large_is_rejected(server: RunningServer) -> None:
-    big = json.dumps({"seat": 1, "opponents": "classic", "pad": "x" * 30000}).encode()
-    status, body = server.request("POST", "/v1/sessions", raw=big)
+    # A declared oversize is rejected before the body is read, so the probe
+    # sends only the headers (the raw helpers are defined below).
+    head = _raw_head("/v1/sessions", length=20001, authorization=f"Bearer {AUTH}")
+    _elapsed, status, body = _raw_exchange(server, head, b"")
     assert status == 413
     assert body["error"]["code"] == "payload_too_large"
 
@@ -959,3 +961,123 @@ def test_latency_window_uses_nearest_rank() -> None:
     assert stats["p50"] == 1.0
     assert stats["p95"] == 2.0
     assert stats["max"] == 2.0
+
+
+# -- P06 re-check: total body deadline (review B3) -----------------------------
+
+
+def _trickle_exchange(
+    server: RunningServer,
+    request_head: bytes,
+    body: bytes,
+    *,
+    delay: float = 0.04,
+    timeout: float = 4.0,
+) -> tuple[float, int, dict[str, Any]]:
+    """Send `body` one byte at a time while a reader captures the early reply.
+
+    Sending and reading concurrently is required on platforms that reset a
+    socket closed with unread request bytes; the server flushes the reply when
+    its total deadline expires.
+    """
+    import socket
+    import time as time_module
+
+    sock = socket.create_connection((server.host, server.port), timeout=timeout)
+    started = time_module.perf_counter()
+    state: dict[str, Any] = {"data": b"", "error": None}
+    stop = threading.Event()
+    marker = b"\r\n\r\n"
+
+    def reader() -> None:
+        try:
+            while True:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    return
+                state["data"] += chunk
+                head, separator, payload = state["data"].partition(marker)
+                if not separator:
+                    continue
+                try:
+                    state["status"] = int(head.split(b" ")[1])
+                    json.loads(payload)
+                    return
+                except (ValueError, IndexError):
+                    continue
+        except OSError as exc:  # reset after the reply was already read
+            state["error"] = exc
+        finally:
+            stop.set()
+
+    receive = threading.Thread(target=reader, daemon=True)
+    receive.start()
+    try:
+        sock.sendall(request_head)
+        for byte in body:
+            if stop.is_set():
+                break
+            try:
+                sock.sendall(bytes([byte]))
+            except OSError:
+                break
+            time_module.sleep(delay)
+        receive.join(timeout=timeout)
+        data = state["data"]
+        head, separator, payload = data.partition(marker)
+        assert separator, data[:200] or state["error"]
+        return (
+            time_module.perf_counter() - started,
+            int(head.split(b" ")[1]),
+            json.loads(payload),
+        )
+    finally:
+        sock.close()
+
+
+def test_total_body_deadline_stops_a_trickling_body() -> None:
+    """Review B3: continuous progress must not extend the advertised deadline."""
+    running = _start(max_body_bytes=4096, body_timeout_s=0.15)
+    try:
+        session_body = json.dumps({"seat": 1, "opponents": "classic"}).encode()
+        head = (
+            b"POST /v1/sessions HTTP/1.1\r\nHost: localhost\r\n"
+            b"Authorization: Bearer " + AUTH.encode() + b"\r\n"
+            b"Content-Type: application/json\r\n"
+            b"Content-Length: " + str(len(session_body)).encode() + b"\r\n\r\n"
+        )
+        elapsed, status, body = _trickle_exchange(running, head, session_body)
+        assert status == 408, body
+        assert body["error"]["code"] == "request_timeout"
+        assert elapsed < 1.5, elapsed
+        # No side effect: the expired request never created a session.
+        assert running.request("GET", "/v1/sessions")[1]["count"] == 0
+        metrics = running.request("GET", "/v1/metrics")[1]
+        assert metrics["errors_by_code"]["request_timeout"] == 1
+    finally:
+        running.close()
+
+
+def test_health_body_is_also_deadline_bounded() -> None:
+    """Review B3: the public health path cannot retain threads with a slow body."""
+    running = _start(body_timeout_s=0.15)
+    try:
+        head = b"GET /health HTTP/1.1\r\nHost: localhost\r\nContent-Length: 12\r\n\r\n"
+        elapsed, status, body = _trickle_exchange(running, head, b"slowslowslow")
+        assert status == 408, body
+        assert body["error"]["code"] == "request_timeout"
+        assert elapsed < 1.5, elapsed
+        status, health = running.request("GET", "/health", token=None)
+        assert status == 200 and health["status"] == "ok"
+    finally:
+        running.close()
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), 0.0, -1.0])
+def test_body_timeout_configuration_must_be_meaningful(value: float) -> None:
+    from asso.runtime.server_quota import Quotas
+
+    with pytest.raises(ValueError):
+        Quotas(body_timeout_s=value)
+    with pytest.raises(ValueError):
+        _start(body_timeout_s=value)

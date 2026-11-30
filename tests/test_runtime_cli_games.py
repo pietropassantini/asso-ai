@@ -343,6 +343,8 @@ def test_serve_requires_a_token(
         ["serve", "--token", "t", "--max-observations", "0"],
         ["serve", "--token", "t", "--session-ttl", "-1"],
         ["serve", "--token", "t", "--body-timeout", "0"],
+        ["serve", "--token", "t", "--body-timeout", "nan"],
+        ["serve", "--token", "t", "--body-timeout", "inf"],
     ],
 )
 def test_serve_usage_errors(argv: list[str]) -> None:
