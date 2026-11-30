@@ -294,7 +294,7 @@ platform skips), ruff/mypy green; reference run regenerated: dataset digest
 `d41686a8…9abfaf`), torch repeat run bit-identical, both exported packages
 valid with parity within tolerance, and the two development comparisons now
 report zero decisions in the caller PID. Status stays
-Rework CI: run `46511214648` on `16f0152` (tree `b86f249`) success in Quality 3.12/3.14, Secret scan and dependency inventory, and the reviewer's own probes (adapted to assert rejection/containment) are reproduced in `experiments/p07/reviewer_probes.py`. **WAITING_INDEPENDENT_REVIEW** pending the independent re-check; ADR-0009
+Rework CI: run `46511214648` on `16f0152` (tree `b86f249`) success in Quality 3.12/3.14, Secret scan and dependency inventory, and the reviewer's own probes (adapted to assert rejection/containment) are reproduced in `experiments/p07/reviewer_probes.py`. Push note: the rework code and probe-evidence commits (`b86f249`, `16f0152`) are published and CI-green (run `46511214648`); the last docs-only commit that records that run is local only (`git push` fails: `manager` credential helper needs an interactive session). The operator must push it and record the exact-HEAD run before the re-check. **WAITING_INDEPENDENT_REVIEW** pending the independent re-check; ADR-0009
 revision R1 remains Proposed.
 
 Note P07 (2026-11-30): lab implemented on branch `p07-lab-supervised`:

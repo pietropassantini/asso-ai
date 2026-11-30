@@ -374,6 +374,17 @@ is exceeded.
 
 `experiments/p07/reviewer_probes.py` SHA-256 (16): `dc044af8baf03a8b` (169 lines).
 
+## Push status
+
+The rework **code** commit `b86f249` and its evidence commit `16f0152` are
+published on `origin/p07-lab-supervised` and covered by the green CI run
+`46511214648`. The final docs-only commit recording that run could not be
+pushed from the implementer environment: `git push` now fails with
+`could not read Username for 'https://github.com'` (the `manager` credential
+helper requires an interactive session; read access via `ls-remote` still
+works). The operator must push the branch and record the exact-HEAD CI run
+before the independent re-check gate. Nothing else is pending.
+
 ## Review checklist for the re-check
 
 1. Re-run the five quality commands; compare the digests above.
