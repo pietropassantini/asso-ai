@@ -148,9 +148,14 @@ fixtures use clearly fake, low-entropy literals (`fixture`) that grant
 nothing. A first pushed revision failed the CI `gitleaks` job with two
 `generic-api-key` **false positives** on earlier fake literals
 (`p06-fixture-…`); the test commit was rewritten to the low-entropy value and
-the branch re-pushed. Local gitleaks 8.28.0 on `6d8d1bb..HEAD` reports **no
-leaks found**; CI results for the final HEAD are recorded in the follow-up
-note.
+the branch re-pushed. Local gitleaks 8.28.0 on `6d8d1bb..HEAD` (8 commits,
+rework included) reports **no leaks found**.
+CI note: the rework could not be pushed from this environment
+(`git push` → `could not read Username for 'https://github.com'`; the
+credential manager needs an interactive session). The rework commits are
+local (`15d7b7c`, `7a2fdaa`, docs) and the previous exact-HEAD run
+`46423995555` covered only the pre-rework HEAD. **The operator must push
+`p06-cli-server` and record the rework CI run** before the re-check gate.
 
 ## Limits and residual risks (for the reviewer)
 

@@ -220,3 +220,11 @@ diagnostic labels, exact concurrent error counts, quantile boundaries.
 Suite **711 passed / 4 platform skips**, ruff check/format and mypy (88
 files) green. Status stays **WAITING_INDEPENDENT_REVIEW** pending the
 re-check; ADR-0008 still **Proposed**.
+
+CI note (rework): the rework commits (`15d7b7c` code, `7a2fdaa` tests and the
+docs commit) are local only — `git push` fails in the implementer
+environment (`could not read Username for 'https://github.com'`; the
+credential manager requires an interactive session). Local gitleaks 8.28.0
+over `6d8d1bb..HEAD` (8 commits) reports no leaks and the full suite is
+green; the operator must push the branch and record the rework CI run before
+the independent re-check gate.
