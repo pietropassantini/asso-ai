@@ -336,6 +336,19 @@ evaluation set.
 (Run/weights/archive digests are in the CP07 section; generated binaries are
 not committed.)
 
+## CI (rework)
+
+Branch `p07-lab-supervised`, run
+[`46511214648`](https://github.com/pietropassantini/asso-ai/actions/runs/46511214648)
+on `16f0152` (rework tree `b86f249` + probe evidence): **success** in all four
+jobs — Quality (Python 3.12), Quality (Python 3.14), Secret scan (gitleaks)
+and Dependency inventory. The Linux runs install `.[dev,lab]` from the
+official CPU index, so the torch trainer, the strict-isolation tests skipped
+on Windows and the new contained-comparison regressions all execute there.
+Earlier runs on this branch: `46493557507` (`6924d8d`), `46494439690`
+(`0c9d59f`), `46495174624` (`7fe3c3a`) — all success; none of them contains
+the rework.
+
 ## Reviewer-probe reproduction on the reworked tree
 
 `experiments/p07/reviewer_probes.py` is the reviewer's own bounded probe

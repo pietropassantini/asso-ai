@@ -177,6 +177,10 @@ modello PyTorch esportabile.
   comparison executed in the caller, bypassing the worker and the budgets;
   notes N1 (environment/reproducibility of the run log), N2 (`layers()`
   aliasing), N3 (stale evidence hashes and per-file counts).
+- Rework CI: run `46511214648` on `16f0152` (rework tree `b86f249`) — success in
+  Quality 3.12, Quality 3.14, Secret scan and Dependency inventory; the Linux
+  jobs run the torch trainer, the strict-isolation tests and the new
+  contained-comparison regressions.
 - Rework R1 addresses all five: see `reports/P07-lab-supervised.md`
   ("Rework R1") and ADR-0009 revision R1. Status stays
   **WAITING_INDEPENDENT_REVIEW** pending the independent re-check.
