@@ -397,23 +397,34 @@ class _Handler(BaseHTTPRequestHandler):
         return length
 
     def _read_body(self, length: int) -> bytes:
-        """Read exactly `length` bytes under a finite socket deadline.
+        """Read exactly `length` bytes under one **monotonic total deadline**.
 
-        The body was already accepted by the preflight (authenticated and at
-        or below the quota), so buffering is bounded by the quota. A silent
-        client cannot hold a handler thread forever: the connection timeout is
-        the documented ``body_timeout_s``.
+        Review B3: a socket inactivity timeout alone is not the advertised body
+        deadline — a client that keeps trickling bytes faster than the idle
+        timeout could hold the handler thread indefinitely. Every iteration
+        therefore checks the remaining wall-clock budget and uses ``read1`` so
+        partial progress cannot reset the bound. The body was already accepted
+        by the preflight (authenticated and at or below the quota), so the
+        buffer is bounded by the quota as well.
         """
         if length <= 0:
             return b""
         app: App = self.server._app  # type: ignore[attr-defined]
-        self.connection.settimeout(app.quotas.body_timeout_s)
+        timeout = app.quotas.body_timeout_s
+        deadline = time.monotonic() + timeout
         buffer = bytearray()
         while len(buffer) < length:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0.0:
+                raise _IncompleteBody("total body deadline expired")
+            self.connection.settimeout(remaining)
             try:
-                chunk = self.rfile.read(min(65536, length - len(buffer)))
+                # read1 returns as soon as some bytes are available (or at EOF)
+                # instead of waiting for the full length, so the deadline is
+                # re-checked on every partial delivery.
+                chunk = self.rfile.read1(min(65536, length - len(buffer)))
             except TimeoutError as exc:
-                raise _IncompleteBody("body deadline expired") from exc
+                raise _IncompleteBody("total body deadline expired") from exc
             if not chunk:
                 raise _IncompleteBody("connection closed before the declared body")
             buffer += chunk

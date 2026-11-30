@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 
@@ -25,10 +26,10 @@ class Quotas:
             raise ValueError("max_request_body_bytes must be >= 1")
         if self.max_observations < 1:
             raise ValueError("max_observations must be >= 1")
-        if self.session_ttl_s < 0.0:
-            raise ValueError("session_ttl_s must be >= 0")
-        if self.body_timeout_s <= 0.0:
-            raise ValueError("body_timeout_s must be > 0")
+        if not math.isfinite(self.session_ttl_s) or self.session_ttl_s < 0.0:
+            raise ValueError("session_ttl_s must be finite and >= 0")
+        if not math.isfinite(self.body_timeout_s) or self.body_timeout_s <= 0.0:
+            raise ValueError("body_timeout_s must be finite and > 0")
 
     def to_dict(self) -> dict[str, object]:
         return {
