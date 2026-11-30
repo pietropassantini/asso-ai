@@ -76,6 +76,7 @@ def _start(**kwargs: Any) -> RunningServer:
         "max_body_bytes": 20000,
         "max_observations": 2,
         "session_ttl_s": 3600.0,
+        "body_timeout_s": 5.0,
     }
     options.update(kwargs)
     httpd = build_server(host="127.0.0.1", **options)
@@ -135,7 +136,11 @@ def _complete_match(server: RunningServer, session_id: str, limit: int = 200) ->
 def test_health_is_public(server: RunningServer) -> None:
     status, body = server.request("GET", "/health", token=None)
     assert status == 200
-    assert body == {"status": "ok", "version": RUNTIME_VERSION}
+    assert body == {
+        "status": "ok",
+        "version": RUNTIME_VERSION,
+        "isolation": {"mode": "none", "certified": False},
+    }
     assert server.request("DELETE", "/health", token=None)[0] == 405
 
 
@@ -550,3 +555,407 @@ def test_app_type_contract() -> None:
     app = App(auth=ApiKeyAuth(AUTH), store=store, quotas=quotas)
     status, body = app.handle("GET", "/health", b"", {})
     assert status == 200 and body["status"] == "ok"
+
+
+# -- P06 rework: review B1-B4 / N1-N2 ---------------------------------------------
+
+
+def _inference_payloads() -> list[dict[str, Any]]:
+    """Three valid observations: two distinct candidate counts, one repeated."""
+    first = smoke_observations(seed=2, hands=1)[0]
+    different = next(
+        observation
+        for observation in smoke_observations(seed=3, hands=1)
+        if len(observation.legal_actions) != len(first.legal_actions)
+    )
+    same_count = next(
+        observation
+        for observation in smoke_observations(seed=4, hands=1)
+        if len(observation.legal_actions) == len(first.legal_actions)
+    )
+    assert len({len(first.legal_actions), len(different.legal_actions)}) == 2
+    return [
+        {"observations": [observation.to_dict()]} for observation in (first, different, same_count)
+    ]
+
+
+def _score(running: RunningServer, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    return running.request("POST", "/v1/inference/score", payload)
+
+
+def test_concurrent_inference_never_mixes_request_scores(package_path: Path) -> None:
+    """Review B1: every concurrent response equals its serialized reference."""
+    running = _inference_server(package_path)
+    try:
+        payloads = _inference_payloads()
+        references = [_score(running, payload)[1]["decisions"][0] for payload in payloads]
+        assert len({len(reference["scores"]) for reference in references}) == 2
+        jobs = [index % len(payloads) for index in range(12)]
+        barrier = threading.Barrier(len(jobs))
+        results: list[tuple[int, dict[str, Any]] | None] = [None] * len(jobs)
+
+        def call(slot: int) -> None:
+            barrier.wait(timeout=20)
+            results[slot] = _score(running, payloads[jobs[slot]])
+
+        threads = [threading.Thread(target=call, args=(slot,)) for slot in range(len(jobs))]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=60)
+        for slot, result in enumerate(results):
+            assert result is not None
+            status, body = result
+            assert status == 200, body
+            assert body["decisions"][0] == references[jobs[slot]]
+        follow_up = _score(running, payloads[0])
+        assert follow_up[0] == 200
+        assert follow_up[1]["decisions"][0] == references[0]
+    finally:
+        running.close()
+
+
+def test_worker_exchanges_never_overlap(
+    package_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Deterministic serialization regression: one in-flight exchange at most."""
+    import time as time_module
+
+    import asso.runtime.worker as worker_module
+
+    running = _inference_server(package_path)
+    try:
+        payloads = _inference_payloads()
+        references = [_score(running, payload) for payload in payloads]
+        original = worker_module.IsolatedScorer._request_locked
+        state = {"active": 0, "max_active": 0}
+        counter_lock = threading.Lock()
+
+        def wrapped(self: Any, *args: Any, **kwargs: Any) -> Any:
+            with counter_lock:
+                state["active"] += 1
+                state["max_active"] = max(state["max_active"], state["active"])
+            try:
+                time_module.sleep(0.005)
+                return original(self, *args, **kwargs)
+            finally:
+                with counter_lock:
+                    state["active"] -= 1
+
+        monkeypatch.setattr(worker_module.IsolatedScorer, "_request_locked", wrapped)
+        barrier = threading.Barrier(6)
+        results: list[tuple[int, dict[str, Any]] | None] = [None] * 6
+
+        def call(slot: int) -> None:
+            barrier.wait(timeout=20)
+            results[slot] = _score(running, payloads[slot % len(payloads)])
+
+        threads = [threading.Thread(target=call, args=(slot,)) for slot in range(6)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=60)
+        assert state["max_active"] == 1
+        for slot, result in enumerate(results):
+            assert result is not None
+            status, body = result
+            assert status == 200, body
+            assert body["decisions"][0] == references[slot % len(payloads)][1]["decisions"][0]
+    finally:
+        running.close()
+
+
+def _assert_coherent_snapshot(body: dict[str, Any]) -> None:
+    observation = body["observation"]
+    history = observation["hand"]["history"]
+    assert body["moves_played"] == len(history)
+    assert observation["hand"]["move_number"] == len(history) + 1
+    assert sorted(body["legal_action_ids"]) == sorted(observation["legal_actions"])
+    assert body["decisions"] <= body["moves_played"]
+
+
+def test_session_get_is_atomic_under_concurrent_decision(
+    server: RunningServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review B2: a GET never mixes counters and observation from two states."""
+    from asso.runtime.server_sessions import GameSession
+
+    session = _create(server, seat=2, seed=3)
+    sid = session["session_id"]
+    before = session["observation"]["hand"]["move_number"]
+    entered = threading.Event()
+    release = threading.Event()
+    original = GameSession.info
+    paused: list[bool] = []
+
+    def paused_info(self: GameSession) -> dict[str, Any]:
+        info = original(self)
+        # The GET is served by a ThreadingHTTPServer thread, so pause the first
+        # snapshot after the patch rather than matching a thread name.
+        if not paused:
+            paused.append(True)
+            entered.set()
+            assert release.wait(timeout=10)
+        return info
+
+    monkeypatch.setattr(GameSession, "info", paused_info)
+    holder: dict[str, tuple[int, dict[str, Any]]] = {}
+
+    def read() -> None:
+        holder["get"] = server.request("GET", f"/v1/sessions/{sid}")
+
+    def decide() -> None:
+        holder["decision"] = server.request(
+            "POST",
+            f"/v1/sessions/{sid}/decision",
+            {"action_id": session["observation"]["legal_actions"][0]},
+        )
+
+    reader = threading.Thread(target=read, name="snapshot-reader")
+    reader.start()
+    assert entered.wait(timeout=10)
+    decider = threading.Thread(target=decide, name="snapshot-writer")
+    decider.start()
+    decider.join(timeout=0.3)
+    assert decider.is_alive(), "a decision must block while a snapshot is being built"
+    release.set()
+    reader.join(timeout=10)
+    decider.join(timeout=10)
+    status, snapshot = holder["get"]
+    assert status == 200
+    _assert_coherent_snapshot(snapshot)
+    assert snapshot["decisions"] == 0
+    assert snapshot["observation"]["hand"]["move_number"] == before
+    status, decision = holder["decision"]
+    assert status == 200
+    assert decision["decisions"] == 1
+    _assert_coherent_snapshot(decision)
+
+
+def test_snapshots_stay_coherent_under_concurrency(server: RunningServer) -> None:
+    session = _create(server, seat=1, seed=6, target_score=21)
+    sid = session["session_id"]
+    failures: list[str] = []
+    barrier = threading.Barrier(4)
+    decisions_done = [0]
+
+    def reader() -> None:
+        barrier.wait(timeout=20)
+        for _ in range(10):
+            status, body = server.request("GET", f"/v1/sessions/{sid}")
+            assert status == 200
+            try:
+                _assert_coherent_snapshot(body)
+            except AssertionError as exc:
+                failures.append(str(exc))
+
+    def decider() -> None:
+        barrier.wait(timeout=20)
+        for _ in range(5):
+            status, body = server.request("GET", f"/v1/sessions/{sid}")
+            assert status == 200
+            if body["status"] != "awaiting_decision":
+                return
+            action = body["observation"]["legal_actions"][0]
+            status, body = server.request(
+                "POST", f"/v1/sessions/{sid}/decision", {"action_id": action}
+            )
+            assert status == 200, body
+            decisions_done[0] += 1
+
+    threads = [threading.Thread(target=reader) for _ in range(3)]
+    threads.append(threading.Thread(target=decider))
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=60)
+    assert failures == []
+    status, final = server.request("GET", f"/v1/sessions/{sid}")
+    assert status == 200
+    _assert_coherent_snapshot(final)
+    assert final["decisions"] == decisions_done[0]
+
+
+def _raw_exchange(
+    server: RunningServer, request_head: bytes, body: bytes, *, timeout: float = 3.0
+) -> tuple[float, int, dict[str, Any]]:
+    """Send raw bytes and read the first complete JSON response (Connection: close)."""
+    import socket
+    import time as time_module
+
+    started = time_module.perf_counter()
+    sock = socket.create_connection((server.host, server.port), timeout=timeout)
+    try:
+        sock.settimeout(timeout)
+        sock.sendall(request_head + body)
+        data = b""
+        while True:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            data += chunk
+            head, separator, payload = data.partition(b"\r\n\r\n")
+            if separator:
+                try:
+                    return (
+                        time_module.perf_counter() - started,
+                        int(head.split(b" ")[1]),
+                        json.loads(payload),
+                    )
+                except (ValueError, IndexError):
+                    continue
+        raise AssertionError(f"no complete response: {data[:200]!r}")
+    finally:
+        sock.close()
+
+
+def _raw_head(path: str, *, length: int | str, authorization: str | None = None) -> bytes:
+    head = f"POST {path} HTTP/1.1\r\nHost: localhost\r\nContent-Length: {length}\r\n"
+    if authorization is not None:
+        head += f"Authorization: {authorization}\r\n"
+    return (head + "\r\n").encode()
+
+
+def test_preflight_rejects_before_body_without_waiting() -> None:
+    """Review B3: 401/413/400 arrive promptly even if the body never does."""
+    running = _start(max_body_bytes=64, body_timeout_s=2.0)
+    try:
+        elapsed, status, body = _raw_exchange(running, _raw_head("/v1/sessions", length=32), b"")
+        assert status == 401 and body["error"]["code"] == "authentication_failed"
+        assert elapsed < 2.0
+
+        elapsed, status, body = _raw_exchange(
+            running, _raw_head("/v1/sessions", length=65, authorization=f"Bearer {AUTH}"), b""
+        )
+        assert status == 413 and body["error"]["code"] == "payload_too_large"
+        assert elapsed < 2.0
+
+        elapsed, status, body = _raw_exchange(
+            running, _raw_head("/v1/sessions", length="abc", authorization=f"Bearer {AUTH}"), b""
+        )
+        assert status == 400 and body["error"]["code"] == "invalid_request"
+        assert elapsed < 2.0
+
+        status, _ = running.request("GET", "/v1/metrics")
+        assert status == 200
+    finally:
+        running.close()
+
+
+def test_incomplete_body_hits_a_finite_deadline() -> None:
+    """Review B3: an accepted body read never blocks a thread indefinitely."""
+    running = _start(body_timeout_s=0.3)
+    try:
+        elapsed, status, body = _raw_exchange(
+            running,
+            _raw_head("/v1/sessions", length=32, authorization=f"Bearer {AUTH}"),
+            b"{}",
+            timeout=5.0,
+        )
+        assert status == 408
+        assert body["error"]["code"] == "request_timeout"
+        assert 0.2 <= elapsed < 4.0
+    finally:
+        running.close()
+
+
+def _diagnostic_server(package: Path) -> RunningServer:
+    return _start(model=str(package), diagnostic=True)
+
+
+def test_diagnostic_isolation_is_visible_to_clients(package_path: Path) -> None:
+    """Review B4: clients can never mistake diagnostic results for certified ones."""
+    running = _diagnostic_server(package_path)
+    try:
+        observation = smoke_observations(seed=0, hands=1)[0].to_dict()
+        status, body = running.request(
+            "POST", "/v1/inference/score", {"observations": [observation]}
+        )
+        assert status == 200
+        assert body["isolation"] == {"mode": "diagnostic", "certified": False}
+        public = running.request("GET", "/health", token=None)[1]
+        assert public["isolation"] == {"mode": "diagnostic", "certified": False}
+        metrics = running.request("GET", "/v1/metrics")[1]
+        assert metrics["isolation"] == {"mode": "diagnostic", "certified": False}
+    finally:
+        running.close()
+
+
+@pytest.mark.skipif(not LINUX, reason="strict certified isolation is Linux-only")
+def test_strict_isolation_is_visible_to_clients(package_path: Path) -> None:
+    running = _start(model=str(package_path), diagnostic=False)
+    try:
+        observation = smoke_observations(seed=0, hands=1)[0].to_dict()
+        status, body = running.request(
+            "POST", "/v1/inference/score", {"observations": [observation]}
+        )
+        assert status == 200
+        assert body["isolation"] == {"mode": "strict", "certified": True}
+        assert running.request("GET", "/health", token=None)[1]["isolation"] == {
+            "mode": "strict",
+            "certified": True,
+        }
+    finally:
+        running.close()
+
+
+def test_returned_errors_are_counted(server: RunningServer) -> None:
+    """Review N1: 405 and 503 are error responses and must be counted once."""
+    assert server.request("PUT", "/v1/metrics")[0] == 405
+    observation = smoke_observations(seed=0, hands=1)[0].to_dict()
+    assert server.request("POST", "/v1/inference/score", {"observations": [observation]})[0] == 503
+    metrics = server.request("GET", "/v1/metrics")[1]
+    assert metrics["errors_by_code"]["method_not_allowed"] == 1
+    assert metrics["errors_by_code"]["inference_unavailable"] == 1
+
+
+def test_concurrent_errors_are_counted_exactly_once(server: RunningServer) -> None:
+    barrier = threading.Barrier(10)
+
+    def attempt() -> None:
+        barrier.wait(timeout=20)
+        assert server.request("GET", "/v1/metrics", token=None)[0] == 401
+
+    threads = [threading.Thread(target=attempt) for _ in range(10)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=60)
+    metrics = server.request("GET", "/v1/metrics")[1]
+    assert metrics["errors_by_code"]["authentication_failed"] == 10
+    assert metrics["requests"] >= 10
+
+
+def test_metrics_registry_is_thread_safe() -> None:
+    from asso.runtime.server_metrics import MetricsRegistry
+
+    registry = MetricsRegistry()
+
+    def churn() -> None:
+        for _ in range(100):
+            registry.record_request()
+            registry.record_error("x")
+            registry.record_decision(1.0)
+
+    threads = [threading.Thread(target=churn) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=60)
+    snapshot = registry.to_dict(active_sessions=0, quota={})
+    assert snapshot["requests"] == 800
+    assert snapshot["errors_by_code"] == {"x": 800}
+    assert snapshot["decisions"]["count"] == 800
+
+
+def test_latency_window_uses_nearest_rank() -> None:
+    """Review N2: p50 of [1, 2] is 1, not the next order statistic."""
+    from asso.runtime.server_metrics import LatencyWindow
+
+    window = LatencyWindow()
+    window.add(1.0)
+    window.add(2.0)
+    stats = window.stats()
+    assert stats["p50"] == 1.0
+    assert stats["p95"] == 2.0
+    assert stats["max"] == 2.0

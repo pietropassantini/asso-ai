@@ -221,6 +221,31 @@ def test_match_text_output(capsys: pytest.CaptureFixture[str]) -> None:
     assert "winner" in out
 
 
+def test_match_text_labels_diagnostic_model(
+    package_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Review B4: text mode must show that a diagnostic model is not certified."""
+    code = main(
+        [
+            "match",
+            "--team-a",
+            str(package_path),
+            "--team-b",
+            "classic",
+            "--seed",
+            "5",
+            "--target-score",
+            "1",
+            "--diagnostic",
+        ]
+    )
+    out = capsys.readouterr().out
+    assert code == EXIT_OK
+    assert "isolation" in out
+    assert "certified=False" in out
+    assert "DIAGNOSTIC, NOT CERTIFIED" in out
+
+
 def test_match_against_a_model_package(
     package_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -317,6 +342,7 @@ def test_serve_requires_a_token(
         ["serve", "--token", "t", "--max-body-bytes", "0"],
         ["serve", "--token", "t", "--max-observations", "0"],
         ["serve", "--token", "t", "--session-ttl", "-1"],
+        ["serve", "--token", "t", "--body-timeout", "0"],
     ],
 )
 def test_serve_usage_errors(argv: list[str]) -> None:
@@ -364,10 +390,10 @@ def test_serve_subprocess_end_to_end() -> None:
             except urllib.error.HTTPError as exc:
                 return exc.code, json.loads(exc.read())
 
-        assert call("/health", signed=False) == (
-            200,
-            {"status": "ok", "version": "asso-runtime-0.1.0"},
-        )
+        status, health = call("/health", signed=False)
+        assert status == 200
+        assert health["status"] == "ok" and health["version"] == "asso-runtime-0.1.0"
+        assert health["isolation"] == {"mode": "none", "certified": False}
         assert call("/v1/metrics", signed=False)[0] == 401
         status, metrics = call("/v1/metrics")
         assert status == 200 and metrics["quota"]["max_sessions"] == 8
