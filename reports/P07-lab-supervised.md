@@ -119,6 +119,10 @@ The Linux runs are the ones that exercise the torch path (installed from
 that are skipped on Windows, so the torch trainer, the layering rules and
 the strict worker checks are all covered by CI.
 
+The follow-up docs commit `0c9d59f` (this report, step doc, backlog) also
+ran: CI run `46494439690` -> **success** in all four jobs (Quality 3.12,
+Quality 3.14, Secret scan, Dependency inventory).
+
 ## CP07 evidence
 
 ### Zero overlap between splits
