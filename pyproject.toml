@@ -14,11 +14,33 @@ keywords = ["chess", "reinforcement-learning", "python", "education"]
 dependencies = []
 
 [project.optional-dependencies]
+# P05 runtime (ADR-0007): exact pins, transitive closure included.
+runtime = [
+    "numpy==2.5.5",
+    "onnx==1.23.2",
+    "onnxruntime==1.32.0",
+    "protobuf==7.36.2",
+    "ml_dtypes==0.7.0",
+    "flatbuffers==25.12.19",
+    "packaging==26.4",
+    "typing_extensions==4.16.0",
+]
 dev = [
     "pytest==9.0.2",
     "ruff==0.15.15",
     "mypy==2.4.1",
+    "numpy==2.5.5",
+    "onnx==1.23.2",
+    "onnxruntime==1.32.0",
+    "protobuf==7.36.2",
+    "ml_dtypes==0.7.0",
+    "flatbuffers==25.12.19",
+    "packaging==26.4",
+    "typing_extensions==4.16.0",
 ]
+
+[project.scripts]
+asso = "asso.runtime.cli:main"
 
 [project.urls]
 Documentation = "docs/PRD.md"
@@ -47,6 +69,11 @@ mypy_path = "src"
 strict = true
 warn_unused_ignores = true
 warn_redundant_casts = true
+
+[[tool.mypy.overrides]]
+# onnxruntime ships no type information; it is wrapped in asso.runtime.onnx_backend.
+module = ["onnxruntime", "onnxruntime.*"]
+ignore_missing_imports = true
 
 [tool.ruff.format]
 quote-style = "double"

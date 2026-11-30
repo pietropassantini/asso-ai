@@ -1,1 +1,127 @@
-"""ASSO runtime — placeholder, implemented in step P05. No code yet (P00 bootstrap)."""
+"""ASSO runtime — ``.asso`` format, NumPy/ONNX backends, scoring and selection (P05).
+
+- :mod:`asso.runtime.archive`: hardened ``.asso`` ZIP reader/writer and the
+  strict ``manifest.json`` / ``checksums.sha256`` contract;
+- :mod:`asso.runtime.pipeline`: official encoder ``asso-canonical@0.1.0``
+  plus declarative ``encoder.json`` ops (``select``, ``affine``);
+- :mod:`asso.runtime.graph`: ONNX scoring-graph conformance;
+- :class:`NumpyBackend` (didactic reference) and :class:`OnnxBackend`
+  (official, ONNX Runtime CPU) with FP32 parity ``1e-5 abs + 1e-4 rel``;
+- :mod:`asso.runtime.scoring`: batch scoring, finiteness/shape checks,
+  argmax with first-in-canonical-order tie-break, :class:`ModelAgent`;
+- :class:`IsolatedScorer`: pickle-free subprocess worker with time budget;
+- ``asso inspect`` / ``asso validate`` (:mod:`asso.runtime.cli`).
+
+Contracts: ADR-0007. Depends on the engine/protocol/SDK, NumPy, ONNX and ONNX
+Runtime; the engine, protocol and SDK never depend on the runtime.
+"""
+
+from __future__ import annotations
+
+from .archive import (
+    AssoPackage,
+    Manifest,
+    MemberInfo,
+    build_manifest,
+    load_package,
+    pack_members,
+    parse_manifest,
+    write_package,
+)
+from .builder import mlp_model, model_bytes, random_mlp
+from .errors import (
+    ArchiveError,
+    AssoRuntimeError,
+    InferenceError,
+    ManifestError,
+    ModelError,
+    WorkerError,
+    WorkerTimeout,
+)
+from .graph import GraphInfo, check_graph, load_model
+from .limits import (
+    ALLOWED_OPS,
+    DEFAULT_LIMITS,
+    FORMAT_VERSION,
+    PARITY_ATOL,
+    PARITY_RTOL,
+    PIPELINE_VERSION,
+    RUNTIME_VERSION,
+    RuntimeLimits,
+)
+from .numpy_backend import NumpyBackend
+from .onnx_backend import OnnxBackend
+from .pipeline import AffineOp, FeaturePipeline, SelectOp, parse_pipeline, pipeline_from_ops
+from .scoring import (
+    Decision,
+    ModelAgent,
+    Scorer,
+    check_rows,
+    check_scores,
+    decide,
+    model_factory,
+    select_index,
+)
+from .validate import (
+    ParityReport,
+    ValidationReport,
+    inspect_package,
+    parity,
+    smoke_observations,
+    validate_package,
+)
+from .worker import IsolatedScorer
+
+__all__ = [
+    "ALLOWED_OPS",
+    "DEFAULT_LIMITS",
+    "FORMAT_VERSION",
+    "PARITY_ATOL",
+    "PARITY_RTOL",
+    "PIPELINE_VERSION",
+    "RUNTIME_VERSION",
+    "AffineOp",
+    "ArchiveError",
+    "AssoPackage",
+    "AssoRuntimeError",
+    "Decision",
+    "FeaturePipeline",
+    "GraphInfo",
+    "InferenceError",
+    "IsolatedScorer",
+    "Manifest",
+    "ManifestError",
+    "MemberInfo",
+    "ModelAgent",
+    "ModelError",
+    "NumpyBackend",
+    "OnnxBackend",
+    "ParityReport",
+    "RuntimeLimits",
+    "Scorer",
+    "SelectOp",
+    "ValidationReport",
+    "WorkerError",
+    "WorkerTimeout",
+    "build_manifest",
+    "check_graph",
+    "check_rows",
+    "check_scores",
+    "decide",
+    "inspect_package",
+    "load_model",
+    "load_package",
+    "mlp_model",
+    "model_bytes",
+    "model_factory",
+    "pack_members",
+    "parity",
+    "parse_manifest",
+    "parse_pipeline",
+    "pipeline_from_ops",
+    "random_mlp",
+    "select_index",
+    "smoke_observations",
+    "validate_package",
+    "write_package",
+]
