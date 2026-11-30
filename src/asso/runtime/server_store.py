@@ -79,7 +79,7 @@ class SessionStore:
         *,
         target_score: int = DEFAULT_TARGET_SCORE,
         max_hands: int = 500,
-    ) -> GameSession:
+    ) -> dict[str, Any]:
         with self._lock:
             self._reap()
             if len(self._sessions) >= self.quotas.max_sessions:
@@ -100,12 +100,13 @@ class SessionStore:
             self._sessions[session.session_id] = session
             if self.metrics is not None:
                 self.metrics.record_session_created()
-            return session
+            return session.snapshot()
 
-    def get(self, session_id: str) -> GameSession:
+    def get(self, session_id: str) -> dict[str, Any]:
+        """Return one coherent snapshot built under the store/session lock."""
         with self._lock:
             self._reap()
-            return self._get_locked(session_id)
+            return self._get_locked(session_id).snapshot()
 
     def list_sessions(self) -> list[dict[str, Any]]:
         with self._lock:
@@ -129,9 +130,7 @@ class SessionStore:
                 session.reset()
             except SessionError as exc:
                 raise _map_session_error(exc) from exc
-            info = session.info()
-            info["observation"] = session.observation()
-            return info
+            return session.snapshot()
 
     def active_sessions(self) -> int:
         with self._lock:
@@ -160,6 +159,4 @@ class SessionStore:
                 session.take_decision(action_id)
             except SessionError as exc:
                 raise _map_session_error(exc) from exc
-            info = session.info()
-            info["observation"] = session.observation()
-            return info
+            return session.snapshot()

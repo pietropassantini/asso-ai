@@ -31,8 +31,13 @@ from asso.runtime.server_store import SessionStore
 
 log = logging.getLogger(__name__)
 
-_MAX_DRAIN_BYTES = 8 * 1024 * 1024
-"""Upper bound on discarded request bytes when answering an oversize body."""
+
+class _InvalidFraming(Exception):
+    """The request framing (Content-Length) is unusable; reject before reading."""
+
+
+class _IncompleteBody(Exception):
+    """The client did not deliver the declared body (closed or timed out)."""
 
 
 class App:
@@ -61,14 +66,48 @@ class App:
         self._record_request()
         try:
             status, payload = self._route(method.upper(), path, body, headers)
-            return status, payload
         except ServerError as exc:
-            self._record_error(exc.code)
-            return exc.status, exc.to_dict()
+            status, payload = exc.status, exc.to_dict()
         except Exception as exc:
             log.error("unexpected error in %s %s: %s: %s", method, path, type(exc).__name__, exc)
-            self._record_error("internal")
-            return 500, {"error": {"code": "internal", "message": "internal server error"}}
+            status = 500
+            payload = {"error": {"code": "internal", "message": "internal server error"}}
+        if status >= 400:
+            code = str(payload.get("error", {}).get("code", "internal"))
+            self._record_error(code)
+        return status, payload
+
+    def preflight(
+        self,
+        method: str,
+        path: str,
+        headers: dict[str, str],
+        declared_length: int,
+    ) -> tuple[int, dict[str, Any]] | None:
+        """Authenticate and reject known-bad framing before any body is read.
+
+        Called by the HTTP handler *before* consuming the request body (review
+        B3): unauthenticated clients and requests above the declared body quota
+        get 401/413 immediately, without waiting for bytes that may never
+        arrive. ``None`` means the request may proceed.
+        """
+        parts = [part for part in path.split("?", 1)[0].split("/") if part]
+        try:
+            if parts != ["health"]:
+                self._check_auth(headers)
+            if declared_length > self.quotas.max_request_body_bytes:
+                raise PayloadTooLargeError(
+                    f"request body too large (limit {self.quotas.max_request_body_bytes} bytes)"
+                )
+        except ServerError as exc:
+            return self.reject(exc.status, exc.code, exc.message)
+        return None
+
+    def reject(self, status: int, code: str, message: str) -> tuple[int, dict[str, Any]]:
+        """Count and render an error produced before routing (preflight/framing)."""
+        self._record_request()
+        self._record_error(code)
+        return status, {"error": {"code": code, "message": message}}
 
     # -- metrics ──────────────────────────────────────────────────────────────
 
@@ -79,6 +118,12 @@ class App:
     def _record_error(self, code: str) -> None:
         if self.metrics is not None:
             self.metrics.record_error(code)
+
+    def _isolation(self) -> dict[str, Any]:
+        """Client-visible isolation label (strict certified, diagnostic, none)."""
+        if self.inference is None:
+            return {"mode": "none", "certified": False}
+        return dict(self.inference.isolation())
 
     # -- routing ───────────────────────────────────────────────────────────────
 
@@ -92,7 +137,11 @@ class App:
         if parts == ["health"]:
             if method != "GET":
                 return self._method_not_allowed("GET")
-            return 200, {"status": "ok", "version": RUNTIME_VERSION}
+            return 200, {
+                "status": "ok",
+                "version": RUNTIME_VERSION,
+                "isolation": self._isolation(),
+            }
 
         self._check_auth(headers)
         self._check_body_size(headers, body)
@@ -176,38 +225,33 @@ class App:
             return {
                 "active_sessions": store.active_sessions(),
                 "quota": self.quotas.to_dict(),
+                "isolation": self._isolation(),
             }
-        return metrics.to_dict(active_sessions=store.active_sessions(), quota=self.quotas.to_dict())
+        return {
+            **metrics.to_dict(active_sessions=store.active_sessions(), quota=self.quotas.to_dict()),
+            "isolation": self._isolation(),
+        }
 
     def _create_session(self, body: bytes) -> tuple[int, dict[str, Any]]:
         payload = self._parse_json(body)
         seat = self._parse_int(payload.get("seat"), "seat")
         target_score = self._optional_int(payload.get("target_score"), "target_score")
         max_hands = self._optional_int(payload.get("max_hands"), "max_hands")
-        session = self.store.create(
+        snapshot = self.store.create(
             seat=seat,
             seed=self._parse_int(payload.get("seed", 0), "seed"),
             opponents=self._parse_opponents(payload.get("opponents"), seat),
             target_score=target_score if target_score is not None else DEFAULT_TARGET_SCORE,
             max_hands=max_hands if max_hands is not None else 500,
         )
-        return 201, {
-            "session_id": session.session_id,
-            **session.info(),
-            "observation": session.observation(),
-        }
+        return 201, snapshot
 
     def _list_sessions(self) -> dict[str, Any]:
         sessions = self.store.list_sessions()
         return {"sessions": sessions, "count": len(sessions)}
 
     def _get_session(self, session_id: str) -> dict[str, Any]:
-        session = self.store.get(session_id)
-        return {
-            "session_id": session.session_id,
-            **session.info(),
-            "observation": session.observation(),
-        }
+        return self.store.get(session_id)
 
     def _destroy_session(self, session_id: str) -> dict[str, Any]:
         self.store.destroy(session_id)
@@ -263,7 +307,11 @@ class App:
         if self.metrics is not None:
             self.metrics.record_observations(len(raw_observations))
             self.metrics.record_batch_latency(elapsed_ms)
-        return 200, {"decisions": results, "count": len(results)}
+        return 200, {
+            "decisions": results,
+            "count": len(results),
+            "isolation": self._isolation(),
+        }
 
     # -- field parsing ────────────────────────────────────────────────────────
 
@@ -336,29 +384,40 @@ class _Handler(BaseHTTPRequestHandler):
     def _headers(self) -> dict[str, str]:
         return {k.lower(): v for k, v in self.headers.items()}
 
-    def _read_body(self) -> bytes:
-        """Read at most ``Content-Length`` bytes; never buffer above the body cap."""
-        app: App = self.server._app  # type: ignore[attr-defined]
-        raw = self.headers.get("Content-Length") or "0"
+    def _declared_length(self) -> int:
+        raw = self.headers.get("Content-Length")
+        if raw is None:
+            return 0
         try:
             length = int(raw)
-        except ValueError:
-            length = 0
+        except ValueError as exc:
+            raise _InvalidFraming(f"invalid Content-Length header {raw!r}") from exc
+        if length < 0:
+            raise _InvalidFraming(f"negative Content-Length {length}")
+        return length
+
+    def _read_body(self, length: int) -> bytes:
+        """Read exactly `length` bytes under a finite socket deadline.
+
+        The body was already accepted by the preflight (authenticated and at
+        or below the quota), so buffering is bounded by the quota. A silent
+        client cannot hold a handler thread forever: the connection timeout is
+        the documented ``body_timeout_s``.
+        """
         if length <= 0:
             return b""
-        cap = app.quotas.max_request_body_bytes
-        if length > cap:
-            # Drain a bounded amount of the declared payload so the client can
-            # read the 413 cleanly, then let the App reject the declared size.
-            # Nothing is buffered beyond one 64 KiB chunk.
-            remaining = min(length, _MAX_DRAIN_BYTES)
-            while remaining > 0:
-                chunk = self.rfile.read(min(65536, remaining))
-                if not chunk:
-                    break
-                remaining -= len(chunk)
-            return b""
-        return self.rfile.read(length)
+        app: App = self.server._app  # type: ignore[attr-defined]
+        self.connection.settimeout(app.quotas.body_timeout_s)
+        buffer = bytearray()
+        while len(buffer) < length:
+            try:
+                chunk = self.rfile.read(min(65536, length - len(buffer)))
+            except TimeoutError as exc:
+                raise _IncompleteBody("body deadline expired") from exc
+            if not chunk:
+                raise _IncompleteBody("connection closed before the declared body")
+            buffer += chunk
+        return bytes(buffer)
 
     def _send(self, status: int, payload: dict[str, Any]) -> None:
         body = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -379,11 +438,29 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _handle(self, method: str) -> None:
         app: App = self.server._app  # type: ignore[attr-defined]
+        path = self._path()
+        headers = self._headers()
         try:
-            body = self._read_body()
-        except Exception:
-            body = b""
-        status, payload = app.handle(method, self._path(), body, self._headers())
+            declared = self._declared_length()
+        except _InvalidFraming as exc:
+            self._send(*app.reject(400, "invalid_request", str(exc)))
+            return
+        rejection = app.preflight(method, path, headers, declared)
+        if rejection is not None:
+            self._send(*rejection)
+            return
+        try:
+            body = self._read_body(declared)
+        except _IncompleteBody as exc:
+            self._send(
+                *app.reject(
+                    408,
+                    "request_timeout",
+                    f"request body not received in time ({app.quotas.body_timeout_s} s): {exc}",
+                )
+            )
+            return
+        status, payload = app.handle(method, path, body, headers)
         self._send(status, payload)
 
     def do_GET(self) -> None:
@@ -420,6 +497,7 @@ def build_server(
     max_body_bytes: int = 1_000_000,
     max_observations: int = 32,
     session_ttl_s: float = 3600.0,
+    body_timeout_s: float = 5.0,
 ) -> ThreadingHTTPServer:
     """Build the REST server (auth, quota, sessions, metrics, optional model)."""
     quotas = Quotas(
@@ -428,6 +506,7 @@ def build_server(
         max_request_body_bytes=max_body_bytes,
         max_observations=max_observations,
         session_ttl_s=session_ttl_s,
+        body_timeout_s=body_timeout_s,
     )
     try:
         auth = ApiKeyAuth(token) if token else ApiKeyAuth.from_env()

@@ -332,6 +332,17 @@ class GameSession:
             raise SessionError("session_corrupt", 422, "no game state")
         return dict(observe(self.state, self.seat, self.history).to_dict())
 
+    def snapshot(self) -> dict[str, Any]:
+        """One coherent, detached client snapshot (info + observation).
+
+        Callers must hold the session/store lock for the whole call (review
+        B2): the info counters and the observation then describe the same
+        game state, and no mutable engine object leaks to response rendering.
+        """
+        info = self.info()
+        info["observation"] = self.observation()
+        return info
+
     def take_decision(self, action_id: str) -> None:
         if self.status != "awaiting_decision":
             raise SessionError(

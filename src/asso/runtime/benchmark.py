@@ -17,6 +17,7 @@ from typing import Any
 from .archive import load_package
 from .limits import DEFAULT_LIMITS
 from .pipeline import FeaturePipeline
+from .quantiles import nearest_rank_percentile
 from .sandbox import IsolationPolicy
 from .scoring import check_rows, check_scores
 from .validate import effective_budget, smoke_observations
@@ -30,25 +31,13 @@ NOTE = (
 )
 
 
-def percentile(values: list[float], fraction: float) -> float:
-    """Nearest-rank percentile (0 <= fraction <= 1) of a non-empty sample."""
-    if not values:
-        raise ValueError("percentile of an empty sample")
-    if not 0.0 <= fraction <= 1.0:
-        raise ValueError("fraction must be in 0..1")
-    ordered = sorted(values)
-    index = min(len(ordered) - 1, max(0, int(fraction * len(ordered))))
-    return ordered[index]
-
-
 def _stats(samples: list[float]) -> dict[str, float]:
-    ordered = sorted(samples)
     return {
-        "count": len(ordered),
-        "mean": sum(ordered) / len(ordered),
-        "p50": percentile(ordered, 0.50),
-        "p95": percentile(ordered, 0.95),
-        "max": ordered[-1],
+        "count": len(samples),
+        "mean": sum(samples) / len(samples),
+        "p50": nearest_rank_percentile(samples, 0.50),
+        "p95": nearest_rank_percentile(samples, 0.95),
+        "max": float(max(samples)),
     }
 
 

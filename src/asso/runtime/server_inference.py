@@ -76,15 +76,22 @@ class InferenceService:
     def facts(self) -> dict[str, Any]:
         return dict(self._scorer.facts)
 
+    @property
+    def isolation_mode(self) -> str:
+        """Client-visible mode: strict only when certified, never implied."""
+        return "diagnostic" if self.diagnostic or not self.certified else "strict"
+
+    def isolation(self) -> dict[str, Any]:
+        """Minimal, secret-free isolation label delivered with every result."""
+        return {"mode": self.isolation_mode, "certified": self.certified}
+
     def meta(self) -> dict[str, Any]:
         """Declared facts only (never secrets, never raw engine state)."""
         return {
             "path": self._package_path,
             "backend": "onnx",
-            "certified": self.certified,
-            "isolation_mode": (
-                "diagnostic" if self.diagnostic or not self._scorer.certified else "strict"
-            ),
+            "isolation_mode": self.isolation_mode,
+            **self.isolation(),
             "budget": self._budget.to_dict(),
             "pid": self._scorer.pid,
             "facts": self.facts,

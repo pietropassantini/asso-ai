@@ -134,6 +134,12 @@ def _parser() -> argparse.ArgumentParser:
     serve.add_argument("--max-body-bytes", type=int, default=1_000_000, help="request body cap")
     serve.add_argument("--max-observations", type=int, default=32, help="batch observations cap")
     serve.add_argument("--session-ttl", type=float, default=3600.0, help="session TTL seconds")
+    serve.add_argument(
+        "--body-timeout",
+        type=float,
+        default=5.0,
+        help="deadline (s) for an accepted request body (default 5)",
+    )
     return parser
 
 
@@ -181,7 +187,7 @@ def _print_play(report: dict[str, Any]) -> None:
     )
     print(f"digest       {report['final_digest']}")
     if report["isolation"]:
-        print(f"isolation    {json.dumps(report['isolation'], sort_keys=True)}")
+        print(f"isolation    {_isolation_text(report['isolation'])}")
 
 
 def _print_match(report: dict[str, Any]) -> None:
@@ -200,7 +206,20 @@ def _print_match(report: dict[str, Any]) -> None:
         f"{report['game_points']['team_a']} - team_b {report['game_points']['team_b']}  "
         f"winner {report['winner']}"
     )
+    if report["isolation"]:
+        print(f"isolation    {_isolation_text(report['isolation'])}")
     print(f"note {report['note']}")
+
+
+def _isolation_text(isolation: dict[str, Any]) -> str:
+    """Render per-package isolation labels, explicitly marking non-certified."""
+    parts = []
+    for path, facts in sorted(isolation.items()):
+        label = f"{path}: {facts['backend']} certified={facts['certified']}"
+        if not facts["certified"]:
+            label += " (DIAGNOSTIC, NOT CERTIFIED)"
+        parts.append(label)
+    return "; ".join(parts)
 
 
 def _print_bench(report: dict[str, Any]) -> None:
@@ -395,10 +414,11 @@ def _run_serve(args: argparse.Namespace) -> int:
         or args.max_body_bytes < 1
         or args.max_observations < 1
         or args.session_ttl < 0
+        or args.body_timeout <= 0
     ):
         print(
             "error: --max-sessions/--max-decisions/--max-body-bytes/--max-observations "
-            "must be >= 1 and --session-ttl >= 0",
+            "must be >= 1, --session-ttl >= 0 and --body-timeout > 0",
             file=sys.stderr,
         )
         return EXIT_USAGE
@@ -417,6 +437,7 @@ def _run_serve(args: argparse.Namespace) -> int:
             max_body_bytes=args.max_body_bytes,
             max_observations=args.max_observations,
             session_ttl_s=args.session_ttl,
+            body_timeout_s=args.body_timeout,
         )
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -428,7 +449,7 @@ def _run_serve(args: argparse.Namespace) -> int:
     print(
         f"limits   sessions<={args.max_sessions} decisions<={args.max_decisions} "
         f"body<={args.max_body_bytes}B observations<={args.max_observations} "
-        f"ttl={args.session_ttl}s",
+        f"ttl={args.session_ttl}s body-timeout={args.body_timeout}s",
         flush=True,
     )
     try:
