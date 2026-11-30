@@ -197,3 +197,26 @@ on fake test literals. The test commit was rewritten (`1107ce0`) with
 low-entropy fixtures, local gitleaks 8.28.0 over `6d8d1bb..HEAD` reports no
 leaks, and CI run `46423536522` on `bf13457` is success (Quality 3.12/3.14,
 Secret scan, dependency inventory).
+
+Independent review 2026-11-30 (review commit `31c9dab`, reviewed HEAD
+`eb51250`): **FAIL** — B1 the shared worker exchange could swap scores
+between concurrent requests, B2 `GET /sessions/{id}` could mix counters and
+observation from different states, B3 the HTTP body was read/drained before
+auth or declared-size rejection with no read deadline, B4 REST inference hid
+the diagnostic/non-certified mode; notes N1 (returned 405/503 absent from
+error metrics and an unsynchronized registry) and N2 (off-by-one
+nearest-rank quantiles). Rework `15d7b7c` (+ tests `7a2fdaa`): worker
+exchanges and lifecycle serialized by one re-entrant lock, detached session
+snapshots built under the store lock for every response, ingress preflight
+(auth + declared quota) before any body read with `body_timeout_s` and
+`408 request_timeout`, `isolation {mode, certified}` in `/score`, `/health`,
+`/v1/metrics` and text `match`/`play`, centralized error counting in a
+locked metrics registry, and one shared nearest-rank quantile helper.
+Regressions (+17 tests): 12 concurrent score requests each equal to their
+serialized reference (same/different candidate counts) with a one-exchange
+counter, paused-snapshot atomicity plus concurrent GET/decision coherence,
+raw-socket bounded 401/413/400/408 with an incomplete body, strict and
+diagnostic labels, exact concurrent error counts, quantile boundaries.
+Suite **711 passed / 4 platform skips**, ruff check/format and mypy (88
+files) green. Status stays **WAITING_INDEPENDENT_REVIEW** pending the
+re-check; ADR-0008 still **Proposed**.

@@ -39,10 +39,18 @@ Implementa play/match/bench/serve, sessioni e metriche, auth e quote.
 - `src/asso/runtime/server*.py` — stdlib HTTP/1.1 REST server: static bearer
   auth (`hmac.compare_digest`, `--token`/`ASSO_API_TOKEN`), quotas
   (sessions, **client-only** decisions, request body, batch observations,
-  lazy TTL), in-memory session store behind a lock, one fresh engine state
-  per session, baseline opponents spawned per hand under
-  `AgentLifetimeGuard`, deterministic reset, destroy, metrics (numbers only),
-  and isolated-model `/v1/inference/score`.
+  lazy TTL, finite body deadline), in-memory session store behind a lock,
+  one fresh engine state per session, baseline opponents spawned per hand
+  under `AgentLifetimeGuard`, deterministic reset, destroy, metrics (numbers
+  only), and isolated-model `/v1/inference/score`.
+- Rework after independent review FAIL (`docs/review/P06-cli-server.md`,
+  B1–B4/N1–N2): worker pipe exchanges serialized by one re-entrant lock in
+  `IsolatedScorer`; every response built from one detached session snapshot
+  under the store lock; HTTP preflight (auth + declared size) before any body
+  read with a finite `body_timeout_s` and `408 request_timeout`; isolation
+  mode/certification delivered in `/score`, `/health`, `/metrics` and text
+  `match`/`play`; all returned errors counted once in a locked metrics
+  registry; shared nearest-rank quantiles (`runtime/quantiles.py`).
 - `src/asso/runtime/errors.py` — `ModelLoadError` and
   `InvalidObservationError` are runtime errors (fail closed, mapped to
   `1`/`400`).
@@ -65,7 +73,23 @@ Implementa play/match/bench/serve, sessioni e metriche, auth e quote.
       `AgentLifetimeGuard`, and parallel creates respect the session quota.
 - [x] CP06 — errori documentati: stable `{"error": {code, message}}` envelope
       and status table in ADR-0008, exercised by positive/negative tests
-      (400/401/404/405/409/413/422/429/502/503), plus CLI exit codes.
+      (400/401/404/405/408/409/413/422/429/502/503), plus CLI exit codes.
+- [x] Review B1 — concurrent inference: each response equals its serialized
+      reference (same and different candidate counts); deterministic
+      regression asserts at most one in-flight worker exchange.
+- [x] Review B2 — atomic snapshots: deterministic pause test proves a
+      decision blocks while a snapshot is being built; concurrent
+      GET/decision stress keeps counters, history, move number, legal actions
+      and observation coherent.
+- [x] Review B3 — raw-socket preflight: unauthenticated and declared-oversize
+      requests get bounded 401/413 without a body; an incomplete accepted
+      body gets a bounded 408 (`body_timeout_s`); invalid framing is 400.
+- [x] Review B4 — diagnostic/strict labels visible in `/score`, `/health`,
+      `/v1/metrics` and text `match`/`play`; strict-only assertion runs on
+      Linux.
+- [x] Review N1/N2 — returned 405/503 counted once, registry locked, exact
+      concurrent counts; nearest-rank quantiles shared by bench and metrics
+      with boundary tests.
 - [x] No scope drift: only `src/asso/runtime/` (CLI/play/bench/server),
       tests, P06 docs/report/backlog and a README usage section. No
       `asso.bench`/`asso.lab`/`asso.arena` code (P10/P11).
@@ -82,8 +106,16 @@ Implementa play/match/bench/serve, sessioni e metriche, auth e quote.
 
 ## Review
 
+- Independent review (`docs/review/P06-cli-server.md`, review commit
+  `31c9dab`, reviewed HEAD `eb51250`): **FAIL** — B1 concurrent worker
+  exchange could swap scores, B2 non-atomic session snapshots, B3 body read
+  before auth/declared-size rejection without a deadline, B4 REST inference
+  hid the diagnostic mode; notes N1 (returned 405/503 not counted, unlocked
+  registry) and N2 (off-by-one nearest-rank quantiles).
+- Rework `15d7b7c` + tests `7a2fdaa` addresses all six with deterministic
+  regressions (see `reports/P06-cli-server.md`). Re-check pending.
 - ADR-0008 is **Proposed**: needs independent review PASS **and** human
   sign-off (stdlib-only server, static bearer token, in-memory sessions,
-  baseline-only opponents, defaults/quotas).
+  baseline-only opponents, defaults/quotas/body deadline).
 - The implementer does not self-approve. Status stays
   `WAITING_INDEPENDENT_REVIEW`; no merge to `main`.

@@ -80,16 +80,37 @@ are JSON with sorted keys; every error is
 | `DELETE /v1/sessions/{id}` | yes | `200` | destroy (later access is `404`) |
 | `POST /v1/sessions/{id}/decision` | yes | `200` | client action (`action_id`, canonical id) |
 | `POST /v1/sessions/{id}/reset` | yes | `200` | deterministic restart from the same seed |
-| `POST /v1/inference/score` | yes | `200` | score 1..`max_observations` protocol observations |
+| `POST /v1/inference/score` | yes | `200` | score 1..`max_observations` protocol observations; the response always carries `isolation` |
+
+Every `/v1/inference/score` response (and `/health`, `/v1/metrics`) includes
+`"isolation": {"mode": "strict" | "diagnostic" | "none", "certified": bool}`.
+The mode is derived from the loaded package and the policy actually enforced:
+`strict` only when the P05 worker reports every strict fact, `diagnostic`
+whenever certification is not established (including `--diagnostic`), `none`
+when no model is configured. A diagnostic result is therefore never mistaken
+for a certified one by a REST client (review B4).
 
 Status codes: `200/201` success, `400 invalid_request` (malformed JSON,
-missing/invalid field, unparseable observation), `401
-authentication_failed`, `404 not_found` (unknown endpoint or session),
-`405 method_not_allowed`, `409 conflict` (decision on a finished session),
-`413 payload_too_large`, `422 illegal_action` (illegal/malformed action,
-failed hand or opponent agent failure), `429 quota_exceeded`, `502
+missing/invalid field, unparseable observation, invalid `Content-Length`),
+`401 authentication_failed`, `404 not_found` (unknown endpoint or session),
+`405 method_not_allowed`, `408 request_timeout` (an accepted body did not
+arrive within `body_timeout_s`), `409 conflict` (decision on a finished
+session), `413 payload_too_large`, `422 illegal_action` (illegal/malformed
+action, failed hand or opponent agent failure), `429 quota_exceeded`, `502
 inference_failed` (worker/model failure), `503 inference_unavailable` (no
 model configured).
+
+**Ingress order (review B3).** For every request the handler first parses
+`Content-Length` (invalid/negative → immediate `400`) and then runs
+`App.preflight`: authentication for everything except `GET /health`, and the
+declared-size quota. These rejections (`401`/`413`) are sent **before any
+body byte is read**, so a client that declares a body but never sends it
+cannot hold a handler thread. Only an accepted body is read, exactly
+`Content-Length` bytes, under the finite `body_timeout_s` socket deadline;
+a closed or expired body yields `408 request_timeout`. The declared length
+was already bounded by `max_request_body_bytes`, so the read buffer is
+bounded too. All returned `4xx`/`5xx` responses, including `405` and `503`,
+are counted once in `errors_by_code` (review N1).
 
 Auth: one static bearer token from `--token` or `ASSO_API_TOKEN`; the server
 refuses to start without it. Comparison is `hmac.compare_digest` over the raw
@@ -100,13 +121,20 @@ returned. There is no CORS and no TLS: deployments terminate TLS in front of
 Quotas (all configurable, validated at startup): `max_sessions`,
 `max_decisions` **per session and counting only the client's decisions**
 (opponent autoplay never consumes a client quota), `max_request_body_bytes`
-(declared `Content-Length` and buffered bytes; at most 8 MiB of an oversize
-body is drained without buffering to return a clean `413`), `max_observations`
-per `/score` call, and a lazy per-session TTL. Quota violations are explicit
-`429`/`413`, never a silent fallback.
+(enforced on the declared `Content-Length` before reading; the body itself is
+never buffered above it), `max_observations` per `/score` call,
+`session_ttl_s` (lazy) and `body_timeout_s` (default 5 s, `--body-timeout`).
+Quota and deadline violations are explicit `429`/`413`/`408`, never a silent
+fallback.
 
 Sessions: one `GameSession` per client seat holds the engine state, the
-public history and the match; the store is in memory behind a lock. The
+public history and the match; the store is in memory behind a lock.
+**Every response is built from one detached snapshot under that lock**
+(review B2): counters, legal actions and the observation of a `GET`, `create`,
+`reset` or `decision` always describe the same game state. A mutable session
+object is never handed to response rendering, so a concurrent decision can
+only be observed entirely before or entirely after a snapshot, never mixed.
+The
 client's seat is played only through `/decision`; the other three seats are
 baseline agents created fresh per hand under the session's
 `AgentLifetimeGuard`. There is no shared game, agent or RNG object between
@@ -119,10 +147,21 @@ it **only** in the P05 `IsolatedScorer` (strict policy by default);
 `--diagnostic` is explicit and never certified. Scoring uses the official
 pipeline and argmax with the P05 tie-break; a worker failure is `502`, a bad
 observation is `400`, and there is never a fallback action.
+**The shared worker pipe is serialized by one re-entrant lock in
+`IsolatedScorer`** covering the complete send+receive exchange and lifecycle
+operations (review B1). Concurrent HTTP handlers therefore cannot consume
+another request's reply or interleave frames: each response carries the
+scores of its own observation. The P05 deadlines remain unchanged and a
+timeout still kills the worker (no silent restart).
 
 Metrics are numbers only (request/error counters, session counters, decision
-and batch latency p50/p95/max, observations scored, active sessions, quota) —
-no scores, hands, seeds or tokens.
+and batch latency p50/p95/max, observations scored, active sessions, quota,
+isolation mode) — no scores, hands, seeds or tokens. Registry mutations and
+snapshots are protected by one lock (review N1). Quantiles use the shared
+**nearest-rank** convention `ceil(p * n) - 1` (clamped) in
+`asso.runtime.quantiles`, used by both the bench and the metrics window
+(review N2): `[1, 2]` at p50 is `1`, `1..20` at p95 is `19`. Timing reports
+remain descriptive only.
 
 ## Consequences
 
@@ -138,6 +177,22 @@ no scores, hands, seeds or tokens.
   decisions are enforced per model call by the P05 worker budget.
 - `play`/`match`/`bench` are teaching tools; only P10 defines the official
   paired statistical protocol and P11 the tournament scheduler.
+- Text-mode `match`/`play` print the same isolation/certification label as
+  the JSON report and the REST responses, so a diagnostic run is visibly
+  "NOT CERTIFIED" everywhere it can be consumed.
+
+## Review rework (P06 independent review FAIL)
+
+The first independent review (`31c9dab`, HEAD `eb51250`) reported B1
+(concurrent worker exchange could swap scores), B2 (non-atomic session
+snapshots), B3 (body read before auth/size rejection, no read deadline) and
+B4 (REST inference hid the diagnostic mode), plus N1 (returned `405`/`503`
+not counted, unsynchronized registry) and N2 (off-by-one quantiles). The
+decisions above — worker serialization, locked snapshots, ingress preflight
+with `body_timeout_s`/`408`, client-visible isolation labels, centralized
+error counting with a locked registry, and the shared nearest-rank helper —
+are the corrections, each with deterministic regressions (see
+`reports/P06-cli-server.md`).
 
 ## Alternatives considered
 
