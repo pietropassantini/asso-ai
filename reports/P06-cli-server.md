@@ -84,7 +84,7 @@ deadline → `408`, elapsed < 1.5 s, zero sessions, counter
 |---|---|
 | `.venv/Scripts/python -m pip check` | No broken requirements found. |
 | `.venv/Scripts/python -m pip freeze --exclude-editable` | exact pins from `pyproject.toml` (numpy 2.5.5, onnx 1.23.2, onnxruntime 1.32.0, protobuf 7.36.2, ml_dtypes 0.7.0, flatbuffers 25.12.19, packaging 26.4, typing_extensions 4.16.0, pytest 9.0.2, ruff 0.15.15, mypy 2.4.1) — unchanged by P06 |
-| `.venv/Scripts/python -m pytest` | **719 passed, 4 skipped in 204.31 s** (`PYTEST_EXIT=0`); skips are the two inherited POSIX-only P05 cases, P06's non-Linux strict-bench case and the Linux-only strict REST isolation check |
+| `.venv/Scripts/python -m pytest` | **719 passed, 4 skipped in 208.90 s** (`PYTEST_EXIT=0`); skips are the two inherited POSIX-only P05 cases, P06's non-Linux strict-bench case and the Linux-only strict REST isolation check |
 | `.venv/Scripts/python -m pytest tests/test_runtime_server.py` | **56 passed** |
 | `.venv/Scripts/python -m pytest tests/test_runtime_cli_games.py` | **39 passed** |
 | `.venv/Scripts/python -m pytest tests/test_runtime_quantiles.py` | **3 passed** |
@@ -141,7 +141,7 @@ second).
 
 ## File hashes (SHA-256 of the submitted sources)
 
-Hashes are SHA-256 of the **committed blobs** (code `68b63c3`/`aa1d625`,
+Hashes are SHA-256 of the **committed blobs** (code `68b63c3`/`aa1d625`/`755021e`,
 tests `1107ce0`/`7a2fdaa`/`f8a84d0`); the Windows working tree keeps CRLF
 line endings, so on-disk hashes differ only by line-ending normalisation.
 
@@ -150,7 +150,7 @@ f1c0304c32e501d6d52070b43749ee8dd26229336a1fe67db77d6227267a7498  src/asso/runti
 526bbaf43415687962fe9822f3a8d0e22aa71a4b00cd25edb4475e7603153127  src/asso/runtime/play.py
 ca6405110c3a5721ac2e09955dc3bda97750b58baaeeea7d6519c49e2a9916a9  src/asso/runtime/benchmark.py
 ce1904a4aa612532f3556742f87e056545dc9c5923c6982d1c185232d9af885a  src/asso/runtime/quantiles.py
-84144138f21d35282654cdc0ad2bb177d1714d4658bc6dbd76ae8405b73c3c65  src/asso/runtime/server.py
+96a21756830abbe0bde565195abe263d9ef7727ccb784baa16f460c929294b25  src/asso/runtime/server.py
 0265b6e0b68594a93af7f8004767fe07d727cdb4e126f435f155e9c337a68021  src/asso/runtime/server_auth.py
 c165ba3b7ae62128d5b1bdf7a20bc4df36891144b74ed61c00431c35fd3730ae  src/asso/runtime/server_errors.py
 c76d5ff79858a0c9adb2bcf752344d8fc194dcf31731e0178833b8c4903ca206  src/asso/runtime/server_inference.py
