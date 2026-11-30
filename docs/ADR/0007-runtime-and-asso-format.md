@@ -1,8 +1,10 @@
 # ADR-0007 — Runtime, `.asso` format, backends and isolation
 
-Status: Proposed (P05; independent review FAIL B1–B4 reworked in `970cfdf`; requires
-re-check PASS and human sign-off)
-Date: 2026-11-30 (reworked)
+Status: Accepted (independent re-check PASS on `81ee40a` / submitted HEAD
+`ab55189`, human sign-off 2026-11-30: "Ok review pass e ADR-0007 approvato";
+Linux-only strict isolation, measured-baseline-plus-model memory semantics,
+static-cost thresholds and the NumPy reference time multiplier accepted)
+Date: 2026-11-30 (reworked and accepted)
 
 ## Context
 
@@ -174,5 +176,16 @@ customisation to this step.
   not enforced, IPC deadline excluded send/receive; B3 `model.onnx<NUL>junk`
   accepted; B4 Python-only socket denial, ORT telemetry not disabled;
   notes N1 (stale CI wording) and N2 (worker directory cleanup). The rework
-  `970cfdf` records the decisions above; status stays Proposed until the
-  re-check PASS and human sign-off.
+  `970cfdf` records the decisions above.
+- **Re-check (2026-11-30): FAIL on thread scope** — seccomp and affinity
+  were per-thread and missed the NumPy/ORT import-time threads. The rework
+  `81ee40a` installs the filter with `SECCOMP_FILTER_FLAG_TSYNC`, pins and
+  verifies every thread, and adds `thread_group_synchronized` as a strict
+  fact.
+- **Final independent review (2026-11-30, submitted HEAD `ab55189`): PASS** —
+  B1–B4 and N1/N2 resolved within the documented containment scope; full
+  suite 623 passed / 2 platform skips, exact-HEAD CI green.
+- **Human sign-off 2026-11-30 ("Ok review pass e ADR-0007 approvato")**:
+  ADR-0007 **Accepted**, P05 **APPROVED**, merge `p05-runtime` → `main`,
+  including the Linux-only strict-support and budget/memory/multiplier
+  decisions above.

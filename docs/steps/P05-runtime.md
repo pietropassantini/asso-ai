@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P05 |
 | Title | Runtime e formato |
-| Status | WAITING_INDEPENDENT_REVIEW (re-check after review FAIL; reworks `970cfdf`, thread-group TSYNC fix) |
+| Status | APPROVED (independent review PASS at `ab55189` / code `81ee40a`; human sign-off 2026-11-30; merged into `main`) |
 | Depends on | P03 (APPROVED; merged into `main`, ADR-0005 accepted) |
 | PRD section | docs/PRD.md §4 P05 |
 | Branch | `p05-runtime` |
@@ -36,7 +36,7 @@ validazione, CLI inspect/validate.
   mypy override for untyped `onnxruntime`.
 - Tests: `tests/test_runtime_{archive,graph,backends,pipeline,agent,worker,cli,layering}.py`
   and `tests/runtime_support.py` (199 tests + 1 POSIX-only).
-- ADR-0007 (Proposed).
+- ADR-0007 (Accepted 2026-11-30).
 
 ## Acceptance / checkpoint
 
@@ -92,3 +92,10 @@ validazione, CLI inspect/validate.
 - Human sign-off required for ADR-0007 (format, tolerance, tie-break,
   budgets, isolation) **and** for the platform scope: certified isolation is
   Linux-only; Windows/macOS run diagnostic mode only.
+- Final independent review (2026-11-30, submitted HEAD `ab55189`, code
+  `81ee40a`): **PASS** — B1–B4 and N1/N2 resolved; suite 623 passed / 2
+  platform skips, exact-HEAD CI green; no implementation change made by the
+  reviewer.
+- **Human sign-off 2026-11-30 ("Ok review pass e ADR-0007 approvato"):**
+  ADR-0007 **Accepted**, P05 **APPROVED**, merge `p05-runtime` → `main`
+  (merge commit recorded in the backlog/report with its CI run).

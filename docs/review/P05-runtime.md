@@ -489,15 +489,23 @@ Repeated independent adversarial probes against this revision:
 
 - [x] B1–B4 and N1/N2 corrected and independently verified.
 - [x] Independent review PASS on the implementation submitted at `ab55189`.
-- [ ] Human sign-off on ADR-0007: Linux-only strict support,
+- [x] Human sign-off on ADR-0007: Linux-only strict support,
   measured-baseline-plus-model memory semantics, static-cost thresholds
   and NumPy reference time multiplier.
-- [ ] P05 APPROVED, followed by merge only after the human gate.
+- [x] P05 APPROVED, followed by merge after the human gate.
 
 No implementation change, ADR acceptance, P05 approval or merge was
-performed by this review. ADR-0007 remains Proposed; the independent
-technical review is now PASS. Historical gates above describe their own
-reviewed revisions and are superseded by this final gate.
+performed by this review. The independent technical review is PASS;
+ADR-0007 remained Proposed pending the human gate. Historical gates above
+describe their own reviewed revisions and are superseded by this final gate.
+
+### Gate closure (recorded by the implementer, not a reviewer statement)
+
+The independent review above is **PASS** and needs no further code change.
+**Human sign-off 2026-11-30 ("Ok review pass e ADR-0007 approvato"):**
+ADR-0007 **Accepted**, P05 **APPROVED**, merge `p05-runtime` → `main`
+(Linux-only strict support, memory semantics, static-cost thresholds and
+the NumPy reference time multiplier approved with the contract).
 
 ## Original reproducible independent probes
 

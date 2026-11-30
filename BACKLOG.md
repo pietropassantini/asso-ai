@@ -11,7 +11,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P02 | Engine | CP02 | 01 | APPROVED |
 | P03 | Protocol e SDK | CP03 | 02 | APPROVED |
 | P04 | Baseline | CP04 | 03 | APPROVED |
-| P05 | Runtime e formato | CP05 | 03 | WAITING_INDEPENDENT_REVIEW |
+| P05 | Runtime e formato | CP05 | 03 | APPROVED |
 | P06 | CLI e server | CP06 | 04, 05 | TODO |
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | TODO |
 | P08 | Reinforcement learning | CP08 | 07 | TODO |
@@ -157,5 +157,13 @@ synchronize), affinity pinned on every existing thread and verified from
 probe re-inspection after initialization, regressions for the reviewer's
 waiting-thread reproduction and a parent-side /proc audit of real NumPy
 and ONNX workers. Suite 622 / 3 (Windows), 623 / 2 (Linux WSL, strict,
-TSYNC verified). Status **WAITING_INDEPENDENT_REVIEW**; no self-approval,
-no merge.
+TSYNC verified).
+Final independent review 2026-11-30 (submitted HEAD `ab55189`, code
+`81ee40a`): **PASS** — B1–B4 and N1/N2 resolved within the documented
+containment scope; suite 623 passed / 2 platform skips, exact-HEAD CI
+`46384231094` success.
+**Human sign-off 2026-11-30 ("Ok review pass e ADR-0007 approvato"):**
+ADR-0007 **Accepted** (Linux-only strict support, measured-baseline-plus-
+model memory semantics, static-cost thresholds and the NumPy reference
+time multiplier approved), P05 **APPROVED**; merge `p05-runtime` → `main`
+(merge commit and its CI recorded below).

@@ -10,12 +10,14 @@ Implementer: Claude Code agent (P05)
 Date: 2026-11-30
 Format: `asso-format-0.1.0` · Runtime: `asso-runtime-0.1.0` · Pipeline: `asso-pipeline-0.1.0` · Encoder: `asso-canonical@0.1.0` · Rules: `scopone-0.1.0` · Protocol: `asso-protocol-0.1.0`
 
-**Status: WAITING_INDEPENDENT_REVIEW (re-check after the thread-group
-rework).** This report records evidence; PASS belongs to the independent
-reviewer and approval to the human gate. ADR-0007 is **Proposed**: it
-freezes the `.asso` format, the tolerance, the tie-break, the budgets and
-the isolation contract — including the platform scope decision below — so
-it needs human sign-off.
+**Status: APPROVED — DONE after merge.** Independent review **PASS** at
+submitted HEAD `ab55189` / implementation `81ee40a` (B1–B4 and N1/N2
+resolved; 623 passed / 2 platform skips on Linux, exact-HEAD CI green).
+**Human sign-off 2026-11-30 ("Ok review pass e ADR-0007 approvato"):**
+ADR-0007 **Accepted** — `.asso` format, tolerance, tie-break, budgets and
+the isolation contract, including the Linux-only strict-support platform
+scope decision captured under Limits, are approved. Merge of `p05-runtime`
+into `main`: see the merge/CI record below.
 
 ## Context
 
