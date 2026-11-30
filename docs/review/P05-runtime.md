@@ -1,12 +1,12 @@
 # Independent review — P05 (Runtime e formato)
 
-**Latest re-check (2026-11-30, HEAD `7ec9af8`, implementation `970cfdf`): FAIL.**
-B1 and B3 are resolved. B2's manifest budgets, memory containment and IPC
-deadlines are fixed, but its one-core fact is still only true for the main
-thread. B4's telemetry and native filtering work on the main thread only:
-pre-existing worker threads do not receive the filter or CPU affinity.
-Full suite: 620 passed, 2 expected platform skips; exact-HEAD CI green.
-See the re-check below. Original findings/probes are historical evidence.
+**Latest re-check (2026-11-30, HEAD `ab55189`, implementation `81ee40a`): PASS.**
+B1–B4 and N1/N2 are resolved within P05's documented containment scope.
+Seccomp TSYNC and CPU affinity now cover all worker threads, including
+threads created before containment. Independent regression probes and the
+full suite pass: **623 passed, 2 expected platform skips**; exact-HEAD CI green.
+ADR-0007 remains Proposed and needs human sign-off before approval/merge.
+Earlier FAIL verdicts and probes below are historical evidence.
 
 | Field | Value |
 |---|---|
@@ -411,6 +411,93 @@ PY
 
 No implementation change, ADR acceptance, approval or merge was performed.
 P05 remains WAITING_INDEPENDENT_REVIEW; ADR-0007 remains Proposed.
+
+## Final re-check — implementation `81ee40a`, submitted HEAD `ab55189` (2026-11-30)
+
+| Field | Value |
+|---|---|
+| Reviewer | Codex, independent reviewer; no implementation changes authored |
+| Implementation | `81ee40a6236600c3723e143d281eb5d5ee83ae78` |
+| Submitted HEAD | `ab55189d07c52d9bc8e6d28e5da32f541f5364fd` |
+| Verdict | **PASS — no remaining blocking findings in the reviewed P05 scope** |
+
+### Independent verification
+
+| Check (Linux, Python 3.12.14, pinned tools) | Result |
+|---|---|
+| `.venv/bin/python -m pytest` | **623 passed, 2 skipped in 69.30s** |
+| `.venv/bin/python -m ruff check .` | All checks passed! |
+| `.venv/bin/python -m ruff format --check .` | 74 files already formatted |
+| `.venv/bin/python -m mypy` | Success: no issues found in 74 source files |
+| `.venv/bin/python -m pip check` | No broken requirements found |
+| `git diff --check 9517263..HEAD` | Clean |
+| Report Git blob identities at `81ee40a` | **14/14 match** |
+
+The two skipped tests concern strict-mode rejection on non-Linux platforms;
+they are intentionally skipped on this Linux host. Reviewed all eight
+changed paths since the previous independent review `9517263`, including
+implementation, added regressions and updated ADR/step/report/backlog.
+
+Exact submitted-HEAD CI was independently checked through the GitHub API:
+[run 46384231094](https://github.com/pietropassantini/asso-ai/actions/runs/46384231094),
+SHA `ab55189d07c52d9bc8e6d28e5da32f541f5364fd`, success. Quality Python
+3.12, Quality Python 3.14, Secret scan and Dependency inventory succeeded;
+all inspected steps succeeded.
+
+### Closure of the remaining thread gap
+
+- `_install_seccomp` now calls `seccomp(2)` with
+  `SECCOMP_FILTER_FLAG_TSYNC`, after `PR_SET_NO_NEW_PRIVS`. A nonzero
+  installation/synchronization result raises `IsolationUnavailable`;
+  strict initialization cannot claim success after that failure.
+- CPU affinity is applied per existing TID, retried and checked through
+  `/proc/.../task/*/status`. Subsequent threads inherit their creator's
+  filter and CPU mask. Strict worker facts now require
+  `thread_group_synchronized` as well as native network denial and memory
+  enforcement.
+- Repeated the independent controlled pre-existing-thread probe. It now
+  reports **native AF_INET socket creation denied, errno 13** on that
+  thread; the previous revision allowed it. The probe creates no external
+  connection and sends no data.
+- Independently inspected the real ONNX worker from the parent using a
+  direct `/proc` parser: **all 10 threads** reported the same filter count
+  (`2`, including the host's existing filter) and CPU mask (`0`). The
+  former result was one contained thread and nine uncontained threads.
+- Added regression tests exercise native socket denial on the main,
+  pre-existing and newly created threads, and inspect both NumPy and ONNX
+  worker thread groups after scoring. All execute and pass on this host.
+
+These checks establish the reviewed thread-wide containment correction;
+they do not claim a general-purpose container or isolation against every
+possible native runtime vulnerability. The documented Linux syscall
+boundary, memory semantics and diagnostic-only behavior elsewhere remain
+part of ADR-0007's explicit contract.
+
+### Earlier corrections retained
+
+Repeated independent adversarial probes against this revision:
+
+| Finding | Result |
+|---|---|
+| B1 — caller-side untrusted parity | Benign package validates with caller backend constructors replaced by failure sentinels; parity remains in contained workers. Expansion graph rejected statically (estimated peak 26,491,362,493,444 bytes at N=4096). |
+| B2 — budgets, memory, deadlines, affinity | Manifest 50 ms / 128 MiB propagated; worker cap equals measured import baseline plus 128 MiB. Bounded dynamic expansion fails inside the worker; parent survives. Thread-wide affinity now verified. Deadline regression tests pass. |
+| B3 — ZIP NUL-name bypass | Raw `model.onnx\x00junk` entry rejected with `ArchiveError`. |
+| B4 — native no-network boundary | Native denial synchronized across the thread group; telemetry disabled; strict initialization fails closed if required containment is unavailable. |
+| N1/N2 — evidence and cleanup | Exact-HEAD CI green and report blobs match; failed dynamic worker workdir removed. |
+
+### Final review / merge gate
+
+- [x] B1–B4 and N1/N2 corrected and independently verified.
+- [x] Independent review PASS on the implementation submitted at `ab55189`.
+- [ ] Human sign-off on ADR-0007: Linux-only strict support,
+  measured-baseline-plus-model memory semantics, static-cost thresholds
+  and NumPy reference time multiplier.
+- [ ] P05 APPROVED, followed by merge only after the human gate.
+
+No implementation change, ADR acceptance, P05 approval or merge was
+performed by this review. ADR-0007 remains Proposed; the independent
+technical review is now PASS. Historical gates above describe their own
+reviewed revisions and are superseded by this final gate.
 
 ## Original reproducible independent probes
 
