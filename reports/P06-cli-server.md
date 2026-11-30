@@ -177,12 +177,15 @@ nothing. A first pushed revision failed the CI `gitleaks` job with two
 (`p06-fixture-…`); the test commit was rewritten to the low-entropy value and
 the branch re-pushed. Local gitleaks 8.28.0 on `6d8d1bb..HEAD` (8 commits,
 rework included) reports **no leaks found**.
-CI note: the rework could not be pushed from this environment
-(`git push` → `could not read Username for 'https://github.com'`; the
-credential manager needs an interactive session). The rework commits are
-local (`15d7b7c`, `7a2fdaa`, docs) and the previous exact-HEAD run
-`46423995555` covered only the pre-rework HEAD. **The operator must push
-`p06-cli-server` and record the rework CI run** before the re-check gate.
+CI history: the first rework (`15d7b7c`/`7a2fdaa`, HEAD `5b2df4a`) was
+pushed by the operator and its exact-HEAD CI run `46444664616` is green
+(Quality 3.12/3.14, Secret scan, Dependency inventory), as verified in the
+re-check. The second rework for total body time (`aa1d625`/`f8a84d0`, docs
+`06a609b`) is committed locally but **could not be pushed from this
+environment** (`git push` → `could not read Username for
+'https://github.com'`; the credential manager needs an interactive session).
+**The operator must push `p06-cli-server` and record the new CI run** before
+the next re-check gate.
 
 ## Limits and residual risks (for the reviewer)
 

@@ -242,4 +242,7 @@ sessions and a counted error, health-body bound, four configuration cases and
 two CLI configuration cases. Suite **719 passed / 4 platform skips**, ruff
 check/format and mypy (88 files) green. Status stays
 **WAITING_INDEPENDENT_REVIEW** pending the next re-check; ADR-0008 still
-**Proposed**.
+**Proposed**. CI: the first rework's exact-HEAD run `46444664616` on
+`5b2df4a` is green; the second rework (`aa1d625`, tests `f8a84d0`, docs
+`06a609b`) is local only (`git push` needs interactive credentials), so the
+operator must push and record the new run before the re-check.
