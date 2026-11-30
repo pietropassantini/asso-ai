@@ -12,7 +12,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P03 | Protocol e SDK | CP03 | 02 | APPROVED |
 | P04 | Baseline | CP04 | 03 | APPROVED |
 | P05 | Runtime e formato | CP05 | 03 | APPROVED |
-| P06 | CLI e server | CP06 | 04, 05 | TODO |
+| P06 | CLI e server | CP06 | 04, 05 | WAITING_INDEPENDENT_REVIEW |
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | TODO |
 | P08 | Reinforcement learning | CP08 | 07 | TODO |
 | P09 | Self-play e cooperazione | CP09 | 08 | TODO |
@@ -169,3 +169,30 @@ time multiplier approved), P05 **APPROVED**; merge `p05-runtime` → `main`.
 Merge 2026-11-30: `p05-runtime` → `main` merge commit `262c0ba`; CI run
 `46387677830` on the merge commit success (Quality 3.12/3.14, secret scan,
 dependency inventory). P05 **APPROVED/DONE**; ADR-0007 **Accepted**.
+
+Note P06 (2026-11-30): CLI and REST server implemented on branch
+`p06-cli-server` (code commit `68b63c3`, tests commit `1107ce0`). `asso play/match/bench/serve` live in
+`asso.runtime.cli` (+ `runtime/play.py`, `runtime/benchmark.py`); `serve` is
+a stdlib `ThreadingHTTPServer` with a static bearer token
+(`--token`/`ASSO_API_TOKEN`), quotas (sessions, **client-only** decisions,
+body bytes with bounded drain, batch observations, lazy TTL), an in-memory
+session store (one fresh engine state per session, baseline opponents spawned
+per hand under `AgentLifetimeGuard`, deterministic reset/destroy), numbers
+only metrics, and isolated-model inference (P05 `IsolatedScorer`, strict by
+default, `--diagnostic` never certified). No new dependency; the console
+script stays `asso.runtime.cli:main`. CP06 evidence in
+`reports/P06-cli-server.md`: real-HTTP and subprocess end-to-end tests for
+CLI/REST, reset determinism, no cross-seat leakage/independent sessions,
+documented 400/401/404/405/409/413/422/429/502/503 errors; suite **695
+passed / 3 platform skips**, ruff check/format and mypy (86 files) green;
+suite grew by 73 tests (`tests/test_runtime_server.py` 38,
+`tests/test_runtime_cli_games.py` 35). ADR-0008 **Proposed**: stdlib-only
+server for P06 (FastAPI belongs to the P11 Arena), static deployment token,
+in-memory non-persistent sessions, baseline-only opponents, documented
+defaults/quotas — needs independent review PASS **and human sign-off**.
+Status **WAITING_INDEPENDENT_REVIEW**; no self-approval, no merge.
+CI note: the branch was pushed; Quality (3.12/3.14) and dependency inventory
+were green, but run `46422743716` failed `gitleaks` with two false positives
+on fake test literals. The test commit was rewritten (`1107ce0`) with
+low-entropy fixtures, local gitleaks 8.28.0 over `6d8d1bb..HEAD` reports no
+leaks, and the final CI run is recorded in the follow-up note.

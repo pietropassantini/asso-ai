@@ -42,6 +42,24 @@ python -m venv .venv
 .venv/Scripts/python -m mypy                         # type check (strict)
 ```
 
+## CLI and REST server (P06)
+
+```bash
+asso inspect model.asso                 # declared facts only, no inference
+asso validate model.asso --json        # parity + isolated smoke hand
+asso play --seat 1 --opponents classic # one hand, stdin for the client seat
+asso match --team-a model.asso --team-b classic --seed 1
+asso bench model.asso --observations 64  # latency only, no strength claim
+asso serve --token "$ASSO_API_TOKEN" --port 8765
+```
+
+`serve` exposes `/health` (public), `/v1/metrics`, `/v1/sessions[/{id}]`,
+`/v1/sessions/{id}/decision`, `/v1/sessions/{id}/reset` and
+`/v1/inference/score`, all behind a static bearer token with per-session and
+per-request quotas. Models run only in the P05 isolated worker (strict on
+Linux; `--diagnostic` elsewhere is never certified). Sessions live in memory:
+the Arena's persistent backend is P11. Contracts: `docs/ADR/0008-cli-and-rest-server.md`.
+
 ## License
 
 MIT for code (see `LICENSE`); Academy course materials default to CC BY 4.0
