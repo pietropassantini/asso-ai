@@ -1,11 +1,11 @@
 # Independent review — P06 (CLI e server)
 
-**Latest re-check (2026-11-30, HEAD `5b2df4a`, rework `15d7b7c`): FAIL.**
-B1, B2, B4 and N1/N2 are resolved. B3 auth/size preflight and idle-body
-rejection are fixed, but the advertised total body deadline remains
-unenforced for a continuously trickling body. Full suite: **712 passed,
-3 platform skips**; exact-HEAD CI green. See the re-check below; the
-original verdict and probes describe the earlier revision.
+**Latest re-check (2026-11-30, HEAD `bdccd43`, fixes `aa1d625` / `755021e`): PASS.**
+B1–B4 and N1/N2 are resolved within the documented P06 scope. A continuously
+trickling body now receives 408 at the total deadline, including on the
+public health path, with no session side effect. Full suite: **720 passed,
+3 platform skips**. See the final re-check below; earlier FAIL verdicts and
+probes are historical. ADR-0008 remains Proposed pending human sign-off.
 
 | Field | Value |
 |---|---|
@@ -405,6 +405,98 @@ finally:
     server.server_close()
     thread.join(timeout=3)
 ```
+
+## Final re-check — submitted HEAD `bdccd43` (2026-11-30)
+
+| Field | Value |
+|---|---|
+| Reviewer | Codex, independent reviewer; no implementation changes authored |
+| Submitted HEAD | `bdccd434e8dbf98aff636152cc654e7bb3e21cd7` |
+| Deadline fix / response-write hardening | `aa1d625` / `755021e` |
+| Regressions | `f8a84d0` |
+| Verdict | **PASS — B1–B4 and N1/N2 resolved in the reviewed scope** |
+
+### Independently repeated checks
+
+| Check (Linux, Python 3.12.14, pinned tools) | Result |
+|---|---|
+| `.venv/bin/python -m pytest` | **720 passed, 3 skipped in 101.65s** |
+| `.venv/bin/python -m ruff check .` | All checks passed! |
+| `.venv/bin/python -m ruff format --check .` | 88 files already formatted |
+| `.venv/bin/python -m mypy` | Success: no issues found in 88 source files |
+| `.venv/bin/python -m pip check` | No broken requirements found |
+| `git diff --check 82def19..HEAD` | Clean |
+| Report source SHA-256 identities | **19/19 match** |
+| Independent credential-pattern re-scan | **135 tracked files, no matches** (same bounded scan as earlier reviews) |
+
+All eight changed paths since `82def19` were inspected: the body reader,
+finite timeout/TTL validation, raw-socket and CLI regressions, and P06
+ADR/step/report/backlog. Dependencies are unchanged. The same three expected
+Linux platform skips remain; strict REST isolation and inherited P05 worker
+containment tests execute. B1/B2/B4/N1/N2 regressions remain green.
+
+### B3 closure
+
+The reader now computes one `time.monotonic()` deadline, recomputes the
+remaining budget on every partial delivery and uses `rfile.read1` so a
+buffered full-length read cannot hide continuous progress. Expired reads
+raise before routing, return `408 request_timeout` and close the connection.
+The configured response-write budget is restored on both completed and
+expired reads, avoiding the last tiny remaining read timeout during response
+serialization. Auth/declared-size preflight remains before body consumption.
+
+Independent raw-socket probes used the same 150 ms setting and one byte
+per 40 ms as the failing reproduction. Sending and reading were interleaved
+so the early response was captured rather than continuing to write after
+the server had already closed the connection:
+
+| Probe | Result |
+|---|---|
+| Authenticated POST `/v1/sessions`, 31-byte valid JSON | **408 in 0.151 s**, after 4 bytes sent; **zero sessions** |
+| Public GET `/health`, declared 12-byte body | **408 in 0.151 s**, after 4 bytes sent; zero sessions |
+| Normal complete session body after both timeouts | **201**, healthy operation retained |
+| Normal health after both timeouts | **200** |
+| Timeout metrics | Exactly **2** `request_timeout` errors |
+| Config values NaN, +Inf, -Inf, zero, negative | All **5 rejected** |
+
+The previous behavior accepted the POST after 1.247 s and health after
+0.482 s. The new deadline covers both silent and continuously progressing
+accepted bodies. Submitted raw-socket regressions also verify the empty
+session list and timeout counter; the full suite includes ingress preflight,
+concurrent exact score comparisons, atomic snapshots, isolation labels and
+quantile/metrics checks. No remaining blocking implementation finding was
+identified in this re-check.
+
+### CI evidence
+
+Exact-HEAD [run 46470326194](https://github.com/pietropassantini/asso-ai/actions/runs/46470326194),
+SHA `bdccd434e8dbf98aff636152cc654e7bb3e21cd7`, completed **success** on
+attempt 2. Quality Python 3.12/3.14 and Dependency inventory succeeded on
+the original attempt. Its Secret scan failed before scanning: the job log
+records GitHub API rate limiting during account lookup, followed by a
+missing-license gate. This was an action infrastructure failure, not a
+reported secret finding. The reviewer re-ran failed jobs through GitHub;
+the Secret scan retry succeeded and the overall run is now green. No code,
+credential, scan configuration or CI requirement was changed to obtain that
+result.
+
+The implementation report's pending-push note is stale: this review fetched
+the published `bdccd43` and checked its run. Historical FAIL gates and probe
+expectations above describe their own revisions; this final gate supersedes
+them.
+
+### Final review / merge gate
+
+- [x] B1–B4 and N1/N2 corrected and independently verified.
+- [x] Independent technical review PASS on submitted implementation `bdccd43`.
+- [ ] Human sign-off on ADR-0008: stdlib server, static deployment bearer,
+  in-memory sessions, baseline opponents, quotas and total-body deadline/error
+  contract.
+- [ ] P06 APPROVED, followed by merge only after the human gate and required CI.
+
+No implementation change, ADR acceptance, P06 approval or merge was
+performed by the reviewer. P06 remains WAITING_INDEPENDENT_REVIEW pending
+the human gate; ADR-0008 remains Proposed.
 
 ## Original reproducible independent probes
 
