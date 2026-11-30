@@ -10,7 +10,8 @@
 - :mod:`asso.runtime.scoring`: batch scoring, finiteness/shape checks,
   argmax with first-in-canonical-order tie-break, :class:`ModelAgent`;
 - :class:`IsolatedScorer`: pickle-free contained subprocess worker (seccomp
-  no-egress, memory cap, wall-clock watchdog), :class:`IsolationPolicy`;
+  no-egress synchronized across the whole thread group, memory cap,
+  wall-clock watchdog), :class:`IsolationPolicy`;
 - ``asso inspect`` / ``asso validate`` (:mod:`asso.runtime.cli`).
 
 Contracts: ADR-0007. Depends on the engine/protocol/SDK, NumPy, ONNX and ONNX

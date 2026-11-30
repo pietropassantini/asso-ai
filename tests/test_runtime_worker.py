@@ -3,14 +3,20 @@
 Review rework B1/B2/B4/N2: strict isolation (native no-egress + memory cap)
 is required by default and fails closed where unavailable; deadlines cover
 send/compute/receive; the parent owns and removes the working directory.
+Re-check rework B4/B2: the seccomp filter is synchronized across the whole
+worker thread group (TSYNC) and the one-core mask is verified on every
+thread — not only on the main one.
 """
 
 from __future__ import annotations
 
 import ast
+import json
 import os
+import subprocess
 import sys
 import tempfile
+import textwrap
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -29,7 +35,7 @@ from asso.runtime import (
     WorkerTimeout,
     model_bytes,
 )
-from asso.runtime.sandbox import seccomp_program
+from asso.runtime.sandbox import seccomp_program, thread_states
 from asso.runtime.worker import _encode
 from tests.runtime_support import (
     LINUX,
@@ -41,6 +47,7 @@ from tests.runtime_support import (
 )
 
 WORKER_SOURCE = Path(__file__).resolve().parents[1] / "src" / "asso" / "runtime" / "worker.py"
+SANDBOX_SOURCE = Path(__file__).resolve().parents[1] / "src" / "asso" / "runtime" / "sandbox.py"
 
 
 @pytest.fixture(scope="module")
@@ -103,6 +110,7 @@ def test_worker_isolation_probe(scorer: IsolatedScorer) -> None:
         assert probe["native_network_blocked"] is True  # C-level _socket, not the Python mock
         assert facts["no_exec"] is True
         assert probe["file_write_blocked"] is True
+        assert facts["thread_group_synchronized"] is True  # TSYNC: every thread, not just main
     else:
         assert not scorer.certified  # diagnostic mode: never certified
         assert facts["strict"] is False
@@ -126,6 +134,124 @@ def test_seccomp_program_shape() -> None:
         assert program[-1] == (0x06, 0, 0, 0x00050000 | 13)  # default for socket: EACCES
     with pytest.raises(IsolationUnavailable):
         seccomp_program("riscv64")
+
+
+def test_seccomp_filter_is_installed_with_thread_synchronization() -> None:
+    """Re-check B4: the filter must be installed via the seccomp(2) syscall with
+    ``SECCOMP_FILTER_FLAG_TSYNC`` for the whole thread group, never through a
+    per-thread prctl install that leaves import-time threads unprotected."""
+    source = SANDBOX_SOURCE.read_text(encoding="utf-8")
+    assert "_SECCOMP_FILTER_FLAG_TSYNC" in source
+    assert "_SYS_SECCOMP" in source
+    assert "PR_SET_SECCOMP" not in source
+    tree = ast.parse(source)
+    calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)]
+    assert any(
+        isinstance(node.func, ast.Attribute) and node.func.attr == "syscall" for node in calls
+    )
+
+
+_THREAD_PROBE_SOURCE = textwrap.dedent(
+    """
+    import json
+    import threading
+
+    import numpy  # the worker imports NumPy first: import-time threads must exist
+
+    import _socket
+    from asso.runtime.sandbox import IsolationPolicy, apply_containment
+
+    result = {}
+    ready = threading.Event()
+    go = threading.Event()
+
+
+    def native_denied():
+        try:
+            sock = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
+        except OSError:
+            return True
+        sock.close()  # no connection, packet or external request is ever made
+        return False
+
+
+    def old_thread():
+        ready.set()
+        go.wait(10)
+        result["old_thread"] = native_denied()
+
+
+    existing = threading.Thread(target=old_thread)
+    existing.start()
+    ready.wait()
+    facts = apply_containment(IsolationPolicy())
+    go.set()
+    existing.join(10)
+
+
+    def new_thread():
+        result["new_thread"] = native_denied()
+
+
+    later = threading.Thread(target=new_thread)
+    later.start()
+    later.join(10)
+    result["main_thread"] = native_denied()
+    result["thread_group_synchronized"] = facts["thread_group_synchronized"]
+    result["single_core"] = facts["single_core"]
+    print(json.dumps(result))
+    assert result["main_thread"] and result["old_thread"] and result["new_thread"]
+    assert facts["thread_group_synchronized"] and facts["single_core"]
+    """
+)
+
+
+@pytest.mark.skipif(not LINUX, reason="seccomp TSYNC is Linux-only")
+def test_containment_covers_pre_existing_and_new_threads() -> None:
+    """Re-check B4 (reviewer's reproduction): a thread that already exists when
+    containment is applied, the main thread and a thread created afterwards
+    must all be denied native AF_INET socket creation. Runs in a disposable
+    child because the seccomp filter is irreversible; nothing connects."""
+    completed = subprocess.run(
+        [sys.executable, "-c", _THREAD_PROBE_SOURCE],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert completed.returncode == 0, (completed.stdout, completed.stderr)
+    result = json.loads(completed.stdout.strip().splitlines()[-1])
+    assert result["main_thread"] is True
+    assert result["old_thread"] is True
+    assert result["new_thread"] is True
+    assert result["thread_group_synchronized"] is True
+    assert result["single_core"] is True
+
+
+@pytest.mark.skipif(not LINUX, reason="per-thread /proc states are Linux-only")
+def test_every_worker_thread_shares_the_boundary() -> None:
+    """Re-check B4/B2: every thread of an actual NumPy and ONNX worker — inspected
+    from the parent through /proc, not only the child's self-report — carries
+    the same seccomp filter stack and the one-core mask after initialization."""
+    for backend in ("numpy", "onnx"):
+        with IsolatedScorer(
+            demo_model(0), 257, backend=backend, timeout_s=10.0, policy=isolation_policy()
+        ) as worker:
+            assert worker.pid is not None
+            worker.score(np.zeros((4, 257), dtype=np.float32))  # fully initialize the backend
+            probe = worker.probe()
+            assert probe["facts"]["thread_group_synchronized"] is True
+            report = probe["thread_containment"]
+            assert report is not None
+            assert report["ok"] is True
+            assert report["threads"] >= 1
+            states = thread_states(worker.pid)
+            assert states, "no worker thread states readable from /proc"
+            counts = {count for count, _cpus in states.values()}
+            masks = {cpus for _count, cpus in states.values()}
+            assert len(counts) == 1  # every thread carries the same filter stack
+            assert len(masks) == 1
+            mask = next(iter(masks))
+            assert "-" not in mask and "," not in mask  # one CPU, worker-wide
 
 
 def test_worker_rejects_bad_rows(scorer: IsolatedScorer) -> None:

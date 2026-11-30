@@ -12,12 +12,13 @@ header><raw payload>`` over ``send_bytes``/``recv_bytes`` with a bounded
 Worker start-up, in order: scrubbed environment (OS-loader keys only),
 parent-owned empty working directory, imports (NumPy, ONNX, ONNX Runtime with
 telemetry disabled), then :func:`~asso.runtime.sandbox.apply_containment`
-(seccomp no-egress/no-exec, memory cap, no file writes, one core on Linux;
-Job object on Windows) **before the model bytes are read**, then a
-Python-level socket denial as a second layer. Under the default strict
-:class:`~asso.runtime.sandbox.IsolationPolicy` the worker fails closed when
-the platform cannot enforce native no-network and memory limits; the parent
-re-checks the reported facts.
+(seccomp no-egress/no-exec synchronized across the **whole thread group**
+with ``SECCOMP_FILTER_FLAG_TSYNC``, memory cap, no file writes, one core on
+every thread on Linux; Job object on Windows) **before the model bytes are
+read**, then a Python-level socket denial as a second layer. Under the default
+strict :class:`~asso.runtime.sandbox.IsolationPolicy` the worker fails closed
+when the platform cannot enforce native no-network and memory limits (plus a
+thread-group-synchronized filter); the parent re-checks the reported facts.
 
 Deadlines are wall-clock and cover the whole request — send, compute and the
 complete bounded receive (review B2): a watchdog timer kills the worker at
@@ -34,6 +35,7 @@ import multiprocessing
 import os
 import shutil
 import struct
+import sys
 import tempfile
 import threading
 import time
@@ -57,7 +59,11 @@ _MAX_CONTROL_REPLY: Final[int] = 1 * MIB
 _ENV_KEEP: Final[frozenset[str]] = frozenset(
     {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "LANG", "LC_ALL"}
 )
-_REQUIRED_STRICT: Final[tuple[str, ...]] = ("native_network_denied", "memory_limit")
+_REQUIRED_STRICT: Final[tuple[str, ...]] = (
+    "native_network_denied",
+    "memory_limit",
+    "thread_group_synchronized",
+)
 
 
 def _encode(header: dict[str, Any], payload: bytes = b"") -> bytes:
@@ -98,7 +104,7 @@ def _deny_python_network() -> None:
 def _probe(workdir: str, facts: dict[str, Any]) -> dict[str, Any]:
     import socket
 
-    from .sandbox import native_socket_denied
+    from .sandbox import native_socket_denied, thread_containment
 
     try:
         socket.socket()
@@ -115,6 +121,11 @@ def _probe(workdir: str, facts: dict[str, Any]) -> dict[str, Any]:
     finally:
         with contextlib.suppress(OSError):
             os.remove("probe.txt")
+    # Re-inspect the whole thread group *after* initialization: the seccomp
+    # filter (TSYNC) and the single-core mask must still cover every thread.
+    report: dict[str, Any] | None = (
+        thread_containment() if sys.platform.startswith("linux") else None
+    )
     return {
         "pid": os.getpid(),
         "cwd": os.getcwd(),
@@ -124,6 +135,7 @@ def _probe(workdir: str, facts: dict[str, Any]) -> dict[str, Any]:
         "python_network_blocked": python_blocked,
         "native_network_blocked": native_socket_denied(),
         "file_write_blocked": file_write_blocked,
+        "thread_containment": report,
         "facts": facts,
     }
 

@@ -9,22 +9,38 @@ boundary and a memory limit are in force.
 
 Linux (x86_64, aarch64):
 
-- seccomp-BPF filter (``PR_SET_NO_NEW_PRIVS`` + ``SECCOMP_MODE_FILTER``):
+- seccomp-BPF filter installed through the ``seccomp(2)`` syscall with
+  ``SECCOMP_FILTER_FLAG_TSYNC`` (after ``PR_SET_NO_NEW_PRIVS``): the filter
+  is synchronized across the **entire worker thread group**, including the
+  threads that NumPy/ONNX/ORT created at import time — a plain per-thread
+  install would leave those unprotected (review re-check B4).
   ``socket()`` for any family other than ``AF_UNIX`` and ``io_uring_setup``
-  fail with ``EACCES``; ``execve``/``execveat`` fail with ``EACCES``; the x32
-  ABI and foreign architectures kill the process. The pre-opened ``AF_UNIX``
-  pipe to the parent keeps working; no internet/netlink/packet socket can be
-  created by Python *or* native code;
+  fail with ``EACCES``; ``execve``/``execveat`` fail with ``EACCES``; the
+  x32 ABI and foreign architectures kill the process. The pre-opened
+  ``AF_UNIX`` pipe to the parent keeps working; no internet/netlink/packet
+  socket can be created by Python *or* native code, on the main thread or
+  on any worker thread. If thread synchronization cannot be established
+  the install fails and strict containment fails closed;
+- CPU affinity is pinned on **every existing thread** of the worker
+  (``sched_setaffinity`` per TID; threads created later inherit their
+  creator's mask), and the pin is verified afterwards from
+  ``/proc/<pid>/task/*/status`` — the ``single_core`` fact is only reported
+  after every thread shows the one-core mask (review re-check B2);
 - ``RLIMIT_AS`` = virtual size after imports + ``memory_mib`` (the budget is
   for the model, interpreter/ORT overhead is measured and reported);
 - ``RLIMIT_FSIZE = 0`` (``SIGXFSZ`` ignored, writes fail), optional
-  ``RLIMIT_CPU``; CPU affinity pinned to one core.
+  ``RLIMIT_CPU``.
+
+:func:`thread_states` reads the per-thread seccomp/affinity facts of any
+process (``/proc/<pid>/task/*/status``) so callers and tests can audit the
+worker's whole thread group, and :func:`apply_containment` only reports
+``thread_group_synchronized`` after verifying it.
 
 Windows: a Job object limits committed memory (private usage after imports
 + ``memory_mib``), active processes (1, so no child process) and affinity
-(one core). There is no unprivileged native no-egress primitive, so
-``strict`` fails closed; ``strict=False`` is an explicit *diagnostic* mode
-whose results are never certified. Other POSIX systems: rlimits only,
+(one core, job-wide). There is no unprivileged native no-egress primitive,
+so ``strict`` fails closed; ``strict=False`` is an explicit *diagnostic*
+mode whose results are never certified. Other POSIX systems: rlimits only,
 ``strict`` fails closed.
 """
 
@@ -74,8 +90,8 @@ class IsolationPolicy:
 # --- seccomp ---------------------------------------------------------------
 
 _PR_SET_NO_NEW_PRIVS: Final[int] = 38
-_PR_SET_SECCOMP: Final[int] = 22
-_SECCOMP_MODE_FILTER: Final[int] = 2
+_SECCOMP_SET_MODE_FILTER: Final[int] = 1
+_SECCOMP_FILTER_FLAG_TSYNC: Final[int] = 1
 _RET_ALLOW: Final[int] = 0x7FFF0000
 _RET_KILL_PROCESS: Final[int] = 0x80000000
 _RET_EACCES: Final[int] = 0x00050000 | 13
@@ -90,6 +106,9 @@ _ARCHES: Final[dict[str, tuple[int, bool, int, int, int, int]]] = {
     "x86_64": (0xC000003E, True, 41, 425, 59, 322),
     "aarch64": (0xC00000B7, False, 198, 425, 221, 281),
 }
+
+# __NR_seccomp for the seccomp(2) syscall (PR_SET_NO_NEW_PRIVS + TSYNC)
+_SYS_SECCOMP: Final[dict[str, int]] = {"x86_64": 317, "aarch64": 277}
 
 
 def seccomp_program(machine: str) -> list[tuple[int, int, int, int]]:
@@ -119,9 +138,21 @@ def seccomp_program(machine: str) -> list[tuple[int, int, int, int]]:
 
 
 def _install_seccomp() -> None:
+    """Install the BPF filter with ``SECCOMP_FILTER_FLAG_TSYNC``.
+
+    The ``seccomp(2)`` syscall (not the per-thread prctl variant) installs
+    the filter on **every thread of the worker thread group**, including the
+    threads NumPy/ONNX/ORT already created at import time; threads created
+    later inherit it. Any failure — including a kernel without TSYNC
+    support — raises :class:`IsolationUnavailable` so strict containment
+    fails closed.
+    """
     if not sys.platform.startswith("linux"):  # pragma: no cover - narrows for type checkers
         raise IsolationUnavailable("seccomp is Linux-only")
     machine = os.uname().machine
+    nr = _SYS_SECCOMP.get(machine)
+    if nr is None:
+        raise IsolationUnavailable(f"no seccomp syscall number for architecture {machine!r}")
     program = seccomp_program(machine)
     raw = b"".join(struct.pack("<HBBI", *insn) for insn in program)
     buffer = ctypes.create_string_buffer(raw, len(raw))
@@ -131,10 +162,16 @@ def _install_seccomp() -> None:
 
     fprog = _Fprog(len(program), ctypes.cast(buffer, ctypes.c_void_p))
     libc = ctypes.CDLL(None, use_errno=True)
+    libc.syscall.restype = ctypes.c_long
     if libc.prctl(_PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0:
         raise IsolationUnavailable(f"PR_SET_NO_NEW_PRIVS failed: errno {ctypes.get_errno()}")
-    if libc.prctl(_PR_SET_SECCOMP, _SECCOMP_MODE_FILTER, ctypes.byref(fprog), 0, 0) != 0:
-        raise IsolationUnavailable(f"seccomp filter rejected: errno {ctypes.get_errno()}")
+    ret = libc.syscall(
+        nr, _SECCOMP_SET_MODE_FILTER, _SECCOMP_FILTER_FLAG_TSYNC, ctypes.byref(fprog)
+    )
+    if ret != 0:
+        raise IsolationUnavailable(
+            f"seccomp filter not synchronized across the thread group: errno {ctypes.get_errno()}"
+        )
 
 
 def native_socket_denied() -> bool:
@@ -147,6 +184,100 @@ def native_socket_denied() -> bool:
         return True
     sock.close()
     return False
+
+
+# --- per-thread state (review re-check B2/B4) --------------------------------
+
+
+def thread_states(pid: int = 0) -> dict[int, tuple[int, str]]:
+    """Per-thread containment state from ``/proc`` (Linux only).
+
+    Returns ``{tid: (seccomp filter count, Cpus_allowed_list)}`` for every
+    thread of ``pid`` (0 = this process). Living threads whose status lacks
+    the fields are a hard error; threads that exit while reading are
+    skipped. Used by :func:`apply_containment` to verify the whole thread
+    group and by parents/tests to audit a worker after initialization.
+    """
+    if not sys.platform.startswith("linux"):  # pragma: no cover - narrows for type checkers
+        raise IsolationUnavailable("per-thread states are Linux-only")
+    base = f"/proc/{pid}/task" if pid else "/proc/self/task"
+    states: dict[int, tuple[int, str]] = {}
+    for entry in os.listdir(base):
+        try:
+            with open(f"{base}/{entry}/status", encoding="ascii") as handle:
+                text = handle.read()
+        except OSError:
+            continue  # the thread exited between listing and reading
+        filters: int | None = None
+        cpus: str | None = None
+        for line in text.splitlines():
+            if line.startswith("Seccomp_filters:"):
+                filters = int(line.split(":", 1)[1].strip())
+            elif line.startswith("Cpus_allowed_list:"):
+                cpus = line.split(":", 1)[1].strip()
+        if filters is None or cpus is None:
+            raise IsolationUnavailable(
+                f"thread {entry} status lacks Seccomp_filters/Cpus_allowed_list"
+            )
+        states[int(entry)] = (filters, cpus)
+    return states
+
+
+def thread_containment(pid: int = 0) -> dict[str, Any]:
+    """Re-inspect the whole thread group: same filter stack, single core.
+
+    ``ok`` is true only when every thread of the process shares one seccomp
+    filter count (TSYNC keeps the stacks equal) and exactly one CPU.
+    """
+    try:
+        states = thread_states(pid)
+    except IsolationUnavailable:
+        return {"ok": False, "threads": 0, "seccomp_filters": None, "cpus_allowed_list": None}
+    counts = sorted({count for count, _cpus in states.values()})
+    masks = sorted({cpus for _count, cpus in states.values()})
+    single = len(masks) == 1 and "-" not in masks[0] and "," not in masks[0]
+    return {
+        "ok": bool(states) and len(counts) == 1 and single,
+        "threads": len(states),
+        "seccomp_filters": counts[0] if len(counts) == 1 else None,
+        "cpus_allowed_list": masks[0] if len(masks) == 1 else None,
+    }
+
+
+def _pin_all_threads(core: int) -> None:
+    """Pin every existing thread to ``core``; new threads inherit the creator's mask.
+
+    Retries while threads come and go, then fails closed unless every thread
+    shows the single-core mask.
+    """
+    if not sys.platform.startswith("linux"):  # pragma: no cover - narrows for type checkers
+        raise IsolationUnavailable("thread pinning is Linux-only")
+    for _attempt in range(3):
+        for tid in list(thread_states()):
+            try:
+                os.sched_setaffinity(tid, {core})
+            except ProcessLookupError:
+                continue  # the thread exited; the next pass covers the rest
+        masks = {_cpus for _tid, (_count, _cpus) in thread_states().items()}
+        if masks == {str(core)}:
+            return
+    raise IsolationUnavailable(f"could not pin every thread to core {core}")
+
+
+def _verify_thread_group(core: int) -> dict[int, tuple[int, str]]:
+    """Fail closed unless every thread shares the filter stack and the one-core mask."""
+    states = thread_states()
+    if not states:
+        raise IsolationUnavailable("no thread states could be read from /proc")
+    counts = {count for count, _cpus in states.values()}
+    if len(counts) != 1:
+        raise IsolationUnavailable(
+            f"seccomp filters are not synchronized across all threads: {sorted(states.values())}"
+        )
+    masks = {cpus for _count, cpus in states.values()}
+    if masks != {str(core)}:
+        raise IsolationUnavailable(f"not every thread is pinned to core {core}: {sorted(masks)}")
+    return states
 
 
 # --- platform containment ---------------------------------------------------
@@ -162,9 +293,16 @@ def _linux(policy: IsolationPolicy, facts: dict[str, Any]) -> None:
     with open("/proc/self/statm", encoding="ascii") as handle:
         baseline = int(handle.read().split()[0]) * page
     cap = baseline + policy.memory_mib * MIB
-    cpus = sorted(os.sched_getaffinity(0))
-    os.sched_setaffinity(0, {cpus[0]})
+    # Native boundary first, for the whole thread group, then pin and verify
+    # every thread: import-time threads (NumPy/ORT) must not keep the old
+    # policy, and later threads inherit their creator's (review re-check).
+    _install_seccomp()
+    core = sorted(os.sched_getaffinity(0))[0]
+    _pin_all_threads(core)
+    states = _verify_thread_group(core)
     facts["single_core"] = True
+    facts["thread_group_synchronized"] = True
+    facts["threads"] = len(states)
     signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
     resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
     facts["no_file_writes"] = True
@@ -173,7 +311,6 @@ def _linux(policy: IsolationPolicy, facts: dict[str, Any]) -> None:
         facts["cpu_seconds"] = policy.cpu_seconds
     resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
     facts.update(memory_limit=True, baseline_bytes=baseline, memory_cap_bytes=cap)
-    _install_seccomp()
     facts["no_exec"] = True
     facts["native_network_denied"] = native_socket_denied()
 
@@ -302,6 +439,8 @@ def apply_containment(policy: IsolationPolicy) -> dict[str, Any]:
         "no_exec": False,
         "no_child_processes": False,
         "single_core": False,
+        "thread_group_synchronized": False,
+        "threads": 0,
         "cpu_seconds": None,
     }
     try:
