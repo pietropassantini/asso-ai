@@ -100,6 +100,10 @@ Ubuntu runners execute the strict path, so the TSYNC, thread-state and
 one-core `/proc` tests run there; the local WSL run above is the direct
 evidence for that path.
 
+**CI run `46383733206` on docs HEAD `4197ba9`:** success — Quality (Python
+3.12), Quality (Python 3.14), Secret scan and Dependency inventory all
+green, so the re-check evidence commit is itself verified.
+
 ## Rework after review FAIL (`970cfdf`)
 
 | finding | correction | regression tests |
