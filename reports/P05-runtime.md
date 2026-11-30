@@ -87,8 +87,12 @@ script as the first submission): 48 models × 200 observations = **53 952
 rows**, max |np−ort| **2.86e-06**, worst `|d| − (atol + rtol·|ort|)` =
 **−8.94e-06**, argmax agreement 1.0 — identical to the first submission.
 
-CI on the rework: **pending** (to be recorded after push; the previous run
-`46371434680` was green on `f4602c4`, i.e. on the first submission only).
+**CI run `46378252347` on `552f37f` (rework code `970cfdf` + evidence):
+success** — Quality (Python 3.12), Quality (Python 3.14), Secret scan
+(gitleaks) and Dependency inventory all green. The Ubuntu runners execute
+the strict (seccomp) path; per-test logs need authentication and were not
+inspected, so the strict-test execution there is inferred from the green
+Tests step (it is directly evidenced by the local WSL run above).
 Secret scan: `tests/test_secrets.py` passes; gitleaks runs in CI.
 
 ## CP05 evidence

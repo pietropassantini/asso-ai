@@ -142,6 +142,7 @@ over measured baseline (Linux rlimit, Windows Job object), watchdog over the
 whole request, raw ZIP name checks, telemetry off, Linux seccomp no-egress/
 no-exec, strict isolation fail-closed by default (`--diagnostic` never
 certified), parent-owned cleanup. Suite 621 passed / 1 skipped (Windows),
-620 / 2 (Linux WSL Ubuntu 24.04, strict). CI on the rework pending. Status
+620 / 2 (Linux WSL Ubuntu 24.04, strict). CI run `46378252347` on `552f37f`
+success (Quality 3.12/3.14, secret scan, dependency inventory). Status
 stays **WAITING_INDEPENDENT_REVIEW**; ADR-0007 **Proposed**; human scope
 decision needed: certified isolation is Linux-only.
