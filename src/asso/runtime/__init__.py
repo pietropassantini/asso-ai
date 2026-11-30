@@ -9,7 +9,8 @@
   (official, ONNX Runtime CPU) with FP32 parity ``1e-5 abs + 1e-4 rel``;
 - :mod:`asso.runtime.scoring`: batch scoring, finiteness/shape checks,
   argmax with first-in-canonical-order tie-break, :class:`ModelAgent`;
-- :class:`IsolatedScorer`: pickle-free subprocess worker with time budget;
+- :class:`IsolatedScorer`: pickle-free contained subprocess worker (seccomp
+  no-egress, memory cap, wall-clock watchdog), :class:`IsolationPolicy`;
 - ``asso inspect`` / ``asso validate`` (:mod:`asso.runtime.cli`).
 
 Contracts: ADR-0007. Depends on the engine/protocol/SDK, NumPy, ONNX and ONNX
@@ -43,6 +44,7 @@ from .limits import (
     ALLOWED_OPS,
     DEFAULT_LIMITS,
     FORMAT_VERSION,
+    MIB,
     PARITY_ATOL,
     PARITY_RTOL,
     PIPELINE_VERSION,
@@ -52,6 +54,7 @@ from .limits import (
 from .numpy_backend import NumpyBackend
 from .onnx_backend import OnnxBackend
 from .pipeline import AffineOp, FeaturePipeline, SelectOp, parse_pipeline, pipeline_from_ops
+from .sandbox import IsolationPolicy, IsolationUnavailable
 from .scoring import (
     Decision,
     ModelAgent,
@@ -63,8 +66,11 @@ from .scoring import (
     select_index,
 )
 from .validate import (
+    Budget,
     ParityReport,
     ValidationReport,
+    compare_scorers,
+    effective_budget,
     inspect_package,
     parity,
     smoke_observations,
@@ -76,6 +82,7 @@ __all__ = [
     "ALLOWED_OPS",
     "DEFAULT_LIMITS",
     "FORMAT_VERSION",
+    "MIB",
     "PARITY_ATOL",
     "PARITY_RTOL",
     "PIPELINE_VERSION",
@@ -84,11 +91,14 @@ __all__ = [
     "ArchiveError",
     "AssoPackage",
     "AssoRuntimeError",
+    "Budget",
     "Decision",
     "FeaturePipeline",
     "GraphInfo",
     "InferenceError",
     "IsolatedScorer",
+    "IsolationPolicy",
+    "IsolationUnavailable",
     "Manifest",
     "ManifestError",
     "MemberInfo",
@@ -107,7 +117,9 @@ __all__ = [
     "check_graph",
     "check_rows",
     "check_scores",
+    "compare_scorers",
     "decide",
+    "effective_budget",
     "inspect_package",
     "load_model",
     "load_package",

@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import struct
+import sys
 import warnings
 import zipfile
 from collections.abc import Mapping
@@ -14,7 +15,13 @@ import numpy as np
 import onnx
 from onnx import TensorProto, helper, numpy_helper
 
-from asso.runtime import model_bytes, pack_members, random_mlp, write_package
+from asso.runtime import (
+    IsolationPolicy,
+    model_bytes,
+    pack_members,
+    random_mlp,
+    write_package,
+)
 from asso.runtime.archive import (
     CHECKSUMS,
     MANIFEST,
@@ -228,6 +235,7 @@ def slow_model(depth: int = 40, width: int = 1024) -> onnx.ModelProto:
 __all__ = [
     "CARD",
     "CHECKSUMS",
+    "LINUX",
     "MANIFEST",
     "MODEL",
     "MODEL_CARD",
@@ -237,6 +245,8 @@ __all__ = [
     "demo_members",
     "demo_model",
     "demo_package",
+    "expansion_model",
+    "isolation_policy",
     "linear_model",
     "linear_parts",
     "manifest_of",
@@ -248,3 +258,29 @@ __all__ = [
     "valid_entries",
     "with_manifest",
 ]
+
+
+# ---------------------------------------------------------------------------
+# Review B1-B4 helpers
+# ---------------------------------------------------------------------------
+
+LINUX = sys.platform.startswith("linux")
+"""Strict isolation (seccomp no-egress + memory cap) is available on Linux only."""
+
+
+def isolation_policy(memory_mib: int = 512) -> IsolationPolicy:
+    """Strict on Linux; explicit diagnostic mode elsewhere (results not certified)."""
+    return IsolationPolicy(strict=LINUX, memory_mib=memory_mib)
+
+
+def expansion_model(depth: int = 22) -> onnx.ModelProto:
+    """Reviewer B1 graph: tiny file, `depth` doubling Concats (unused) + a MatMul output."""
+    nodes = []
+    previous = "features"
+    for index in range(depth):
+        out = f"expansion_{index}"
+        nodes.append(helper.make_node("Concat", [previous, previous], [out], axis=1))
+        previous = out
+    nodes.append(helper.make_node("MatMul", ["features", "W"], ["scores"]))
+    inits = [numpy_helper.from_array(np.zeros((257, 1), dtype=np.float32), "W")]
+    return finalize(nodes, inits, input_dim=257, output_rank=2, ir_version=10)

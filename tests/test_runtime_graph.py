@@ -223,6 +223,28 @@ def test_declared_output_rank_differs_from_computed_rank() -> None:
         _check(model)
 
 
+def test_static_cost_is_reported_and_bounded() -> None:
+    info = check_graph(random_mlp(0, hidden=(8,)), input_dim=257)
+    assert info.cost_rows == 4096
+    # Gemm 257->8 (2*257*8), Relu (8), Gemm 8->1 (2*8); Reshape is data movement.
+    assert info.flops == 4096 * (2 * 257 * 8 + 8 + 2 * 8)
+    assert info.peak_bytes > 0
+    with pytest.raises(ModelError, match="FLOPs per row"):
+        check_graph(random_mlp(0), input_dim=257, limits=RuntimeLimits(max_flops_per_row=10))
+    with pytest.raises(ModelError, match="static peak memory"):
+        check_graph(random_mlp(0), input_dim=257, limits=RuntimeLimits(memory_mib=1))
+
+
+def test_reviewer_expansion_graph_rejected_before_execution() -> None:
+    """Review B1: 22 doubling Concats (2.5 KB file) need 4.3 GB for one row."""
+    from tests.runtime_support import expansion_model
+
+    model = expansion_model()
+    assert len(model.SerializeToString()) < 4096
+    with pytest.raises(ModelError, match="static peak memory"):
+        check_graph(model, input_dim=257)
+
+
 def test_node_limit() -> None:
     with pytest.raises(ModelError, match="more than 2 nodes"):
         check_graph(random_mlp(0), input_dim=257, limits=RuntimeLimits(max_nodes=2))

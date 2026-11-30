@@ -34,7 +34,14 @@ def _parser() -> argparse.ArgumentParser:
     validate.add_argument("--json", action="store_true", help="machine-readable output")
     validate.add_argument("--seed", type=int, default=0, help="development seed")
     validate.add_argument("--hands", type=int, default=2, help="smoke hands for parity")
-    validate.add_argument("--timeout-ms", type=int, default=None, help="per-decision budget")
+    validate.add_argument(
+        "--timeout-ms", type=int, default=None, help="tighter per-decision budget (never looser)"
+    )
+    validate.add_argument(
+        "--diagnostic",
+        action="store_true",
+        help="allow platforms without strict isolation; the result is NOT certified",
+    )
     return parser
 
 
@@ -88,12 +95,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("error: --hands >= 1, --seed >= 0, --timeout-ms >= 1", file=sys.stderr)
         return EXIT_USAGE
     report = validate_package(
-        args.package, seed=args.seed, smoke_hands=args.hands, timeout_ms=args.timeout_ms
+        args.package,
+        seed=args.seed,
+        smoke_hands=args.hands,
+        timeout_ms=args.timeout_ms,
+        strict=not args.diagnostic,
     )
     if args.json:
         print(json.dumps(report.to_dict(), sort_keys=True, indent=2))
     else:
-        status = "VALID" if report.valid else "INVALID"
+        status = "INVALID"
+        if report.valid:
+            status = "VALID" if report.certified else "VALID (DIAGNOSTIC, NOT CERTIFIED)"
         print(f"{status}: {args.package}")
         if report.parity:
             p = report.parity
@@ -101,6 +114,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"parity       {p['rows']} rows, max |np-ort| {p['max_abs_diff']:.3g}, "
                 f"within atol {p['atol']} + rtol {p['rtol']}: {p['within_tolerance']}"
             )
+        if report.budget:
+            print(f"budget       {report.budget}")
         if report.play:
             print(f"play         {report.play['moves']} legal moves, isolated worker")
         for error in report.errors:

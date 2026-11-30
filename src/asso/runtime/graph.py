@@ -33,6 +33,7 @@ from .limits import (
     INPUT_NAME,
     MAX_IR_VERSION,
     MAX_OPSET,
+    MIB,
     MIN_IR_VERSION,
     MIN_OPSET,
     OUTPUT_NAME,
@@ -56,6 +57,9 @@ class GraphInfo:
     op_counts: tuple[tuple[str, int], ...]
     parameters: int
     nodes: int
+    peak_bytes: int
+    flops: int
+    cost_rows: int
 
 
 def load_model(model_bytes: bytes, limits: RuntimeLimits = DEFAULT_LIMITS) -> onnx.ModelProto:
@@ -130,6 +134,17 @@ def check_graph(
     except Exception as exc:
         raise ModelError(f"ONNX checker rejected the graph: {exc}") from exc
     _check_inferred_output(inferred, symbol, output_rank)
+    peak_bytes, flops = estimate_cost(inferred, symbol, limits.max_candidates)
+    if peak_bytes > limits.memory_mib * MIB:
+        raise ModelError(
+            f"static peak memory {peak_bytes} bytes at N={limits.max_candidates} exceeds "
+            f"{limits.memory_mib} MiB"
+        )
+    if flops > limits.max_flops_per_row * limits.max_candidates:
+        raise ModelError(
+            f"static cost {flops} FLOPs at N={limits.max_candidates} exceeds "
+            f"{limits.max_flops_per_row} FLOPs per row"
+        )
 
     return GraphInfo(
         ir_version=int(model.ir_version),
@@ -140,7 +155,99 @@ def check_graph(
         op_counts=tuple(sorted(counts.items())),
         parameters=parameters,
         nodes=len(graph.node),
+        peak_bytes=peak_bytes,
+        flops=flops,
+        cost_rows=limits.max_candidates,
     )
+
+
+_ZERO_COST_OPS = frozenset({"Concat", "Flatten", "Identity", "Reshape", "Squeeze", "Unsqueeze"})
+
+
+def _elements(info: onnx.ValueInfoProto | None, symbol: str, rows: int, name: str) -> int:
+    """Element count of a tensor with every dim known (the batch symbol evaluated at `rows`)."""
+    if info is None or not info.type.tensor_type.HasField("shape"):
+        raise ModelError(f"tensor {name!r} has no inferable shape (unbounded cost)")
+    count = 1
+    for dim in info.type.tensor_type.shape.dim:
+        kind = dim.WhichOneof("value")
+        if kind == "dim_value" and dim.dim_value >= 0:
+            count *= int(dim.dim_value)
+        elif kind == "dim_param" and dim.dim_param == symbol:
+            count *= rows
+        else:
+            raise ModelError(f"tensor {name!r} has an unknown dimension (unbounded cost)")
+    return count
+
+
+def estimate_cost(model: onnx.ModelProto, symbol: str, rows: int) -> tuple[int, int]:
+    """Static upper estimate ``(peak_bytes, flops)`` for a batch of `rows` candidates.
+
+    Uses the strictly inferred shapes (every intermediate must be fully known,
+    the batch symbol being the only free dimension). Memory = initializers +
+    the peak of tensors alive in node order (a tensor dies after its last
+    consumer; both backends follow that order). FLOPs = ``2*M*K*N`` for
+    MatMul/Gemm, one per output element for element-wise ops, zero for pure
+    data movement. All tensors are 4 or 8 bytes (float32 / int64).
+    """
+    graph = model.graph
+    infos: dict[str, onnx.ValueInfoProto] = {}
+    for value in (*graph.input, *graph.value_info, *graph.output):
+        infos[value.name] = value
+    initializers = {tensor.name for tensor in graph.initializer}
+    resident = sum(
+        int(np.prod(t.dims, dtype=np.int64)) * (8 if t.data_type == _INT64 else 4)
+        for t in graph.initializer
+    )
+    sizes: dict[str, int] = {}
+
+    def size_of(name: str) -> int:
+        if name not in sizes:
+            info = infos.get(name)
+            width = 8 if info is not None and info.type.tensor_type.elem_type == _INT64 else 4
+            sizes[name] = _elements(info, symbol, rows, name) * width
+        return sizes[name]
+
+    last_use: dict[str, int] = {}
+    for index, node in enumerate(graph.node):
+        for name in node.input:
+            if name:
+                last_use[name] = index
+    for value in graph.output:
+        last_use[value.name] = len(graph.node)
+
+    freed: set[str] = set()
+    live = size_of(INPUT_NAME)
+    peak = live
+    flops = 0
+    for index, node in enumerate(graph.node):
+        for name in node.output:
+            live += size_of(name)
+        peak = max(peak, live)
+        out_elements = size_of(node.output[0]) // 4
+        if node.op_type in ("MatMul", "Gemm"):
+            first = infos.get(node.input[0])
+            dims = list(first.type.tensor_type.shape.dim) if first is not None else []
+            if node.input[0] in initializers or not dims:
+                inner_dims = [t.dims for t in graph.initializer if t.name == node.input[0]]
+                dims_values = list(inner_dims[0]) if inner_dims else []
+            else:
+                dims_values = [
+                    d.dim_value if d.WhichOneof("value") == "dim_value" else rows for d in dims
+                ]
+            if not dims_values:
+                raise ModelError(f"{node.op_type}: cannot bound the inner dimension")
+            trans_a = any(a.name == "transA" and a.i for a in node.attribute)
+            inner = int(dims_values[0] if trans_a and len(dims_values) == 2 else dims_values[-1])
+            flops += 2 * out_elements * inner
+        elif node.op_type not in _ZERO_COST_OPS:
+            flops += out_elements
+        for name in {*node.input, *node.output}:
+            dead = name and name not in initializers and last_use.get(name, -1) <= index
+            if dead and name not in freed:
+                live -= size_of(name)
+                freed.add(name)
+    return resident + peak, flops
 
 
 def _check_opsets(model: onnx.ModelProto) -> int:

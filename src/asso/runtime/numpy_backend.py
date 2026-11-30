@@ -188,14 +188,30 @@ class NumpyBackend:
             if unknown:
                 raise ModelError(f"{node.op_type}: unsupported attributes {sorted(unknown)}")
             self._nodes.append((node.op_type, list(node.input), list(node.output), attrs))
+        # Free every intermediate after its last consumer (matches the static
+        # peak-memory estimate of asso.runtime.graph.estimate_cost).
+        last: dict[str, int] = {}
+        for index, (_, inputs, _, _) in enumerate(self._nodes):
+            for name in inputs:
+                if name and name not in self._initializers:
+                    last[name] = index
+        last[OUTPUT_NAME] = len(self._nodes)
+        self._dead: list[list[str]] = [[] for _ in self._nodes]
+        for index, (_, inputs, outputs, _) in enumerate(self._nodes):
+            for name in {*inputs, *outputs}:
+                if name and name not in self._initializers and last.get(name, -1) <= index:
+                    self._dead[index].append(name)
 
     def score(self, rows: npt.NDArray[np.float32]) -> npt.NDArray[np.float32]:
         """Return the ``N`` scores for float32 ``[N, dim]`` rows (finiteness checked)."""
         values: dict[str, Array] = dict(self._initializers)
         values[INPUT_NAME] = rows
         with np.errstate(all="ignore"):
-            for op_type, inputs, outputs, attrs in self._nodes:
+            for index, (op_type, inputs, outputs, attrs) in enumerate(self._nodes):
                 args: list[Array | None] = [values[name] if name else None for name in inputs]
                 result = _KERNELS[op_type](args, attrs)
                 values[outputs[0]] = result
+                del args, result
+                for name in self._dead[index]:
+                    values.pop(name, None)
         return check_scores(values[OUTPUT_NAME], rows.shape[0])

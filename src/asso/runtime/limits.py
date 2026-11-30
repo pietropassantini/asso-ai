@@ -54,7 +54,14 @@ ALLOWED_OPS: Final[frozenset[str]] = frozenset(
 
 @dataclass(frozen=True, slots=True)
 class RuntimeLimits:
-    """Budgets enforced by the loader, the backends and the isolated worker."""
+    """Budgets enforced by the loader, the backends and the isolated worker.
+
+    ``max_flops_per_row`` and ``memory_mib`` also bound the *static* cost
+    estimate of a graph at ``N = max_candidates`` (rejected before any
+    execution). ``reference_time_factor`` is the extra wall-clock allowance
+    of the didactic NumPy backend during validation parity (ORT always gets
+    the plain decision budget).
+    """
 
     max_archive_bytes: int = 21 * MIB
     max_model_bytes: int = 20 * MIB
@@ -64,6 +71,8 @@ class RuntimeLimits:
     max_entries: int = 5
     max_nodes: int = 512
     max_candidates: int = 4096
+    max_flops_per_row: int = 4_000_000
+    reference_time_factor: int = 10
     decision_ms: int = 100
     memory_mib: int = 512
     startup_s: float = 60.0
@@ -77,6 +86,8 @@ class RuntimeLimits:
             "max_entries",
             "max_nodes",
             "max_candidates",
+            "max_flops_per_row",
+            "reference_time_factor",
             "decision_ms",
             "memory_mib",
         ):

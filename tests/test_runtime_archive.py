@@ -131,8 +131,26 @@ def test_backslash_name_rejected() -> None:
 
 def test_nul_byte_name_rejected() -> None:
     data = raw_zip([*valid_entries(), ("evilXname", b"x")]).replace(b"evilXname", b"evil\x00name")
-    with pytest.raises(ArchiveError):
-        load_package(data)
+    _bad(data, "NUL byte")
+
+
+@pytest.mark.parametrize("member", [MODEL, MANIFEST, MODEL_CARD, CHECKSUMS])
+def test_nul_suffix_alias_of_required_member_rejected(member: str) -> None:
+    """Review B3: `model.onnx<NUL>junk` must not alias the required member."""
+    alias = member + "Xjunk"
+    entries = [(alias if name == member else name, data) for name, data in valid_entries()]
+    data = raw_zip(entries).replace(alias.encode(), (member + "\x00junk").encode())
+    _bad(data, "NUL byte")
+
+
+def test_local_and_central_names_must_agree() -> None:
+    data = demo_package(0)
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        offset = archive.getinfo(MODEL_CARD).header_offset
+    buffer = bytearray(data)
+    start = offset + 30
+    buffer[start : start + len(MODEL_CARD)] = b"model-card.mX"
+    _bad(bytes(buffer), "local header name")
 
 
 def test_symlink_rejected() -> None:

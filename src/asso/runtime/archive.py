@@ -65,6 +65,7 @@ from .limits import (
     DEFAULT_LIMITS,
     FORMAT_VERSION,
     INPUT_NAME,
+    MIB,
     OUTPUT_NAME,
     RuntimeLimits,
 )
@@ -198,8 +199,15 @@ def _member_cap(name: str, limits: RuntimeLimits) -> int:
 
 def _check_entry(info: zipfile.ZipInfo, limits: RuntimeLimits) -> None:
     name = info.filename
-    if "\\" in info.orig_filename:  # zipfile rewrites os.sep on Windows; check the raw name
-        raise ArchiveError(f"illegal non-POSIX path {info.orig_filename!r}")
+    raw = info.orig_filename
+    # zipfile truncates names at NUL and rewrites os.sep (Windows) in `filename`;
+    # the contract is checked on the raw decoded name, which must be unambiguous.
+    if "\x00" in raw:
+        raise ArchiveError(f"NUL byte in entry name {raw!r}")
+    if "\\" in raw:
+        raise ArchiveError(f"illegal non-POSIX path {raw!r}")
+    if raw != name:
+        raise ArchiveError(f"ambiguous entry name {raw!r} (normalised to {name!r})")
     if not name or "\\" in name or name.startswith("/") or re.match(r"^[A-Za-z]:", name):
         raise ArchiveError(f"illegal absolute or non-POSIX path {name!r}")
     if any(part in ("..", ".") for part in name.split("/")):
@@ -243,7 +251,18 @@ def _check_no_overlap(data: bytes, infos: list[zipfile.ZipInfo]) -> None:
         if fields[0] != _LOCAL_SIGNATURE:
             raise ArchiveError(f"bad local header signature for {info.filename!r}")
         name_len, extra_len = fields[9], fields[10]
-        end = offset + _LOCAL_HEADER.size + name_len + extra_len + info.compress_size
+        start = offset + _LOCAL_HEADER.size
+        local_raw = data[start : start + name_len]
+        encoding = "utf-8" if fields[2] & 0x800 else "cp437"
+        try:
+            local_name = local_raw.decode(encoding)
+        except UnicodeDecodeError as exc:
+            raise ArchiveError(f"undecodable local name for {info.filename!r}") from exc
+        if local_name != info.orig_filename:
+            raise ArchiveError(
+                f"local header name {local_name!r} differs from central name {info.orig_filename!r}"
+            )
+        end = start + name_len + extra_len + info.compress_size
         if end > len(data):
             raise ArchiveError(f"entry {info.filename!r} runs past the end of the archive")
         spans.append((offset, end))
@@ -478,6 +497,11 @@ def load_package(source: str | Path | bytes, limits: RuntimeLimits = DEFAULT_LIM
         raise ManifestError("manifest batch symbol differs from the graph's dim_param")
     if graph.output_rank != manifest.output_rank:
         raise ManifestError("manifest output shape differs from the graph output")
+    if graph.peak_bytes > manifest.memory_mib * MIB:
+        raise ManifestError(
+            f"static peak memory {graph.peak_bytes} bytes exceeds the declared "
+            f"memory_mib {manifest.memory_mib}"
+        )
 
     infos = []
     with zipfile.ZipFile(io.BytesIO(data)) as archive:

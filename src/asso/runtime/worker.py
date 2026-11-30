@@ -1,53 +1,63 @@
 """Isolated inference worker (ADR-0007, PRD §2 "Worker isolato").
 
-:class:`IsolatedScorer` runs ONNX Runtime in a separate ``spawn`` process and
-talks to it over a pipe with a **pickle-free** framing: every message is
-``<u32 header length><UTF-8 JSON header><raw payload>``; scores and features
-travel as little-endian float32 bytes. The parent never unpickles anything
-the worker sends (``Connection.send_bytes``/``recv_bytes`` only).
+:class:`IsolatedScorer` runs one backend — ONNX Runtime (``"onnx"``, the
+official one) or the NumPy reference interpreter (``"numpy"``, validation
+parity) — in a separate ``spawn`` process. Untrusted model execution never
+happens in the caller (review B1).
 
-Hardening applied inside the worker before the model is loaded:
+IPC is **pickle-free**: every message is ``<u32 header length><UTF-8 JSON
+header><raw payload>`` over ``send_bytes``/``recv_bytes`` with a bounded
+``maxlength``; scores and features travel as little-endian float32 bytes.
 
-- empty private working directory (a fresh temporary directory) and a
-  scrubbed environment (only ``PATH``/``SYSTEMROOT``-class keys needed by the
-  OS loader survive);
-- Python-level network denial: ``socket.socket``, ``create_connection``,
-  ``getaddrinfo`` and ``socketpair`` raise (defense in depth: ONNX Runtime
-  with the CPU provider has no network feature; the OS-level sandbox —
-  namespaces/containers without network — belongs to P11/P13);
-- 1 intra-op + 1 inter-op thread (1 core, PRD §5);
-- POSIX only: ``RLIMIT_AS`` (memory), ``RLIMIT_CPU`` (CPU seconds) and
-  ``RLIMIT_FSIZE = 0`` (no file writes) via :mod:`resource`. On Windows
-  these limits are **not enforced** and :meth:`IsolatedScorer.probe` says so.
+Worker start-up, in order: scrubbed environment (OS-loader keys only),
+parent-owned empty working directory, imports (NumPy, ONNX, ONNX Runtime with
+telemetry disabled), then :func:`~asso.runtime.sandbox.apply_containment`
+(seccomp no-egress/no-exec, memory cap, no file writes, one core on Linux;
+Job object on Windows) **before the model bytes are read**, then a
+Python-level socket denial as a second layer. Under the default strict
+:class:`~asso.runtime.sandbox.IsolationPolicy` the worker fails closed when
+the platform cannot enforce native no-network and memory limits; the parent
+re-checks the reported facts.
 
-Time budget: each ``score`` call waits at most ``timeout_s``; on expiry the
-worker is killed and :class:`WorkerTimeout` is raised — no score is invented.
-A dead worker is never restarted silently: every later call raises.
+Deadlines are wall-clock and cover the whole request — send, compute and the
+complete bounded receive (review B2): a watchdog timer kills the worker at
+the deadline, and a reply that arrives after the deadline is discarded. Any
+timeout, crash or protocol violation kills the worker; it is never restarted
+silently. The parent removes the working directory on every exit path.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import multiprocessing
 import os
+import shutil
 import struct
-import sys
 import tempfile
+import threading
 import time
 from multiprocessing.connection import Connection
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 import numpy as np
 import numpy.typing as npt
 
 from .errors import InferenceError, WorkerError, WorkerTimeout
+from .limits import MIB
+from .sandbox import IsolationPolicy, IsolationUnavailable, apply_containment
 from .scoring import Scores, check_scores
+
+BackendKind = Literal["onnx", "numpy"]
 
 _LEN: Final[struct.Struct] = struct.Struct("<I")
 _MAX_HEADER: Final[int] = 64 * 1024
+_MAX_LOAD: Final[int] = 21 * MIB + _MAX_HEADER
+_MAX_CONTROL_REPLY: Final[int] = 1 * MIB
 _ENV_KEEP: Final[frozenset[str]] = frozenset(
     {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "LANG", "LC_ALL"}
 )
+_REQUIRED_STRICT: Final[tuple[str, ...]] = ("native_network_denied", "memory_limit")
 
 
 def _encode(header: dict[str, Any], payload: bytes = b"") -> bytes:
@@ -75,7 +85,7 @@ def _decode(message: bytes) -> tuple[dict[str, Any], bytes]:
 # ---------------------------------------------------------------------------
 
 
-def _deny_network() -> None:
+def _deny_python_network() -> None:
     import socket
 
     def denied(*_args: object, **_kwargs: object) -> Any:
@@ -85,34 +95,16 @@ def _deny_network() -> None:
         setattr(socket, name, denied)
 
 
-def _apply_limits(memory_bytes: int | None, cpu_seconds: int | None) -> dict[str, bool]:
-    enforced = {"memory": False, "cpu": False, "no_file_writes": False}
-    if sys.platform == "win32":
-        return enforced
-    import resource
-    import signal
-
-    # Exceeding RLIMIT_FSIZE must fail the write (EFBIG), not kill the worker.
-    signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
-    if memory_bytes is not None:
-        resource.setrlimit(resource.RLIMIT_AS, (memory_bytes, memory_bytes))
-        enforced["memory"] = True
-    if cpu_seconds is not None:
-        resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
-        enforced["cpu"] = True
-    resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
-    enforced["no_file_writes"] = True
-    return enforced
-
-
-def _probe(workdir: str, enforced: dict[str, bool]) -> dict[str, Any]:
+def _probe(workdir: str, facts: dict[str, Any]) -> dict[str, Any]:
     import socket
+
+    from .sandbox import native_socket_denied
 
     try:
         socket.socket()
-        network_blocked = False
+        python_blocked = False
     except PermissionError:
-        network_blocked = True
+        python_blocked = True
     try:
         with open("probe.txt", "w", encoding="utf-8") as handle:
             handle.write("x" * 16)
@@ -121,66 +113,78 @@ def _probe(workdir: str, enforced: dict[str, bool]) -> dict[str, Any]:
     except OSError:
         file_write_blocked = True
     finally:
-        if os.path.exists("probe.txt"):
+        with contextlib.suppress(OSError):
             os.remove("probe.txt")
-    peak_kib: int | None = None
-    if sys.platform != "win32":
-        import resource
-
-        peak_kib = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
     return {
         "pid": os.getpid(),
         "cwd": os.getcwd(),
         "workdir": workdir,
         "cwd_entries": sorted(os.listdir(".")),
         "env_keys": sorted(os.environ),
-        "network_blocked": network_blocked,
+        "python_network_blocked": python_blocked,
+        "native_network_blocked": native_socket_denied(),
         "file_write_blocked": file_write_blocked,
-        "enforced": enforced,
-        "peak_rss_kib": peak_kib,
-        "platform": sys.platform,
+        "facts": facts,
     }
 
 
-def _worker_main(conn: Connection, memory_bytes: int | None, cpu_seconds: int | None) -> None:
+def _fail(conn: Connection, exc: BaseException, code: int) -> None:
+    try:
+        kind = "isolation" if isinstance(exc, IsolationUnavailable) else "load"
+        conn.send_bytes(
+            _encode({"ok": False, "kind": kind, "error": f"{type(exc).__name__}: {exc}"})
+        )
+    finally:
+        os._exit(code)
+
+
+def _worker_main(
+    conn: Connection, workdir: str, backend_kind: str, policy_data: dict[str, Any]
+) -> None:
     """Entry point of the spawned worker (module-level so ``spawn`` can import it)."""
     for key in list(os.environ):
         if key.upper() not in _ENV_KEEP:
             del os.environ[key]
-    workdir = tempfile.mkdtemp(prefix="asso-worker-")
     os.chdir(workdir)
-    _deny_network()
     try:
-        from .onnx_backend import OnnxBackend
+        from .graph import load_model
+        from .numpy_backend import NumpyBackend
+        from .onnx_backend import TELEMETRY_DISABLED, OnnxBackend
 
-        message = conn.recv_bytes()
-        header, payload = _decode(message)
+        facts = apply_containment(IsolationPolicy.from_dict(policy_data))
+        facts["telemetry_disabled"] = TELEMETRY_DISABLED
+        facts["backend"] = backend_kind
+        _deny_python_network()
+        # Handshake: containment is in force before the parent sends model bytes.
+        conn.send_bytes(_encode({"ok": True, "op": "ready", "facts": facts}))
+        header, payload = _decode(conn.recv_bytes(_MAX_LOAD))
         if header.get("op") != "load":
             raise WorkerError("first message must be 'load'")
-        enforced = _apply_limits(memory_bytes, cpu_seconds)
-        backend = OnnxBackend(payload)
         dim = int(header["dim"])
+        backend: Any
+        if backend_kind == "numpy":
+            backend = NumpyBackend(load_model(payload))
+        else:
+            backend = OnnxBackend(payload)
+        del payload
         conn.send_bytes(_encode({"ok": True, "op": "load"}))
     except BaseException as exc:  # report anything, then exit
-        try:
-            conn.send_bytes(_encode({"ok": False, "error": f"{type(exc).__name__}: {exc}"}))
-        finally:
-            os._exit(3)
+        _fail(conn, exc, 3)
+        return
 
+    max_request = _MAX_HEADER + _LEN.size + 4096 * dim * 4
     while True:
         try:
-            header, payload = _decode(conn.recv_bytes())
-        except (EOFError, OSError):
+            header, payload = _decode(conn.recv_bytes(max_request))
+        except (EOFError, OSError, WorkerError):
             os._exit(0)
         op = header.get("op")
         try:
             if op == "close":
                 conn.send_bytes(_encode({"ok": True, "op": "close"}))
-                os.chdir(tempfile.gettempdir())
-                os.rmdir(workdir)
                 os._exit(0)
             elif op == "probe":
-                conn.send_bytes(_encode({"ok": True, "probe": _probe(workdir, enforced)}))
+                conn.send_bytes(_encode({"ok": True, "probe": _probe(workdir, facts)}))
             elif op == "score":
                 rows = int(header["rows"])
                 if len(payload) != rows * dim * 4:
@@ -192,6 +196,8 @@ def _worker_main(conn: Connection, memory_bytes: int | None, cpu_seconds: int | 
                 raise WorkerError(f"unknown op {op!r}")
         except InferenceError as exc:
             conn.send_bytes(_encode({"ok": False, "kind": "inference", "error": str(exc)}))
+        except MemoryError as exc:
+            _fail(conn, exc, 4)
         except Exception as exc:
             conn.send_bytes(_encode({"ok": False, "error": f"{type(exc).__name__}: {exc}"}))
 
@@ -202,37 +208,59 @@ def _worker_main(conn: Connection, memory_bytes: int | None, cpu_seconds: int | 
 
 
 class IsolatedScorer:
-    """:class:`~asso.runtime.scoring.Scorer` running ONNX Runtime in a child process."""
-
-    name = "onnxruntime-isolated"
+    """:class:`~asso.runtime.scoring.Scorer` running a backend in a contained child process."""
 
     def __init__(
         self,
         model_bytes: bytes,
         dim: int,
         *,
+        backend: BackendKind = "onnx",
         timeout_s: float = 0.1,
         startup_s: float = 60.0,
-        memory_bytes: int | None = None,
-        cpu_seconds: int | None = None,
+        policy: IsolationPolicy | None = None,
     ) -> None:
         if timeout_s <= 0 or startup_s <= 0:
             raise ValueError("timeouts must be positive")
+        if backend not in ("onnx", "numpy"):
+            raise ValueError(f"unknown backend {backend!r}")
         self.dim = dim
         self.timeout_s = timeout_s
+        self.backend = backend
+        self.name = f"{backend}-isolated"
+        self.policy = policy if policy is not None else IsolationPolicy()
+        self.facts: dict[str, Any] = {}
+        self.workdir = tempfile.mkdtemp(prefix="asso-worker-")
         context = multiprocessing.get_context("spawn")
         parent, child = context.Pipe(duplex=True)
         self._conn: Any = parent
         self._process = context.Process(
             target=_worker_main,
-            args=(child, memory_bytes, cpu_seconds),
-            name="asso-worker",
+            args=(child, self.workdir, backend, self.policy.to_dict()),
+            name=f"asso-worker-{backend}",
             daemon=True,
         )
-        self._process.start()
+        try:
+            self._process.start()
+        except BaseException:
+            shutil.rmtree(self.workdir, ignore_errors=True)
+            raise
         child.close()
         try:
-            self._request(_encode({"op": "load", "dim": dim}, model_bytes), startup_s)
+            started = time.monotonic()
+            header, _ = self._request(None, startup_s, _MAX_CONTROL_REPLY)
+            facts = header.get("facts")
+            if not isinstance(facts, dict):
+                raise WorkerError("worker did not report its containment facts")
+            if self.policy.strict:
+                missing = [key for key in _REQUIRED_STRICT if facts.get(key) is not True]
+                if missing:
+                    raise IsolationUnavailable(f"worker reports missing isolation {missing}")
+            self.facts = facts
+            remaining = max(0.001, startup_s - (time.monotonic() - started))
+            self._request(
+                _encode({"op": "load", "dim": dim}, model_bytes), remaining, _MAX_CONTROL_REPLY
+            )
         except BaseException:
             self.close()
             raise
@@ -245,26 +273,63 @@ class IsolatedScorer:
     def alive(self) -> bool:
         return self._conn is not None and self._process.is_alive()
 
-    def _request(self, message: bytes, timeout_s: float) -> tuple[dict[str, Any], bytes]:
+    @property
+    def certified(self) -> bool:
+        """True when strict isolation was requested and confirmed by the worker."""
+        return self.policy.strict and all(self.facts.get(k) is True for k in _REQUIRED_STRICT)
+
+    def _request(
+        self, message: bytes | None, timeout_s: float, max_reply: int
+    ) -> tuple[dict[str, Any], bytes]:
+        """Send `message` (unless None) and receive one reply, all within `timeout_s`."""
         conn = self._conn
         if conn is None or not self._process.is_alive():
             self._kill()
             raise WorkerError("worker is not running (no silent restart)")
+        expired = threading.Event()
+
+        def expire() -> None:
+            expired.set()
+            if self._process.is_alive():
+                self._process.kill()
+
+        watchdog = threading.Timer(timeout_s, expire)
+        watchdog.daemon = True
+        watchdog.start()
         try:
-            conn.send_bytes(message)
-            deadline = time.monotonic() + timeout_s
-            while not conn.poll(max(0.0, deadline - time.monotonic())):
-                if time.monotonic() >= deadline:
-                    self._kill()
-                    raise WorkerTimeout(f"worker exceeded {timeout_s * 1000:.0f} ms and was killed")
-            header, payload = _decode(conn.recv_bytes())
-        except (EOFError, OSError, BrokenPipeError) as exc:
+            if message is not None:
+                conn.send_bytes(message)
+            reply = conn.recv_bytes(max_reply)
+        except (EOFError, OSError) as exc:
+            watchdog.cancel()
             self._kill()
-            raise WorkerError(f"worker died: {exc}") from exc
+            if expired.is_set():
+                raise WorkerTimeout(
+                    f"worker exceeded {timeout_s * 1000:.0f} ms and was killed"
+                ) from exc
+            raise WorkerError(f"worker died or sent an invalid frame: {exc}") from exc
+        finally:
+            watchdog.cancel()
+        if expired.is_set():
+            self._kill()
+            raise WorkerTimeout(f"worker exceeded {timeout_s * 1000:.0f} ms and was killed")
+        if len(reply) > max_reply:
+            self._kill()
+            raise WorkerError("worker reply exceeds the frame limit")
+        try:
+            header, payload = _decode(reply)
+        except WorkerError:
+            self._kill()
+            raise
         if not header.get("ok"):
             error = str(header.get("error", "unknown error"))
-            if header.get("kind") == "inference":
+            kind = header.get("kind")
+            if kind == "inference":
                 raise InferenceError(error)
+            if not self._process.is_alive() or kind in ("load", "isolation"):
+                self._kill()
+            if kind == "isolation":
+                raise IsolationUnavailable(error)
             raise WorkerError(f"worker error: {error}")
         return header, payload
 
@@ -274,7 +339,8 @@ class IsolatedScorer:
         count = int(rows.shape[0])
         payload = np.ascontiguousarray(rows, dtype="<f4").tobytes()
         message = _encode({"op": "score", "rows": count}, payload)
-        header, data = self._request(message, self.timeout_s)
+        max_reply = _MAX_HEADER + _LEN.size + count * 4
+        header, data = self._request(message, self.timeout_s, max_reply)
         if header.get("rows") != count or len(data) != count * 4:
             self._kill()
             raise WorkerError("worker returned a malformed score payload")
@@ -282,7 +348,9 @@ class IsolatedScorer:
 
     def probe(self) -> dict[str, Any]:
         """Isolation facts observed *inside* the worker (for tests and audit)."""
-        header, _ = self._request(_encode({"op": "probe"}), max(self.timeout_s, 10.0))
+        header, _ = self._request(
+            _encode({"op": "probe"}), max(self.timeout_s, 10.0), _MAX_CONTROL_REPLY
+        )
         probe = header.get("probe")
         if not isinstance(probe, dict):
             raise WorkerError("malformed probe reply")
@@ -295,13 +363,14 @@ class IsolatedScorer:
         if self._conn is not None:
             self._conn.close()
             self._conn = None
+        shutil.rmtree(self.workdir, ignore_errors=True)
 
     def close(self) -> None:
         if self._conn is not None and self._process.is_alive():
             try:
                 self._conn.send_bytes(_encode({"op": "close"}))
                 if self._conn.poll(2.0):
-                    self._conn.recv_bytes()
+                    self._conn.recv_bytes(_MAX_CONTROL_REPLY)
             except (EOFError, OSError):
                 pass
         self._kill()

@@ -5,6 +5,9 @@ one intra-op and one inter-op thread (1 core per worker, PRD §5), sequential
 execution, basic graph optimisations and no memory arena. Only
 ``CPUExecutionProvider`` is requested, so remote/Azure providers shipped
 with the wheel are never used. No custom-op library is ever registered.
+ONNX Runtime telemetry events are disabled at import, before any session
+exists (review B4); the native no-egress boundary itself is the isolated
+worker's job (:mod:`asso.runtime.worker`).
 """
 
 from __future__ import annotations
@@ -20,6 +23,18 @@ from .limits import INPUT_NAME, OUTPUT_NAME
 from .scoring import Scores, check_scores
 
 PROVIDERS: Final[tuple[str, ...]] = ("CPUExecutionProvider",)
+
+
+def disable_telemetry() -> bool:
+    """Turn ONNX Runtime telemetry events off; return True when the call succeeded."""
+    try:
+        ort.disable_telemetry_events()
+    except Exception:  # pragma: no cover - API present in the pinned 1.32.0
+        return False
+    return True
+
+
+TELEMETRY_DISABLED: Final[bool] = disable_telemetry()
 
 
 def ort_version() -> str:

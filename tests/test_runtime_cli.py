@@ -11,7 +11,9 @@ import pytest
 
 from asso.runtime import model_bytes, validate_package
 from asso.runtime.cli import EXIT_INVALID, EXIT_OK, EXIT_USAGE, main
-from tests.runtime_support import demo_package, overflow_model, repack_model
+from tests.runtime_support import LINUX, demo_package, overflow_model, repack_model
+
+MODE = [] if LINUX else ["--diagnostic"]
 
 
 @pytest.fixture(scope="module")
@@ -50,10 +52,14 @@ def test_inspect_invalid(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
 
 
 def test_validate_valid(package_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    code = main(["validate", str(package_path), "--json", "--timeout-ms", "5000"])
+    code = main(["validate", str(package_path), "--json", *MODE])
     report = json.loads(capsys.readouterr().out)
     assert code == EXIT_OK, report
     assert report["valid"] is True
+    assert report["certified"] is LINUX
+    assert report["isolation"]["mode"] == ("strict" if LINUX else "diagnostic")
+    assert report["budget"]["decision_ms"] == 100
+    assert report["budget"]["memory_mib"] == 512
     assert report["parity"]["within_tolerance"] is True
     assert report["parity"]["atol"] == 1e-5
     assert report["parity"]["rtol"] == 1e-4
@@ -64,8 +70,9 @@ def test_validate_valid(package_path: Path, capsys: pytest.CaptureFixture[str]) 
 def test_validate_nan_model_is_invalid(tmp_path: Path) -> None:
     path = tmp_path / "nan.asso"
     path.write_bytes(repack_model(overflow_model(nan=True)))
-    report = validate_package(path, timeout_ms=5000)
+    report = validate_package(path, strict=LINUX)
     assert not report.valid
+    assert not report.certified
     assert any("non-finite" in error for error in report.errors)
 
 
@@ -82,6 +89,29 @@ def test_usage_errors(package_path: Path) -> None:
     assert main([]) == EXIT_USAGE
     assert main(["bogus"]) == EXIT_USAGE
     assert main(["validate", str(package_path), "--hands", "0"]) == EXIT_USAGE
+    assert main(["validate", str(package_path), "--timeout-ms", "0"]) == EXIT_USAGE
+
+
+def test_timeout_override_cannot_relax_budget(
+    package_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Review B2: a diagnostic override may only tighten the effective budget."""
+    assert main(["validate", str(package_path), "--json", "--timeout-ms", "5000", *MODE]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert any("relax" in error for error in report["errors"])
+
+
+@pytest.mark.skipif(LINUX, reason="strict isolation is available on Linux")
+def test_strict_validate_fails_closed_on_this_platform(package_path: Path) -> None:
+    report = validate_package(package_path)
+    assert not report.valid
+    assert not report.certified
+    assert any("IsolationUnavailable" in error for error in report.errors)
+
+
+def test_diagnostic_text_label(package_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["validate", str(package_path), "--diagnostic"]) == EXIT_OK
+    assert "DIAGNOSTIC, NOT CERTIFIED" in capsys.readouterr().out
 
 
 def test_console_entry_point(package_path: Path) -> None:
