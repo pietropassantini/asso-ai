@@ -11,7 +11,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P02 | Engine | CP02 | 01 | APPROVED |
 | P03 | Protocol e SDK | CP03 | 02 | APPROVED |
 | P04 | Baseline | CP04 | 03 | APPROVED |
-| P05 | Runtime e formato | CP05 | 03 | TODO |
+| P05 | Runtime e formato | CP05 | 03 | APPROVED |
 | P06 | CLI e server | CP06 | 04, 05 | TODO |
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | TODO |
 | P08 | Reinforcement learning | CP08 | 07 | TODO |
@@ -117,3 +117,53 @@ ADR-0006 **Accepted**, P04 **APPROVED**; merge `p04-baseline` → `main`.
 Merge 2026-11-29: `p04-baseline` → `main` merge commit `45154c7`; CI run
 `46307992978` on the merge commit success (Quality 3.12/3.14, secret scan,
 dependency inventory). P04 **APPROVED**; ADR-0006 **Accepted**.
+
+Note P05 (2026-11-30): runtime implemented on branch `p05-runtime` (code
+commit `a555aff`): `.asso` format `asso-format-0.1.0` (hardened ZIP reader/
+writer, strict manifest, checksums, optional declarative `encoder.json`),
+ONNX graph conformance, NumPy reference backend and ONNX Runtime CPU backend,
+batch scoring with finiteness/shape checks, argmax with first-canonical
+tie-break, `ModelAgent`, pickle-free isolated worker with time budget, and
+`asso inspect`/`asso validate`. CP05 evidence in `reports/P05-runtime.md`:
+NumPy/ONNX parity within 1e-5 abs + 1e-4 rel (48 models × 200 observations,
+max |np−ort| 2.86e-06), NaN, shape, hostile-archive, timeout and isolation
+tests. Suite 597 passed / 1 skipped (POSIX-only), lint, format, mypy green.
+New exact-pinned deps in the `runtime` extra. CI run `46371434680` on
+`f4602c4` success (Quality 3.12/3.14, secret scan, dependency inventory). ADR-0007 **Proposed**: needs independent review PASS and human
+sign-off. Status **WAITING_INDEPENDENT_REVIEW**; no self-approval, no merge.
+Independent review 2026-11-30: **FAIL** — B1 untrusted parity executed in
+the caller, B2 manifest/default budgets not enforced and IPC deadline
+excluding send/receive, B3 `model.onnx<NUL>junk` accepted, B4 Python-only
+network denial (ORT telemetry not disabled); notes N1 (stale CI wording),
+N2 (worker directory cleanup). Rework `970cfdf`: contained parity/play in
+`IsolatedScorer` workers (numpy + onnx), static cost bound, effective
+budgets (stricter of runtime/manifest, override only tightens), memory cap
+over measured baseline (Linux rlimit, Windows Job object), watchdog over the
+whole request, raw ZIP name checks, telemetry off, Linux seccomp no-egress/
+no-exec, strict isolation fail-closed by default (`--diagnostic` never
+certified), parent-owned cleanup. Suite 621 passed / 1 skipped (Windows),
+620 / 2 (Linux WSL Ubuntu 24.04, strict). CI run `46378252347` on `552f37f`
+success (Quality 3.12/3.14, secret scan, dependency inventory). Status
+stays **WAITING_INDEPENDENT_REVIEW**; ADR-0007 **Proposed**; human scope
+decision needed: certified isolation is Linux-only.
+Re-check 2026-11-30: B1/B3/N1/N2 closed, B2 closed except one-core; one
+remaining P1 — seccomp and affinity were installed per-thread (prctl /
+sched_setaffinity(0)) and never covered the threads NumPy/ORT created at
+import time while the facts claimed strict process-wide isolation. Rework
+`81ee40a`: filter installed via `seccomp(2)` with
+`SECCOMP_FILTER_FLAG_TSYNC` (whole thread group, fail closed if it cannot
+synchronize), affinity pinned on every existing thread and verified from
+`/proc/<pid>/task/*/status`, new strict fact `thread_group_synchronized`,
+probe re-inspection after initialization, regressions for the reviewer's
+waiting-thread reproduction and a parent-side /proc audit of real NumPy
+and ONNX workers. Suite 622 / 3 (Windows), 623 / 2 (Linux WSL, strict,
+TSYNC verified).
+Final independent review 2026-11-30 (submitted HEAD `ab55189`, code
+`81ee40a`): **PASS** — B1–B4 and N1/N2 resolved within the documented
+containment scope; suite 623 passed / 2 platform skips, exact-HEAD CI
+`46384231094` success.
+**Human sign-off 2026-11-30 ("Ok review pass e ADR-0007 approvato"):**
+ADR-0007 **Accepted** (Linux-only strict support, measured-baseline-plus-
+model memory semantics, static-cost thresholds and the NumPy reference
+time multiplier approved), P05 **APPROVED**; merge `p05-runtime` → `main`
+(merge commit and its CI recorded below).
