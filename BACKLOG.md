@@ -165,5 +165,7 @@ containment scope; suite 623 passed / 2 platform skips, exact-HEAD CI
 **Human sign-off 2026-11-30 ("Ok review pass e ADR-0007 approvato"):**
 ADR-0007 **Accepted** (Linux-only strict support, measured-baseline-plus-
 model memory semantics, static-cost thresholds and the NumPy reference
-time multiplier approved), P05 **APPROVED**; merge `p05-runtime` → `main`
-(merge commit and its CI recorded below).
+time multiplier approved), P05 **APPROVED**; merge `p05-runtime` → `main`.
+Merge 2026-11-30: `p05-runtime` → `main` merge commit `262c0ba`; CI run
+`46387677830` on the merge commit success (Quality 3.12/3.14, secret scan,
+dependency inventory). P05 **APPROVED/DONE**; ADR-0007 **Accepted**.

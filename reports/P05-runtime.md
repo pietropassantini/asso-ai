@@ -16,8 +16,11 @@ resolved; 623 passed / 2 platform skips on Linux, exact-HEAD CI green).
 **Human sign-off 2026-11-30 ("Ok review pass e ADR-0007 approvato"):**
 ADR-0007 **Accepted** — `.asso` format, tolerance, tie-break, budgets and
 the isolation contract, including the Linux-only strict-support platform
-scope decision captured under Limits, are approved. Merge of `p05-runtime`
-into `main`: see the merge/CI record below.
+scope decision captured under Limits, are approved. Merge 2026-11-30:
+`p05-runtime` → `main` merge commit `262c0ba`; CI run `46387677830` on the
+merge commit success (Quality Python 3.12/3.14, Secret scan, Dependency
+inventory); main tree equals the reviewed branch tree
+(`b5223c4888ad85153728e3e4c9a6d24d1a03be87`).
 
 ## Context
 
