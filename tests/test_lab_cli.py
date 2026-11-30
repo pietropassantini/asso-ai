@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -97,6 +99,7 @@ def test_cli_generate_train_export_compare_end_to_end(
         "2",
         "--seed-base",
         "0",
+        "--diagnostic",  # explicit opt-in: strict is the default (review B2)
         "--out",
         str(compare_path),
     )
@@ -104,9 +107,94 @@ def test_cli_generate_train_export_compare_end_to_end(
     assert summary["hands_played"] == 4  # 2 seeds x 2 orientations
     assert summary["wins_a"] + summary["draws"] + summary["wins_b"] == 4
     assert len(summary["digest"]) == 64
+    execution = summary["execution"]
+    assert execution["isolation_mode"] == "diagnostic"
+    assert execution["certified"] is False
+    assert execution["backend"] == "onnx"
+    assert execution["decision_ms"] >= 1
+    assert execution["worker_pid"] != os.getpid()
     assert compare_path.is_file()
     recorded = json.loads(compare_path.read_text(encoding="utf-8"))
-    assert recorded["summary"]["hands_played"] == 4
+    assert recorded["paired"]["summary"]["hands_played"] == 4
+    assert recorded["execution"]["isolation_mode"] == "diagnostic"
+    assert "P10" in recorded["note"]
+
+
+def test_cli_compare_numpy_backend_and_budget_override(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Review B2: the CLI exposes backend and a tighten-only budget override."""
+    dataset_path = tmp_path / "dataset.assodset"
+    model_path = tmp_path / "model.asso"
+    _run(capsys, "generate", "--out", str(dataset_path), "--hands", "4", "--seed", "11")
+    _run(
+        capsys,
+        "train",
+        "--data",
+        str(dataset_path),
+        "--out-model",
+        str(model_path),
+        "--hidden",
+        "8",
+        "--epochs",
+        "1",
+    )
+    code, summary = _run(
+        capsys,
+        "compare",
+        "--model",
+        str(model_path),
+        "--seeds",
+        "1",
+        "--backend",
+        "numpy",
+        "--timeout-ms",
+        "50",
+        "--diagnostic",
+    )
+    assert code == 0
+    assert summary["execution"]["backend"] == "numpy"
+    assert summary["execution"]["decision_ms"] == 50
+    assert summary["execution"]["budget_sources"]["decision_ms"] == "override"
+    # a relaxing override is refused
+    code, payload = _run(
+        capsys,
+        "compare",
+        "--model",
+        str(model_path),
+        "--seeds",
+        "1",
+        "--timeout-ms",
+        "1000",
+        "--diagnostic",
+    )
+    assert code == 1
+    assert "relax" in payload["stderr"]
+
+
+@pytest.mark.skipif(sys.platform == "linux", reason="strict containment is Linux-only")
+def test_cli_compare_strict_is_the_default_and_fails_closed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Review B2: no silent downgrade — strict is the default and fails closed."""
+    dataset_path = tmp_path / "dataset.assodset"
+    model_path = tmp_path / "model.asso"
+    _run(capsys, "generate", "--out", str(dataset_path), "--hands", "2", "--seed", "21")
+    _run(
+        capsys,
+        "train",
+        "--data",
+        str(dataset_path),
+        "--out-model",
+        str(model_path),
+        "--hidden",
+        "8",
+        "--epochs",
+        "1",
+    )
+    code, payload = _run(capsys, "compare", "--model", str(model_path), "--seeds", "1")
+    assert code == 1
+    assert "isolation" in payload["stderr"].lower()
 
 
 def test_cli_train_writes_a_reproducible_model(

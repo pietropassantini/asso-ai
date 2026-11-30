@@ -1,18 +1,44 @@
 {
   "comparisons": {
     "classic": {
-      "digest": "cf4daae6aaec93f399a1c41cabeefec36f577c74fdb171c8d0f41a74628361a4",
+      "comparison_digest": "1df1d5dabf7dc1cfd9213d73b2b8332bc944c91b07ee174857e109b2053c57f8",
       "draws": 7,
-      "elapsed_s": 3.78,
+      "elapsed_s": 6.44,
+      "execution": {
+        "backend": "onnx",
+        "budget_sources": {
+          "decision_ms": "runtime",
+          "memory_mib": "runtime"
+        },
+        "certified": false,
+        "decision_ms": 100,
+        "isolation_mode": "diagnostic",
+        "limits_max_candidates": 4096,
+        "memory_mib": 512,
+        "worker_pid": 29252
+      },
       "hands": 64,
       "losses": 30,
       "mean_diff": -0.046875,
       "wins": 27
     },
     "random": {
-      "digest": "7184de057694f91eedc7e0b86a1abcca38a4c0d3c71a2c8df40f5913dc27cae1",
+      "comparison_digest": "0a6599ae696fe69ff1af6fbed55ddc0de8877b915f05bb28a85fd8e7db829dfd",
       "draws": 0,
-      "elapsed_s": 4.88,
+      "elapsed_s": 6.8,
+      "execution": {
+        "backend": "onnx",
+        "budget_sources": {
+          "decision_ms": "runtime",
+          "memory_mib": "runtime"
+        },
+        "certified": false,
+        "decision_ms": 100,
+        "isolation_mode": "diagnostic",
+        "limits_max_candidates": 4096,
+        "memory_mib": 512,
+        "worker_pid": 54920
+      },
       "hands": 64,
       "losses": 1,
       "mean_diff": 6.703125,
@@ -27,19 +53,19 @@
   },
   "dataset": {
     "decisions": 8000,
-    "digest": "84a6731e7e286f289a74929d6084741e337789f3fb8c5d4b3759efce263d0929",
+    "digest": "db406fbd6d8b9d36258ae7ca559900b0d2200158f4b031928e20db06245d34b5",
     "file": "imitation-classic-200.assodset",
-    "file_bytes": 642165,
-    "first_generation_s": 25.35,
+    "file_bytes": 652690,
+    "first_generation_s": 52.49,
     "hands": 200,
-    "regeneration_s": 24.25,
+    "regeneration_s": 45.51,
     "rows": 44003,
     "teacher": "classic",
-    "version": "asso-imitation-0.1.0"
+    "version": "asso-imitation-0.2.0"
   },
   "note": "Descriptive development numbers only. The official statistical protocol (frozen budget, CI, permutation tests, reserved seeds, ratings) is P10; nothing here claims playing strength.",
   "package": {
-    "archive_sha256": "c38cb5246d983768b2f8c298811e2345d41e496c8c40dd91efc90e6b37b5c187",
+    "archive_sha256": "06df1cb404914672a543d85db729c6c4dbdeb84744ad60830a18d10756745393",
     "budget": {
       "decision_ms": 100,
       "memory_mib": 512,
@@ -48,14 +74,14 @@
         "memory_mib": "runtime"
       }
     },
-    "bytes": 72134,
+    "bytes": 72140,
     "certified": false,
     "declared": {
       "certified": false,
       "values": {
         "activation": "relu",
         "batch_decisions": 64,
-        "dataset_sha256": "84a6731e7e286f289a74929d6084741e337789f3fb8c5d4b3759efce263d0929",
+        "dataset_sha256": "db406fbd6d8b9d36258ae7ca559900b0d2200158f4b031928e20db06245d34b5",
         "epochs": 20,
         "epochs_run": 20,
         "final_train_loss": 0.02642177854859668,
@@ -66,7 +92,7 @@
         "train_hands": 160,
         "train_seed": 0,
         "trainer": "numpy",
-        "trainer_version": "asso-numpy-train-0.1.0",
+        "trainer_version": "asso-numpy-train-0.2.0",
         "val_accuracy": 0.96375,
         "val_fraction": 0.2,
         "val_hands": 40,
@@ -80,9 +106,9 @@
       "mode": "diagnostic",
       "official": {
         "backend": "onnx",
-        "baseline_bytes": 292552704,
+        "baseline_bytes": 292466688,
         "cpu_seconds": null,
-        "memory_cap_bytes": 829423616,
+        "memory_cap_bytes": 829337600,
         "memory_limit": true,
         "memory_mib": 512,
         "native_network_denied": false,
@@ -98,9 +124,9 @@
       },
       "reference": {
         "backend": "numpy",
-        "baseline_bytes": 292573184,
+        "baseline_bytes": 292483072,
         "cpu_seconds": null,
-        "memory_cap_bytes": 829444096,
+        "memory_cap_bytes": 829353984,
         "memory_limit": true,
         "memory_mib": 512,
         "native_network_denied": false,
@@ -136,7 +162,7 @@
     "play": {
       "decision_ms": 100,
       "final_digest": "2e99fe95b50aa30c2a9bd1a7a3cbe395fd28187d914289e2861c7e67874efdcb",
-      "isolated_pid": 17264,
+      "isolated_pid": 45924,
       "moves": 40
     },
     "strict_mode": {
@@ -196,7 +222,7 @@
         "val_loss": 0.1613086760044098
       }
     ],
-    "elapsed_s": 12.82,
+    "elapsed_s": 10.08,
     "epochs_run": 4,
     "first_epoch": {
       "epoch": 1,
@@ -227,16 +253,16 @@
       "play": {
         "decision_ms": 100,
         "final_digest": "2e99fe95b50aa30c2a9bd1a7a3cbe395fd28187d914289e2861c7e67874efdcb",
-        "isolated_pid": 108772,
+        "isolated_pid": 115612,
         "moves": 40
       },
       "valid": true
     },
-    "repeat_elapsed_s": 12.05,
+    "repeat_elapsed_s": 10.17,
     "repeat_identical": true,
-    "repeat_run_sha256": "2550b76f8e3f7812c9695bc91b8079ab9028d08925594e846607b5cf0d5592dc",
-    "run_sha256": "2550b76f8e3f7812c9695bc91b8079ab9028d08925594e846607b5cf0d5592dc",
-    "trainer_version": "asso-torch-train-0.1.0",
+    "repeat_run_sha256": "44de6c1d969f95ad0b25701006133006b32e9c97a9786b82ab73b0b0617551eb",
+    "run_sha256": "44de6c1d969f95ad0b25701006133006b32e9c97a9786b82ab73b0b0617551eb",
+    "trainer_version": "asso-torch-train-0.2.0",
     "weights_sha256": "3a914690da490c199683bf8459041e4b7eb71dafe5362608e2b2a51a1d137a40"
   },
   "training": {
@@ -376,8 +402,8 @@
         "val_loss": 0.11755820304025141
       }
     ],
-    "dataset_sha256": "84a6731e7e286f289a74929d6084741e337789f3fb8c5d4b3759efce263d0929",
-    "elapsed_s": 5.44,
+    "dataset_sha256": "db406fbd6d8b9d36258ae7ca559900b0d2200158f4b031928e20db06245d34b5",
+    "elapsed_s": 6.77,
     "epochs_run": 20,
     "first_epoch": {
       "epoch": 1,
@@ -391,12 +417,12 @@
       "val_accuracy": 0.96375,
       "val_loss": 0.11755820304025141
     },
-    "run_sha256": "6fc4bf864ea3719d6cf8353d05f200749ae6925582edf51393e0915b7e0930c8",
+    "run_sha256": "b1dde9b7a52fe256c3bb19704ed3d3644039b3404cf354fe84d017b77143538b",
     "split_overlap": [],
     "stopped_early": false,
     "train_hands": 160,
     "trainer": "numpy",
-    "trainer_version": "asso-numpy-train-0.1.0",
+    "trainer_version": "asso-numpy-train-0.2.0",
     "val_hands": 40,
     "weights_sha256": "d41686a8bdb30fd597b210700c3736b0466ccedbc112061d63b6ed44569abfaf"
   }

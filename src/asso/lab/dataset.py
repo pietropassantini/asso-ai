@@ -15,10 +15,21 @@ versioned :class:`~asso.sdk.BaselineRandom` stream, so dataset digests are
 platform- and CPython-version independent.
 
 Identity and versioning: the whole generation contract is frozen as
-:data:`DATASET_VERSION` ``asso-imitation-0.1.0``; the on-disk container is
-:data:`DATASET_FILE_VERSION` ``asso-dataset-0.1.0``. The digest covers
+:data:`DATASET_VERSION` ``asso-imitation-0.2.0``; the on-disk container is
+:data:`DATASET_FILE_VERSION` ``asso-dataset-0.2.0``. The digest covers
 versions (rules, protocol, encoder, baselines), the generation config, every
 sample's action ids/target and the exact float32 row bytes.
+
+Deal identity (review B1): a hand is identified by the **physical deal** —
+:func:`deal_identity` hashes the canonical 40-card partition and the dealer —
+not by its label. The frozen baseline RNG normalises its state modulo
+``2**64`` (ADR-0006), so a seed outside :data:`MAX_SEED` would silently alias
+another deal; the config therefore rejects it, and every hand must prove its
+provenance: its seed must be one of the generation seeds, its hand number
+must be that seed's position ``+ 1``, and its declared deal id must equal the
+one its seed really deals. Two hands can never carry the same deal id, so a
+renamed clone cannot smuggle a duplicated smazzata into a dataset and the
+splits compare deal ids, not labels.
 
 On-disk format (deterministic ZIP, fixed 1980-01-01 timestamps, sorted
 names, deflate): ``dataset.json`` (header + digest) plus six ``.npy``
@@ -30,9 +41,10 @@ revalidation of every sample.
 
 Split per smazzata (CP07 "zero overlap fra split"): :meth:`split` shuffles
 the hand order with a seeded :class:`~asso.sdk.BaselineRandom` stream and
-slices; the split unit is the **hand**, so no decision of a deal ever
-appears in both sides. Datasets never repeat a deal seed (rejected at
-config validation), which is what makes hand-level disjointness meaningful.
+slices; the split unit is the **hand**, and disjointness is checked on the
+canonical **deal identity**, so no deal — under any label — appears on both
+sides. Datasets never repeat a deal seed (rejected at config validation),
+which is what makes hand-level disjointness meaningful.
 """
 
 from __future__ import annotations
@@ -43,13 +55,20 @@ import json
 import zipfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Final
 
 import numpy as np
 import numpy.typing as npt
 
-from asso.engine import MOVES_PER_HAND, POSITIONS, RULES_VERSION, deal_hand
+from asso.engine import (
+    MOVES_PER_HAND,
+    POSITIONS,
+    RULES_VERSION,
+    GameState,
+    deal_hand,
+)
 from asso.protocol import PROTOCOL_VERSION
 from asso.sdk import (
     BASELINE_NAMES,
@@ -66,11 +85,21 @@ from asso.sdk.encoder import ENCODER_NAME, ENCODER_VERSION, FEATURE_DIM
 
 from .errors import DatasetError
 
-DATASET_VERSION: Final[str] = "asso-imitation-0.1.0"
+DATASET_VERSION: Final[str] = "asso-imitation-0.2.0"
 """Frozen identity of the imitation-dataset generation contract."""
 
-DATASET_FILE_VERSION: Final[str] = "asso-dataset-0.1.0"
+DATASET_FILE_VERSION: Final[str] = "asso-dataset-0.2.0"
 """Frozen identity of the on-disk dataset container."""
+
+MAX_SEED: Final[int] = 1 << 64
+"""Exclusive upper bound of a deal seed (review B1).
+
+:class:`asso.sdk.BaselineRandom` keeps ``seed & (2**64 - 1)`` as its state
+(ADR-0006), so two seeds that differ by a multiple of ``2**64`` deal the
+exactly identical smazzata. The documented seed domain is therefore
+``0 <= seed < 2**64`` and a config outside it is rejected instead of
+generating a silently duplicated deal.
+"""
 
 DATASET_JSON: Final[str] = "dataset.json"
 ROWS_MEMBER: Final[str] = "rows.npy"
@@ -110,6 +139,52 @@ _MAX_HAND_KEY_LEN: Final[int] = 128
 
 Rows = npt.NDArray[np.float32]
 IndexArray = npt.NDArray[np.int64]
+
+
+# ---------------------------------------------------------------------------
+# Deal identity (review B1)
+# ---------------------------------------------------------------------------
+
+
+def deal_identity(state: GameState) -> str:
+    """Canonical identity of the physical deal behind a hand state.
+
+    SHA-256 over the canonical JSON of ``{"dealer", "hands"}``: the 40-card
+    partition per position (already sorted by the engine, rules §3) plus the
+    dealer. Two hands are the same smazzata exactly when their ids match,
+    whatever their labels or seeds claim. ``match`` data (scores, hand
+    number) is deliberately excluded: the identity is the deal, not the
+    session.
+    """
+    payload = {
+        "dealer": state.hand.dealer,
+        "hands": [[card.id for card in cards] for cards in state.hand.hands],
+    }
+    return hashlib.sha256(_canonical(payload).encode("ascii")).hexdigest()
+
+
+@lru_cache(maxsize=8192)
+def _deal_identity_cached(seed: int, hand_number: int) -> str:
+    return deal_identity(deal_hand(BaselineRandom(seed), hand_number=hand_number))
+
+
+def deal_identity_for(seed: int, hand_number: int) -> str:
+    """Deal id that `seed`/`hand_number` really produce (cached, pure)."""
+    if not isinstance(seed, int) or isinstance(seed, bool) or not 0 <= seed < MAX_SEED:
+        raise DatasetError(f"seed must be an int in 0..2**64-1, got {seed!r}")
+    if not isinstance(hand_number, int) or isinstance(hand_number, bool) or hand_number < 1:
+        raise DatasetError(f"hand_number must be a positive int, got {hand_number!r}")
+    return _deal_identity_cached(seed, hand_number)
+
+
+def _require_deal_id(value: object, context: str) -> str:
+    if (
+        not isinstance(value, str)
+        or len(value) != 64
+        or any(char not in "0123456789abcdef" for char in value)
+    ):
+        raise DatasetError(f"{context}: deal_id must be a 64-char lowercase hex digest")
+    return value
 
 
 # ---------------------------------------------------------------------------
@@ -173,18 +248,32 @@ class DecisionSample:
 
 @dataclass(frozen=True, slots=True, eq=False)
 class DatasetHand:
-    """All decisions of one played hand (smazzata), keyed by its deal."""
+    """All decisions of one played hand (smazzata), keyed by its deal.
+
+    ``deal_id`` is the canonical identity of the physical deal
+    (:func:`deal_identity`): two hands with the same cards in the same seats
+    have the same id whatever their labels say. ``seed``/``hand_number`` are
+    the *provenance* of that deal and must be consistent with the generation
+    config (:class:`ImitationDataset`).
+    """
 
     hand_key: str
     seed: int
     hand_number: int
+    deal_id: str
     samples: tuple[DecisionSample, ...]
 
     def __post_init__(self) -> None:
         if not isinstance(self.seed, int) or isinstance(self.seed, bool) or self.seed < 0:
             raise DatasetError(f"seed must be a non-negative int, got {self.seed!r}")
+        if self.seed >= MAX_SEED:
+            raise DatasetError(
+                f"seed must be < 2**64, got {self.seed!r}: the baseline RNG normalises "
+                "seeds modulo 2**64, so a larger seed would alias another deal"
+            )
         if not isinstance(self.hand_number, int) or self.hand_number < 1:
             raise DatasetError(f"hand_number must be >= 1, got {self.hand_number!r}")
+        _require_deal_id(self.deal_id, f"hand {self.hand_key!r}")
         if not self.samples:
             raise DatasetError(f"hand {self.hand_key!r} has no samples")
         for sample in self.samples:
@@ -210,6 +299,12 @@ class DatasetConfig:
         for seed in self.seeds:
             if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:
                 raise DatasetError(f"seeds must be non-negative ints, got {seed!r}")
+            if seed >= MAX_SEED:
+                raise DatasetError(
+                    f"seed must be < 2**64, got {seed!r}: the baseline RNG normalises "
+                    "seeds modulo 2**64 (ADR-0006), so a larger seed would silently "
+                    "duplicate the deal of ``seed - 2**64``"
+                )
         if len(set(self.seeds)) != len(self.seeds):
             raise DatasetError(
                 "duplicate deal seeds: every hand must be a distinct deal (split hygiene)"
@@ -249,10 +344,52 @@ class ImitationDataset:
         keys = [hand.hand_key for hand in self.hands]
         if len(set(keys)) != len(keys):
             raise DatasetError("duplicate hand keys in dataset")
+        self._check_deal_provenance()
+
+    def _check_deal_provenance(self) -> None:
+        """Every hand must prove which deal it is and where it came from.
+
+        Review B1: unique labels are not enough. Each hand must (1) carry a
+        unique canonical deal id — a renamed duplicate is rejected —, (2)
+        have its seed in the generation config, (3) have the hand number of
+        that seed's position (``index + 1``), and (4) declare the deal id
+        that its seed really deals.
+        """
+        positions = {seed: index for index, seed in enumerate(self.config.seeds)}
+        deal_ids = [hand.deal_id for hand in self.hands]
+        duplicates = sorted({deal for deal in deal_ids if deal_ids.count(deal) > 1})
+        if duplicates:
+            raise DatasetError(
+                "duplicate deal identity: the same smazzata appears more than once "
+                f"({duplicates}); a renamed clone is not a new deal"
+            )
+        for hand in self.hands:
+            position = positions.get(hand.seed)
+            if position is None:
+                raise DatasetError(
+                    f"hand {hand.hand_key!r} has seed {hand.seed}, which is not in the "
+                    "generation config"
+                )
+            if hand.hand_number != position + 1:
+                raise DatasetError(
+                    f"hand {hand.hand_key!r} claims hand_number {hand.hand_number} but "
+                    f"its seed is position {position + 1} of the generation config"
+                )
+            expected = deal_identity_for(hand.seed, hand.hand_number)
+            if hand.deal_id != expected:
+                raise DatasetError(
+                    f"hand {hand.hand_key!r} declares deal {hand.deal_id} but seed "
+                    f"{hand.seed} / hand {hand.hand_number} deals {expected}"
+                )
 
     @property
     def hand_keys(self) -> tuple[str, ...]:
         return tuple(hand.hand_key for hand in self.hands)
+
+    @property
+    def deal_ids(self) -> tuple[str, ...]:
+        """Canonical identities of the deals in this dataset, in hand order."""
+        return tuple(hand.deal_id for hand in self.hands)
 
     @property
     def samples(self) -> tuple[DecisionSample, ...]:
@@ -323,6 +460,9 @@ class DatasetSplit:
         shared = set(self.train.hand_keys) & set(self.validation.hand_keys)
         if shared:
             raise DatasetError(f"split overlap on hands {sorted(shared)}")
+        shared_deals = set(self.train.deal_ids) & set(self.validation.deal_ids)
+        if shared_deals:
+            raise DatasetError(f"split overlap on deals {sorted(shared_deals)}")
 
     @classmethod
     def build(cls, dataset: ImitationDataset, *, val_fraction: float, seed: int) -> DatasetSplit:
@@ -397,6 +537,7 @@ def generate_dataset(config: DatasetConfig) -> ImitationDataset:
                 hand_key=hand_key,
                 seed=seed,
                 hand_number=hand_number,
+                deal_id=deal_identity(state),
                 samples=tuple(samples),
             )
         )
@@ -466,6 +607,7 @@ def _header_dict(dataset: ImitationDataset) -> dict[str, Any]:
                 "hand_key": hand.hand_key,
                 "seed": hand.seed,
                 "hand_number": hand.hand_number,
+                "deal_id": hand.deal_id,
                 "samples": [
                     {
                         "seat": sample.seat,
@@ -638,6 +780,7 @@ def _rebuild(
             "hand_key",
             "seed",
             "hand_number",
+            "deal_id",
             "samples",
         }:
             raise DatasetError("each header hand must have exactly the documented keys")
@@ -691,6 +834,7 @@ def _rebuild(
                 hand_key=raw_hand["hand_key"],
                 seed=int(raw_hand["seed"]),
                 hand_number=int(raw_hand["hand_number"]),
+                deal_id=_require_deal_id(raw_hand["deal_id"], f"hand {raw_hand['hand_key']!r}"),
                 samples=tuple(samples),
             )
         )

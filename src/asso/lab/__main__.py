@@ -102,6 +102,27 @@ def _build_parser() -> argparse.ArgumentParser:
     compare.add_argument("--opponent-seed", type=int, default=0)
     compare.add_argument("--name", default="model", help="model label in the comparison")
     compare.add_argument("--out", default=None, help="comparison JSON output path")
+    compare.add_argument(
+        "--backend",
+        choices=("onnx", "numpy"),
+        default="onnx",
+        help="isolated worker backend (ONNX Runtime by default)",
+    )
+    compare.add_argument(
+        "--timeout-ms",
+        type=int,
+        default=None,
+        help="decision budget override in ms; can only tighten the effective budget",
+    )
+    mode = compare.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--diagnostic",
+        action="store_true",
+        help=(
+            "run the isolated worker in diagnostic mode (never certified); "
+            "the default is strict and fails closed where containment is unavailable"
+        ),
+    )
 
     return parser
 
@@ -192,6 +213,8 @@ def _cmd_compare(args: argparse.Namespace) -> dict[str, Any]:
         raise LabError("--seed-base must be >= 0")
     if args.opponent_seed < 0:
         raise LabError("--opponent-seed must be >= 0")
+    if args.timeout_ms is not None and args.timeout_ms < 1:
+        raise LabError("--timeout-ms must be >= 1")
     model_bytes = Path(args.model).read_bytes()
     started = time.monotonic()
     comparison = development_comparison(
@@ -200,24 +223,29 @@ def _cmd_compare(args: argparse.Namespace) -> dict[str, Any]:
         seeds=range(args.seed_base, args.seed_base + args.seeds),
         opponent_seed=args.opponent_seed,
         name=args.name,
+        strict=not args.diagnostic,
+        backend=args.backend,
+        timeout_ms=args.timeout_ms,
     )
+    record = comparison.to_dict()
     if args.out:
         Path(args.out).write_text(
-            json.dumps(comparison.to_dict(), indent=2, sort_keys=True) + "\n",
+            json.dumps(record, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
     summary: dict[str, Any] = {
         "command": "compare",
-        "comparison_version": comparison.to_dict()["comparison_version"],
+        "comparison_version": record["comparison_version"],
         "model": str(Path(args.model)),
-        "name_a": comparison.name_a,
-        "name_b": comparison.name_b,
+        "name_a": comparison.comparison.name_a,
+        "name_b": comparison.comparison.name_b,
         "seeds": [args.seed_base, args.seed_base + args.seeds - 1],
         "hands_played": comparison.hands_played,
         "wins_a": comparison.wins_a,
         "draws": comparison.draws,
         "wins_b": comparison.wins_b,
         "mean_diff": comparison.mean_diff,
+        "execution": record["execution"],
         "digest": comparison.digest(),
         "out": str(Path(args.out)) if args.out else None,
         "elapsed_s": round(time.monotonic() - started, 3),

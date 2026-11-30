@@ -26,8 +26,8 @@ from asso.lab import (
     TrainConfig,
     export_package,
     generate_dataset,
-    package_agent_factory,
     train_torch,
+    trusted_teaching_agent_factory,
 )
 from asso.lab.dataset import flatten_samples
 from asso.lab.numpy_net import MlpSpec, NumPyMlp
@@ -104,7 +104,7 @@ def test_train_torch_is_deterministic_in_process() -> None:
 def test_exported_torch_model_plays_legally() -> None:
     result = train_torch(tiny_dataset(), tiny_config())
     data = export_package(result, name="tiny-torch-mlp")
-    factory = package_agent_factory(data)
+    factory = trusted_teaching_agent_factory(data)
     report = check_agent(
         factory, seeds=range(2), require_deterministic=True, require_stateless=True
     )

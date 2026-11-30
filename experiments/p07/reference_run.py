@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -25,8 +26,8 @@ from asso.lab import (
     development_comparison,
     export_package,
     generate_dataset,
-    package_agent_factory,
     train_numpy,
+    trusted_teaching_agent_factory,
 )
 from asso.runtime import validate_package
 from asso.sdk import check_agent
@@ -164,7 +165,7 @@ def main() -> int:
 
     # 4. Protocol conformance of the exported model (legal play on every seat)
     conformance = check_agent(
-        package_agent_factory(data),
+        trusted_teaching_agent_factory(data),
         seeds=range(6),
         require_deterministic=True,
         require_stateless=True,
@@ -177,14 +178,19 @@ def main() -> int:
     }
     print("conformance:", conformance.passed, conformance.hands_played, conformance.decisions)
 
-    # 5. Development paired comparison (descriptive only, NOT a strength claim)
+    # 5. Development paired comparison (descriptive only, NOT a strength claim).
+    #    Review B2: the supplied .asso runs in the isolated worker; strict where
+    #    certified containment exists, explicit diagnostic otherwise, and the
+    #    record carries the execution facts.
     comparisons: dict[str, object] = {}
+    strict = sys.platform == "linux"
     for opponent in ("random", "classic"):
         started = time.monotonic()
         comparison = development_comparison(
             data,
             opponent,
             seeds=range(DEV_SEED_BASE, DEV_SEED_BASE + args.dev_deals),
+            strict=strict,
         )
         comparisons[opponent] = {
             "hands": comparison.hands_played,
@@ -192,7 +198,8 @@ def main() -> int:
             "draws": comparison.draws,
             "losses": comparison.wins_b,
             "mean_diff": comparison.mean_diff,
-            "digest": comparison.digest(),
+            "execution": comparison.execution.to_dict(),
+            "comparison_digest": comparison.digest(),
             "elapsed_s": round(time.monotonic() - started, 2),
         }
         print("compare:", opponent, json.dumps(comparisons[opponent], sort_keys=True))
@@ -226,7 +233,7 @@ def main() -> int:
         torch_path.write_bytes(torch_data)
         torch_validation = validate_package(torch_data, strict=False)
         torch_conformance = check_agent(
-            package_agent_factory(torch_data),
+            trusted_teaching_agent_factory(torch_data),
             seeds=range(4),
             require_deterministic=True,
             require_stateless=True,

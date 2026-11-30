@@ -6,12 +6,26 @@ contract, so the export path, the model card and the reports are identical
 for either backend.
 
 Reproducibility boundary (ADR-0009): a run is *fully determined* by
-``(dataset digest, config)`` on a given environment (NumPy/BLAS version and
-thread layout, or PyTorch CPU build). The :meth:`TrainResult.digest` pins
-exactly that reproducible content — versions, config, split, per-epoch
-losses/accuracies and the weights digest — and deliberately **excludes**
-wall-clock timing and the timing-driven ``stopped_early`` flag. The
-observed digests are recorded in ``reports/P07-lab-supervised.md``.
+``(dataset digest, config)`` **within one environment** — NumPy/BLAS version
+and thread layout, or the PyTorch CPU build. The :meth:`TrainResult.digest`
+pins exactly that reproducible content — versions, config, split (hand keys
+**and** canonical deal ids), per-epoch losses/accuracies and the weights
+digest — and deliberately **excludes** wall-clock timing, the timing-driven
+``stopped_early`` flag and the environment fingerprint: they describe the
+machine, not the numbers the run produced. The environment is captured by
+:func:`environment_fingerprint` (Python, platform, NumPy/torch build, BLAS
+thread settings) and written to every log, so a saved log alone identifies
+the machine class that produced it.
+
+Time budget (review N1): when the soft ``time_budget_s`` binds, scheduling
+decides *how many* epochs run, so identical weights are only promised for an
+identical completed epoch/update count (``epochs_run`` is recorded and part
+of the digest). A run that stopped early is reproducible under the same stop
+point, not under the same wall-clock target.
+
+Split hygiene (review B1): both sides carry the canonical deal ids of their
+hands and ``TrainResult`` rejects any split that shares a deal, so a trainer
+cannot be fed a dataset whose labels look disjoint while a smazzata repeats.
 
 Budget (PRD §2 Lab "budget" logging, §7 "Tempi CPU"): every run declares a
 soft ``time_budget_s``; the loop checks it between epochs and stops early
@@ -23,8 +37,12 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
+import platform
+import sys
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from importlib import metadata
 from typing import Any, Final
 
 import numpy as np
@@ -32,15 +50,50 @@ import numpy as np
 from .errors import TrainingError
 from .numpy_net import ACTIVATIONS, MAX_HIDDEN, MAX_LAYERS, Activation, Layer
 
-NUMPY_TRAINER_VERSION: Final[str] = "asso-numpy-train-0.1.0"
+NUMPY_TRAINER_VERSION: Final[str] = "asso-numpy-train-0.2.0"
 """Frozen identity of the didactic NumPy trainer contract."""
 
-TORCH_TRAINER_VERSION: Final[str] = "asso-torch-train-0.1.0"
+TORCH_TRAINER_VERSION: Final[str] = "asso-torch-train-0.2.0"
 """Frozen identity of the PyTorch trainer contract."""
 
 TRAINER_NAMES: Final[tuple[str, ...]] = ("numpy", "torch")
 
-_TIMING_KEYS: Final[frozenset[str]] = frozenset({"elapsed_s", "stopped_early"})
+_NON_IDENTITY_KEYS: Final[frozenset[str]] = frozenset({"elapsed_s", "stopped_early", "environment"})
+_ENV_THREAD_VARS: Final[tuple[str, ...]] = (
+    "OMP_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+)
+
+
+def _dependency_version(name: str) -> str:
+    """Installed version from metadata only (never imports the package)."""
+    try:
+        return metadata.version(name)
+    except metadata.PackageNotFoundError:  # pragma: no cover - environment dependent
+        return "absent"
+
+
+def environment_fingerprint() -> tuple[tuple[str, str], ...]:
+    """Audit fingerprint of the run environment (review N1).
+
+    Recorded in every training log, **not** part of the run digest: it
+    identifies the machine class (Python, platform, NumPy/torch build, BLAS
+    thread settings) that produced a digest without making digests of
+    identical numbers differ across machines.
+    """
+    entries = {
+        "python": platform.python_version(),
+        "implementation": platform.python_implementation(),
+        "platform": platform.platform(),
+        "machine": platform.machine(),
+        "byteorder": sys.byteorder,
+        "numpy": _dependency_version("numpy"),
+        "torch": _dependency_version("torch"),
+    }
+    for name in _ENV_THREAD_VARS:
+        entries[name.lower()] = os.environ.get(name, "unset")
+    return tuple(sorted(entries.items()))
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,11 +238,14 @@ class TrainResult:
     dataset_digest: str
     train_hand_keys: tuple[str, ...]
     val_hand_keys: tuple[str, ...]
+    train_deal_ids: tuple[str, ...]
+    val_deal_ids: tuple[str, ...]
     epochs: tuple[EpochRecord, ...]
     stopped_early: bool
     elapsed_s: float
     layers: tuple[Layer, ...] = field(repr=False)
     weights_sha256: str
+    environment: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self) -> None:
         if self.trainer not in TRAINER_NAMES:
@@ -204,6 +260,35 @@ class TrainResult:
             keys = getattr(self, name)
             if not isinstance(keys, tuple) or not keys:
                 raise TrainingError(f"{name} must be a non-empty tuple of hand keys")
+        for name in ("train_deal_ids", "val_deal_ids"):
+            deals = getattr(self, name)
+            if not isinstance(deals, tuple) or not deals:
+                raise TrainingError(f"{name} must be a non-empty tuple of deal ids")
+            if any(
+                not isinstance(deal, str)
+                or len(deal) != 64
+                or any(char not in "0123456789abcdef" for char in deal)
+                for deal in deals
+            ):
+                raise TrainingError(f"{name} must hold 64-char lowercase hex deal ids")
+        if len(set(self.train_deal_ids)) != len(self.train_deal_ids):
+            raise TrainingError("train_deal_ids contains a duplicated deal")
+        if len(set(self.val_deal_ids)) != len(self.val_deal_ids):
+            raise TrainingError("val_deal_ids contains a duplicated deal")
+        shared = set(self.train_deal_ids) & set(self.val_deal_ids)
+        if shared:
+            raise TrainingError(
+                f"the split shares {len(shared)} deal(s) between train and validation"
+            )
+        if not isinstance(self.environment, tuple):
+            raise TrainingError("environment must be a tuple of (key, value) strings")
+        for item in self.environment:
+            if (
+                not isinstance(item, tuple)
+                or len(item) != 2
+                or not all(isinstance(part, str) and part for part in item)
+            ):
+                raise TrainingError("environment entries must be non-empty (key, value) pairs")
         if not isinstance(self.epochs, tuple):
             raise TrainingError("epochs must be a tuple of EpochRecord")
         if not isinstance(self.elapsed_s, int | float) or not math.isfinite(self.elapsed_s):
@@ -251,19 +336,25 @@ class TrainResult:
                 "val_hands": len(self.val_hand_keys),
                 "train_hand_keys": list(self.train_hand_keys),
                 "val_hand_keys": list(self.val_hand_keys),
+                "train_deal_ids": list(self.train_deal_ids),
+                "val_deal_ids": list(self.val_deal_ids),
             },
             "epochs": [record.to_dict() for record in self.epochs],
             "stopped_early": self.stopped_early,
             "elapsed_s": float(self.elapsed_s),
             "weights_sha256": self.weights_sha256,
+            "environment": dict(self.environment),
         }
 
     def digest(self) -> str:
         """SHA-256 of the canonical JSON of the reproducible content.
 
-        Excludes wall-clock fields (``elapsed_s``, ``stopped_early``): they
-        depend on the machine, not on the run's identity (ADR-0009).
+        Excludes the wall-clock fields (``elapsed_s``, ``stopped_early``) and
+        the environment fingerprint: they describe the machine, not the numbers
+        the run produced (ADR-0009, review N1). Reproducibility of a digest is
+        conditional on the same completed epoch count (``epochs_run``) and the
+        same environment recorded alongside it.
         """
-        payload = {k: v for k, v in self.to_dict().items() if k not in _TIMING_KEYS}
+        payload = {k: v for k, v in self.to_dict().items() if k not in _NON_IDENTITY_KEYS}
         text = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
         return hashlib.sha256(text.encode("utf-8")).hexdigest()

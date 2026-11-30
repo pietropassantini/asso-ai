@@ -207,14 +207,13 @@ class NumPyMlp:
         return self._spec
 
     def layers(self) -> tuple[Layer, ...]:
-        """The current weights as float32 builder layers (fresh copies)."""
-        return tuple(
-            (
-                np.ascontiguousarray(w, dtype=np.float32),
-                np.ascontiguousarray(b, dtype=np.float32),
-            )
-            for w, b in self._layers
-        )
+        """A **detached copy** of the weights in builder layout (float32).
+
+        Review N2: this returns real copies, not aliases of the live
+        parameters, so a caller cannot mutate the network through a
+        supposedly read-only snapshot (or observe later updates through it).
+        """
+        return tuple((w.copy(), b.copy()) for w, b in self._layers)
 
     def forward(self, rows: Array) -> Array:
         """Scores ``[N]`` for candidate rows ``[N, dim]`` (no cache)."""

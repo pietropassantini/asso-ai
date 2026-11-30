@@ -169,3 +169,97 @@ installed.
 - Lead time: 200-hand dataset ≈ 25 s, NumPy training (20 epochs, 6.4k
   decisions) ≈ 5 s, torch training (4 epochs) ≈ 13 s on the development
   laptop — comfortably inside a course session.
+
+## Revision R1 — independent review FAIL (B1, B2); N1–N3 notes
+
+Status of this revision: Proposed (re-check pending). The independent review
+of 2026-11-30 (`docs/review/P07-lab-supervised.md`) accepted the numerical
+work but found two blocking contract defects and three notes. This revision
+tightens the contracts; the earlier version tags are superseded.
+
+### B1 — deal identity, not labels
+
+*Finding.* `DatasetConfig` rejected equal seed integers but the frozen RNG
+normalises its state modulo `2**64`, so seeds `s` and `s + 2**64` deal the
+same smazzata; and a hand could be cloned with new labels while the
+constructor only compared labels. A whole duplicated deal could therefore
+sit on both sides of a "disjoint" split.
+
+*Decision.*
+
+- **Seed domain.** The documented deal-seed domain is `0 <= seed < 2**64`
+  (`MAX_SEED`); a config or hand outside it is rejected with an explicit
+  message instead of dealing an alias. The frozen P04 RNG is *not* touched.
+- **Canonical deal identity.** `deal_identity(state)` hashes the canonical
+  40-card partition plus the dealer (the engine's sorted hands, rules §3);
+  `deal_identity_for(seed, hand_number)` derives it from the seed. Labels,
+  scores and hand numbers are not part of the identity.
+- **Provenance validation.** Every `DatasetHand` carries `deal_id`. An
+  `ImitationDataset` rejects duplicate deal ids (a renamed clone is not a
+  new deal), requires each hand's seed to be in the generation config, its
+  hand number to be that seed's position `+ 1`, and its declared deal id to
+  equal the one its seed really deals. The same validation runs on load, so
+  a tampered container cannot smuggle a duplicate.
+- **Split hygiene on deals.** `DatasetSplit` checks the canonical deal ids
+  (not only the keys) and `TrainResult` re-checks them, so a trainer cannot
+  log a nominally disjoint split over a repeated smazzata.
+- **Versions.** Dataset contract `asso-imitation-0.2.0`, container
+  `asso-dataset-0.2.0`; dataset digests change accordingly.
+- **Accepted cost/limit.** Identity is re-derived per hand at construction
+  and load (cached per `(seed, hand_number)`), which costs one deal per hand:
+  200 hands ≈ +25 s generation. Genuine coincidental feature-row equality
+  between *different* deals stays legal and is not policed.
+
+### B2 — supplied `.asso` files run contained
+
+*Finding.* `python -m asso.lab compare --model PATH` scored an arbitrary
+package in the caller process, without the P05/P06 worker boundary or the
+effective budgets. "Descriptive statistics" says nothing about *how* an
+untrusted artifact executes.
+
+*Decision.*
+
+- The public comparison (`asso-lab-compare-0.1.0`) loads and validates the
+  package, computes the **effective budget** (stricter of runtime and
+  manifest; an override may only tighten), and scores through
+  `IsolatedScorer` with that decision/memory budget.
+- **Strict is the default**; where certified containment is unavailable it
+  raises `IsolationUnavailable` (Linux-only, ADR-0007). `strict=False` is the
+  explicit `--diagnostic` opt-in and is reported as `certified: false`.
+- The worker is **owned** by the comparison and closed in `finally` on every
+  path; a timeout/worker failure surfaces as the runtime error (the SDK's
+  `AgentError` wrapper is unwrapped) and the worker is never restarted.
+- The record carries **execution facts**: backend, isolation mode,
+  certification, effective decision/memory budgets with their sources, worker
+  pid. The numbers and the way they were produced travel together.
+- The in-process helper is renamed `trusted_teaching_agent_factory` and
+  documented as trusted-only (notebooks, unit tests, our own packages); it is
+  never the implicit path for a supplied file. `asso match` and the REST
+  server keep their existing isolated paths.
+
+### N1 — environment and time-budget reproducibility
+
+Every run log now carries an `environment` fingerprint (Python and platform,
+NumPy/torch versions from package metadata, BLAS thread variables,
+byte order). It is recorded but **excluded from the run digest** (which stays
+a digest of the numbers produced). Reproducibility is documented as
+conditional on the same completed epoch count: a run stopped by the soft
+wall-clock budget is reproducible only at the same stop point.
+
+### N2 — `NumPyMlp.layers()` returns copies
+
+`layers()` now returns detached copies, so a snapshot cannot mutate the live
+network or observe later updates; regression test asserts no shared memory.
+
+### N3 — evidence hygiene
+
+The report's hash table, per-file test counts and CI references are
+regenerated from the reworked tree; the step document hash in the previous
+report was stale because the document had changed with the CI note.
+
+### Consequence of R1
+
+Trainer version tags move to `asso-numpy-train-0.2.0` and
+`asso-torch-train-0.2.0` (records carry deal ids and the environment
+fingerprint). The dataset contract and container are incompatible with
+`0.1.0` and reject old files by version, as intended.

@@ -7,41 +7,138 @@ Date: 2026-11-30
 Rules: `scopone-0.1.0` · Protocol: `asso-protocol-0.1.0` · Encoder:
 `asso-canonical@0.1.0` (spec SHA-256 `3f7b0fac…cf918`) · Baselines:
 `asso-baselines-0.2.0` · RNG: `asso-splitmix64-1.0.0` · Dataset:
-`asso-imitation-0.1.0` / container `asso-dataset-0.1.0` · NumPy trainer:
-`asso-numpy-train-0.1.0` · PyTorch trainer: `asso-torch-train-0.1.0` ·
-Format: `asso-format-0.1.0` · Paired dev harness: `asso-paired-dev-0.2.0`.
+`asso-imitation-0.2.0` / container `asso-dataset-0.2.0` · NumPy trainer:
+`asso-numpy-train-0.2.0` · PyTorch trainer: `asso-torch-train-0.2.0` ·
+Comparison: `asso-lab-compare-0.1.0` · Format: `asso-format-0.1.0` · Paired
+dev harness: `asso-paired-dev-0.2.0`.
 
 **Status: WAITING_INDEPENDENT_REVIEW.** This report records evidence; it does
-**not** declare PASS. The PASS belongs to the independent reviewer and the
-approval to the human gate (ADR-0009 is Proposed).
+**not** declare PASS. The first submission (`7fe3c3a`) was reviewed **FAIL**
+(B1, B2 + notes N1–N3); this version is the rework and awaits the independent
+re-check. ADR-0009 is Proposed (revision R1).
 
 ## Context
 
 P04 (baselines, ADR-0006) and P05 (runtime/`.asso`, ADR-0007) are APPROVED
-and merged, so P07's dependencies are satisfied. P07 builds the supervised
-path of the course: datasets from the baselines, splits per smazzata, the
-didactic NumPy network, the optional PyTorch model, and export to `.asso`.
-No engine, protocol or SDK file was touched.
+and merged. P07 builds the supervised path: datasets from the baselines,
+splits per smazzata, the didactic NumPy network, the optional PyTorch model
+and export to `.asso`. No engine, protocol, SDK or runtime file was touched.
 
-## What was done
+## Independent review of the first submission and the rework
 
-- `src/asso/lab/` (new package, 9 modules ≈ 1 200 lines):
-  `dataset.py` (contract, container, split, flatten), `numpy_net.py`
-  (MLP + manual backprop + losses), `numpy_train.py`, `torch_train.py`,
-  `train.py` (config/record/digests), `export.py`, `compare.py`,
-  `errors.py`, `__init__.py` (lazy torch wrapper), `__main__.py` (CLI).
-- `pyproject.toml`: new `lab` extra with exact pins for `torch==2.15.0+cpu`
-  and its closure; mypy override for torch's missing type information. **No
-  base dependency added.**
-- `.github/workflows/ci.yml`: `pip install -e ".[dev,lab]"
-  --extra-index-url https://download.pytorch.org/whl/cpu` in Quality and
-  inventory jobs, so the torch path is exercised on Linux for 3.12 and 3.14.
-- `experiments/p07/reference_run.py`: the reproducible reference run behind
-  the numbers below.
-- Tests: 6 new files, 55 tests. Docs: ADR-0009 (Proposed), step doc,
-  README usage section, BACKLOG.
+Review: `docs/review/P07-lab-supervised.md` (reviewer Codex, reviewed HEAD
+`7fe3c3a`, implementation `6924d8d`). Verdict **FAIL**, with the numerical
+work accepted (manual backprop agreed with PyTorch autograd to ≤2.4e-07 across
+all four activations; ONNX parity ≤7.2e-07; dataset digest and reference
+metrics reproduced byte-for-byte).
 
-## Commands run (local, Windows 11, CPython 3.14.0, torch 2.15.0+cpu)
+### Rework R1 — B1 (deal identity, not labels)
+
+Reviewer reproductions:
+
+1. `DatasetConfig(seeds=(0,1,2,3,2**64))` accepted: hand `0:1` and hand
+   `18446744073709551616:5` are the *same* smazzata (the frozen RNG keeps
+   `seed & (2**64-1)`; hand numbers differing by 4 deal identically), yet the
+   split compared labels only → 40 identical decisions on both sides.
+2. A hand cloned with `dataclasses.replace`, renamed keys and rebuilt as
+   `ImitationDataset(config=original.config, hands=(original, clone))` was
+   accepted, saved, digested and loaded; a 50/50 split again shared 40
+   decisions, and loaded hand seeds `[0,0]` disagreed with config seeds
+   `(0,1)`.
+
+Corrections (all in `src/asso/lab/dataset.py`, ADR-0009 revision R1):
+
+- **Seed domain**: `MAX_SEED = 2**64`, exclusive. Configs and hands outside
+  it are rejected with the reason (RNG alias), the P04 RNG is untouched.
+- **Canonical deal identity**: `deal_identity(state)` = SHA-256 of the
+  canonical 40-card partition (engine-sorted hands) + dealer;
+  `deal_identity_for(seed, hand_number)` derives it, cached per pair.
+- **Provenance proof**: every hand carries `deal_id`; an `ImitationDataset`
+  rejects duplicate deal ids, seeds absent from the config, hand numbers
+  that are not the seed's position `+1`, and forged deal ids. The same
+  `__post_init__` runs on load, so tampered containers cannot pass.
+- **Split hygiene**: `DatasetSplit` compares canonical deal ids (in addition
+  to keys); `TrainResult` re-checks the recorded deal ids are disjoint.
+- **Versions**: dataset `asso-imitation-0.2.0`, container
+  `asso-dataset-0.2.0`; `0.1.0` files are refused by version.
+- **Accepted cost**: identity is re-derived per hand (one extra deal per
+  hand, cached): 200 hands now generate in 52.5 s instead of 25 s.
+- **Explicitly still legal**: two genuinely different deals whose feature
+  rows happen to coincide are not policed — only deal identity is.
+
+Regressions (`tests/test_lab_dataset.py`): duplicate deal id rejected;
+renamed clone rejected; wrong seed/hand-number rejected; forged deal id
+rejected; identity equality across the `2**64` alias and inequality with a
+different hand number; seed domain; split built from the same deal under two
+labels raises `split overlap on deals`; a valid subset (needed by splits)
+still constructs.
+
+Verification after the rework (the exact probes, adapted to assert
+rejection):
+
+```
+DatasetConfig(seeds=(0,1,2,3,2**64))             -> DatasetError (2**64 alias)
+ImitationDataset(config, (hand, renamed_clone))  -> DatasetError (duplicate deal)
+hand with seed=0, hand_number=2                  -> DatasetError (provenance)
+hand with deal_id="0"*64                         -> DatasetError (declares deal)
+DatasetSplit(train, val, same deal, 2 labels)    -> DatasetError (deal overlap)
+split of a 10-hand dataset                       -> deal overlap: set() (empty)
+```
+
+### Rework R1 — B2 (supplied `.asso` files run contained)
+
+Reviewer probe: a benign package declaring `decision_ms=1` was wrapped so
+that `NumpyBackend.score` slept 25 ms; a one-seed comparison completed with
+all **40 model calls in the caller PID**, each ≥25.2 ms, no timeout applied.
+
+Corrections (`src/asso/lab/compare.py`, `export.py`, `__main__.py`; ADR-0009
+revision R1):
+
+- the public comparison now loads/validates the package, computes the
+  **effective budget** (`effective_budget`: stricter of runtime and manifest,
+  override may only tighten) and scores through `IsolatedScorer` with that
+  decision/memory budget;
+- isolation is **strict by default** (fails closed with `IsolationUnavailable`
+  where certification is unavailable); `strict=False` is the explicit
+  `--diagnostic` opt-in and is reported as `certified: false`;
+- the worker is owned by the comparison and closed in `finally` on every
+  path; a timeout/worker failure propagates as the runtime error (the SDK's
+  `AgentError` wrapper is unwrapped, the agent context stays as the cause)
+  and the worker is never restarted;
+- the record (`LabComparison`, `asso-lab-compare-0.1.0`) carries
+  `ExecutionFacts`: backend, isolation mode, certification, effective
+  decision/memory budgets with their sources, worker pid, plus the explicit
+  "P10 owns the official protocol" note;
+- the in-process helper is renamed `trusted_teaching_agent_factory` and
+  documented as trusted-only, so it can never be the implicit path for a
+  supplied file;
+- CLI: `compare` grew `--backend onnx|numpy`, a tighten-only `--timeout-ms`
+  and `--diagnostic`; the summary prints the execution facts.
+
+Regressions (`tests/test_lab_compare.py`): the comparison runs in a child PID
+(`execution.worker_pid != os.getpid()`) and leaves no live child; facts and
+version recorded; diagnostic mode never certified; a real timeout on the P05
+slow graph raises `WorkerTimeout`, kills and closes the worker, and a second
+`score` fails closed; an injected scoring failure still closes the worker
+exactly once; strict mode certifies on Linux (skipped elsewhere) and fails
+closed off Linux; a relaxing `--timeout-ms` is refused. CLI tests cover the
+diagnostic flag, `--backend numpy`, the override source and the strict
+default failure.
+
+### Rework R1 — notes
+
+- **N1**: `TrainResult` now records `environment` (Python/platform,
+  NumPy/torch versions from package metadata, BLAS thread variables, byte
+  order) in the log; the environment is **excluded from the run digest**
+  (a digest of numbers, not of machines). The docstrings, ADR and this report
+  state that reproducibility is conditional on the same completed epoch
+  count when the soft wall-clock budget binds (`epochs_run` is in the digest).
+- **N2**: `NumPyMlp.layers()` returns detached copies; a regression asserts
+  no shared memory and that mutating a snapshot does not change the network.
+- **N3**: per-file counts, the hash table and the CI references below are
+  regenerated from the reworked tree.
+
+## Commands run (Windows 11, CPython 3.14.0, torch 2.15.0+cpu)
 
 ```
 .venv/Scripts/python -m pip install -e ".[dev,lab]" \
@@ -51,32 +148,25 @@ No engine, protocol or SDK file was touched.
      sympy 1.14.0; `pip check` -> "No broken requirements found."
 
 .venv/Scripts/python -m pytest
-  -> 775 passed, 4 skipped in 215.65s
-     (baseline before this step: 720 passed, 3 skipped; +55 tests, +1 skip
-      is the pre-existing Linux-only set, unchanged)
+  -> 792 passed, 4 skipped in 241.44s
+     (before the step: 720 passed, 3 skipped; the 4th skip is the new
+      Linux-only strict-certification comparison test; the other three are
+      the pre-existing Linux-only runtime skips)
 
 .venv/Scripts/python -m pytest tests/test_lab_*.py
-  -> 55 passed in 23.04s
-     (dataset 17, numpy 19, torch 10, cli 6, compare 3, layering 4)
+  -> 72 passed + 1 Linux-only skip in 72.56s
+     (dataset 22, numpy 21, torch 8, cli 7, compare 10 (+1 skipped),
+      layering 4)
 
-.venv/Scripts/python -m ruff check .
-  -> All checks passed!
-
-.venv/Scripts/python -m ruff format --check .
-  -> 104 files already formatted
-
-.venv/Scripts/python -m mypy
-  -> Success: no issues found in 103 source files
+.venv/Scripts/python -m ruff check .          -> All checks passed!
+.venv/Scripts/python -m ruff format --check . -> 104 files already formatted
+.venv/Scripts/python -m mypy                  -> Success: no issues found in 103 source files
 
 .venv/Scripts/python experiments/p07/reference_run.py
   -> dataset, training, package, conformance, comparisons, torch (below)
 ```
 
-Skipped tests (unchanged, platform-scoped, not P07):
-`test_runtime_server.py:902`, `test_runtime_worker.py:209/230/387` — all
-"strict certified isolation is Linux-only" / seccomp `/proc` checks.
-
-## Dependency inventory (lab extra, exact pins; `pip freeze` excerpt)
+## Dependency inventory (lab extra, exact pins)
 
 ```
 torch==2.15.0+cpu   filelock==4.3.2   fsspec==2026.9.0   Jinja2==3.1.6
@@ -88,234 +178,180 @@ packaging==26.4     typing_extensions==4.16.0
 
 Wheels verified for Linux (`manylinux_2_28_x86_64`) and Windows
 (`win_amd64`) on cp312 and cp314 from the official PyTorch CPU index; the
-`+cpu` local version requires `--extra-index-url`, which is why the install
-command is part of the contract (and why `TORCH_INSTALL_HINT` exists).
+`+cpu` local version needs `--extra-index-url`, hence `TORCH_INSTALL_HINT`.
+No base dependency was added.
 
 ## Secret scan
 
-Local: no gitleaks binary is installed in this environment, so the local
-check is `tests/test_secrets.py` (regex scan of every tracked text file,
-patterns built by concatenation so the test file itself stays clean):
-`pytest tests/test_secrets.py` -> passed.
+Local: `tests/test_secrets.py` (regex scan of every tracked text file,
+patterns built by concatenation) — passed; no gitleaks binary is installed
+here. CI: the `Secret scan` (gitleaks) job is part of every run listed below
+and green in all of them. No secret material was added.
 
-CI: the branch `p07-lab-supervised` was pushed and CI run
-[`46493557507`](https://github.com/pietropassantini/asso-ai/actions/runs/46493557507)
-on `6924d8d` is **success** in all four jobs — Quality 3.12, Quality 3.14,
-`Secret scan` (gitleaks) and `Dependency inventory` (`pip check` clean). No
-secret material, token or key was added by this step (the new files contain
-only code, docs and numeric constants).
+## CP07 evidence (reworked tree)
 
-## CI (branch `p07-lab-supervised`, commit `6924d8d`)
+### Dataset
 
-| Job | Result |
-|---|---|
-| Quality (Python 3.12) | success — Install `.[dev,lab]`, Ruff lint, Ruff format, mypy, pytest |
-| Quality (Python 3.14) | success — same steps |
-| Secret scan (gitleaks) | success |
-| Dependency inventory | success |
+200 hands, teacher `classic`, deal seeds 1000..1199:
 
-The Linux runs are the ones that exercise the torch path (installed from
-`https://download.pytorch.org/whl/cpu`) **and** the strict-isolation tests
-that are skipped on Windows, so the torch trainer, the layering rules and
-the strict worker checks are all covered by CI.
+```
+version    asso-imitation-0.2.0 / container asso-dataset-0.2.0
+decisions  8000      rows 44003      file 652690 bytes
+digest     db406fbd6d8b9d36258ae7ca559900b0d2200158f4b031928e20db06245d34b5
+generation 52.49 s   regeneration 45.51 s (identical digest)
+deal ids   200 distinct (provenance re-derived and validated on load)
+```
 
-The follow-up docs commit `0c9d59f` (this report, step doc, backlog) also
-ran: CI run `46494439690` -> **success** in all four jobs (Quality 3.12,
-Quality 3.14, Secret scan, Dependency inventory).
+The digest covers versions, config, deal ids, action ids/targets and the
+exact float32 array bytes. The test suite pins a smaller dataset
+(`seeds (0,1,2,3)` → `29b5b2a777bfa623b4e493276aa527e67d8013f777ecd9df84d1478aef295002`,
+160 decisions / 880 rows). Binary artifacts are gitignored and regenerated
+byte-identically by the reference script.
 
-## CP07 evidence
+### Split
 
-### Zero overlap between splits
+160 train / 40 validation hands, `split_overlap: []`; the record carries both
+hand-key lists **and** both deal-id lists, and `TrainResult` refuses a split
+that shares a deal (`test_train_result_records_deal_ids_and_environment`).
 
-`ImitationDataset.split(val_fraction, seed)` shuffles hand keys with the
-frozen `BaselineRandom` stream and slices, so a deal is entirely on one
-side. Asserted in `tests/test_lab_dataset.py`:
-`test_split_has_zero_overlap_full_coverage_and_determinism` checks hand-key
-disjointness, full coverage, determinism per seed, and — on the decision
-triples `(hand_key, seat, move)` — that no decision appears on both sides;
-`test_split_keeps_at_least_one_hand_per_side` and
-`test_split_rejects_bad_arguments` cover the boundary cases;
-`DatasetConfig` rejects duplicate deal seeds (without that, hand-level
-disjointness would be nominal).
+### Training metrics (NumPy, `asso-numpy-train-0.2.0`)
 
-Reference run: 200 hands, split 160 train / 40 validation,
-`"split_overlap": []`.
-
-### Loss and metrics recorded
-
-The training log (CLI `<out-model>.train.json`, or
-`experiments/p07/reference-run.json`) is `TrainResult.to_dict()` plus the
-run digest: versions, full `TrainConfig`, dataset digest, both hand-key
-lists, every epoch's `train_loss`/`val_loss`/`val_accuracy`,
-`weights_sha256`, `stopped_early` and `elapsed_s`. The model card renders
-the same table.
-
-NumPy trainer (`asso-numpy-train-0.1.0`), ReLU MLP 257→64→32→1, plain SGD,
-lr 0.1, batch 64 decisions, seed 0, 20 epochs, 5.44 s:
+ReLU MLP 257→64→32→1, plain SGD, lr 0.1, batch 64 decisions, seed 0,
+20 epochs, 6.77 s (identity validation included):
 
 | epoch | train loss | val loss | val accuracy |
 |---|---|---|---|
 | 1 | 1.144400 | 0.786854 | 0.7506 |
 | 20 | 0.026422 | 0.117558 | 0.9638 |
 
-(monotone-ish decrease; the full curve is in `reference-run.json`.)
-
-PyTorch trainer (`asso-torch-train-0.1.0`), same architecture and split,
-Adam lr 0.001, batch 64, seed 0, 4 epochs, 12.82 s:
-
-| epoch | train loss | val loss | val accuracy |
-|---|---|---|---|
-| 1 | 1.111841 | 0.566628 | 0.8631 |
-| 4 | 0.193033 | 0.161309 | 0.9606 |
-
-Reproducibility (environment-scoped, ADR-0009):
-NumPy run digest `6fc4bf864ea3719d6cf8353d05f200749ae6925582edf51393e0915b7e0930c8`,
+Run digest `b1dde9b7a52fe256c3bb19704ed3d3644039b3404cf354fe84d017b77143538b`,
 weights `d41686a8bdb30fd597b210700c3736b0466ccedbc112061d63b6ed44569abfaf`
-(identical on re-run, `test_train_numpy_is_deterministic_in_process`);
-torch run digest `2550b76f8e3f7812c9695bc91b8079ab9028d08925594e846607b5cf0d5592dc`
-with `repeat_identical: true` (a second identical run reproduced the digest
-and weights `3a914690…7a40`).
+(identical to the pre-rework run: the rework changed the record, not the
+optimisation). Environment fingerprint present in the log
+(`environment: {byteorder, implementation, machine, mkl_num_threads,
+numpy, omp_num_threads, openblas_num_threads, platform, python, torch}`).
 
-Gradient verification (day-4 checkpoint,
-`test_gradient_check_with_finite_differences`): analytic gradients vs
-central differences (`h = 0.05`, float32, `rel=5e-2, abs=2e-4`) pass on all
-five feasible probes of a `257→4→1` tanh network. The `NumPyMlp` forward
+PyTorch (`asso-torch-train-0.2.0`), same architecture/split, Adam lr 0.001,
+batch 64, seed 0, 4 epochs, 10.08 s: train 1.1118 → 0.1930, val 0.5666 →
+0.1613, accuracy 0.863 → 0.961; run digest
+`44de6c1d969f95ad0b25701006133006b32e9c97a9786b82ab73b0b0617551eb` with a
+bit-identical repeat run (`repeat_identical: true`).
+
+Gradient verification: analytic vs central differences (`h=0.05`, float32,
+`rel=5e-2, abs=2e-4`) passes on every feasible probe; the NumPy forward
 matches the ONNX builder graph within the P05 parity tolerance for both
-backends (`test_forward_matches_builder_graph_within_parity`).
+backends.
 
-### Exported model plays legally
+### Exported package and protocol conformance
 
-`validate_package` (diagnostic mode on win32; strict is Linux-only per
-ADR-0007) on `supervised-classic-200-numpy.asso`:
+`validate_package` (diagnostic on win32; strict is Linux-only, ADR-0007) on
+`supervised-classic-200-numpy.asso`:
 
 ```
 valid: true      certified: false (diagnostic)      errors: []
-bytes 72134      archive_sha256 c38cb5246d983768b2f8c298811e2345d41e496c8c40dd91efc90e6b37b5c187
-model sha256      b1e6b7ed76933019a27eb789c316619c412d80cbce8cfd95842385b964270e5e
-operators         Gemm 3, Relu 2, Reshape 1    parameters 18625   opset 17
-parity            80 observations / 449 rows, max_abs_diff 1.53e-05,
-                  argmax agreement 1.0, within_tolerance true
-play              40 moves in an isolated worker, final digest 2e99fe95…efdcb
-strict_mode       valid false — IsolationUnavailable: strict isolation
-                  unavailable on win32 (expected, documented; not a P07 defect)
+bytes 72140      archive_sha256 06df1cb404914672a543d85db729c6c4dbdeb84744ad60830a18d10756745393
+model sha256     b1e6b7ed76933019a27eb789c316619c412d80cbce8cfd95842385b964270e5e
+operators        Gemm 3, Relu 2, Reshape 1    parameters 18625   opset 17
+parity           80 observations / 449 rows, max_abs_diff 1.53e-05,
+                 argmax agreement 1.0, within_tolerance true
+play             40 legal moves in an isolated worker
+strict_mode      valid false — IsolationUnavailable on win32 (documented)
 ```
 
-`check_agent(package_agent_factory(data), seeds=0..5,
-require_deterministic=True, require_stateless=True)` -> PASS, 6 hands, 240
-decisions, no failures (the adapter never substituted a move). Torch model:
-PASS on 4 hands / 160 decisions, parity `max_abs_diff` 5.72e-06, play digest
-`2e99fe95…efdcb` (identical to the NumPy model's smoke hand — same seed,
-same isolated player).
+`check_agent(trusted_teaching_agent_factory(data), …)` → PASS, 6 hands / 240
+decisions; torch package PASS on 4 hands / 160 decisions, parity 5.72e-06.
 
-### Comparison with Random and Classic (descriptive only)
+### Comparison with Random and Classic (descriptive only, now contained)
 
-`development_comparison` / `asso-paired-dev-0.2.0`, development seeds
-100..131 (32 deals × 2 orientations = 64 hands per pairing), model on seats
-1/3 then 2/4:
+`development_comparison` (`asso-lab-compare-0.1.0`) over development seeds
+100..131 (32 deals × 2 orientations = 64 hands per pairing), executed in the
+isolated ONNX worker:
 
-| opponent | W | D | L | mean diff (model − opponent) | digest |
-|---|---|---|---|---|---|
-| random | 63 | 0 | 1 | +6.703 | `7184de057694f91eedc7e0b86a1abcca38a4c0d3c71a2c8df40f5913dc27cae1` |
-| classic | 27 | 7 | 30 | −0.047 | `cf4daae6aaec93f399a1c41cabeefec36f577c74fdb171c8d0f41a74628361a4` |
+| opponent | W | D | L | mean diff (model − opponent) | decisions in caller | execution |
+|---|---|---|---|---|---|---|
+| random | 63 | 0 | 1 | +6.703 | none | onnx worker, diagnostic (win32), 100 ms / 512 MiB, pid 54920 |
+| classic | 27 | 7 | 30 | −0.047 | none | onnx worker, diagnostic (win32), 100 ms / 512 MiB, pid 29252 |
+
+Comparison digests: `0a6599ae…829dfd` (random) and `1df1d5da…c57f8`
+(classic). The statistics are identical to the pre-rework submission — the
+rework changed **where** the model runs, not what it plays.
 
 **No playing-strength claim is made.** These are development numbers on
-development seeds with a 6.4k-decision imitation dataset; they show that the
-exported model plays legally and that the harness works, not that it is
-stronger than any baseline. The official protocol (frozen budget, CIs,
-permutation tests, reserved seeds, ratings) is P10; no tuning was done on any
+development seeds; the official protocol (frozen budget, CIs, permutation
+tests, reserved seeds, ratings) is P10, and no tuning was done on any
 evaluation set.
-
-## Dataset reference artifact
-
-200 hands, teacher `classic`, deal seeds 1000..1199:
-
-```
-decisions  8000      rows 44003      file 642165 bytes
-digest     84a6731e7e286f289a74929d6084741e337789f3fb8c5d4b3759efce263d0929
-generation 25.35 s   regeneration 24.25 s (identical digest)
-```
-
-The digest covers versions (rules, protocol, encoder, baselines), the config
-and the exact float32 array bytes, so it is a real content hash; the `numpy`
-test suite pins a smaller dataset
-(`seeds (0,1,2,3)` → `e3ff5319406a3373fed790b246eff193852af6c49b5ead6623fdf94d261ac67a`,
-160 decisions / 880 rows). Binary artifacts are gitignored: the reference
-script regenerates them byte-identically.
 
 ## Limits and known constraints
 
-- **Strict isolation is Linux-only** (ADR-0007); on Windows `validate
-  --strict` reports `IsolationUnavailable`. P07 does not change or weaken
-  that; CI runs the strict checks on Linux.
-- **Reproducibility is environment-scoped.** Weight digests are stable
-  within one NumPy/BLAS and torch build for a fixed thread count; no
-  cross-build bit-equality is claimed (ADR-0009). P08+ must treat weights as
-  artifacts of a declared environment.
-- **Development comparison is not the official protocol.** 64 hands per
-  pairing with no intervals, no permutation test, no frozen budget; P10 owns
-  the science. Not admissible for any selection decision.
-- **The dataset is local, not an exchange format.** The reader is strict
-  (exact members, no directories/encryption, bounded sizes, dtype/shape
-  checks, digest recomputation, structural revalidation) and uses
-  `allow_pickle=False`, but `.asso` remains the only untrusted-artifact
-  boundary hardened for tournament input.
-- **Dataset construction cost** is ~0.125 s/hand (teacher play dominates);
-  10 000 hands would be ~20 min single-core, still inside a session but a
-  candidate for caching in P13/P14.
-- **Torch install needs the extra index**, an offline/air-gapped lab must use
-  the NumPy trainer (the base path is complete for the course).
-- **Flattening samples per batch** re-copies rows on every mini-batch; fine
-  at this scale (5 s/20 epochs), a candidate optimisation if P08 needs more
-  throughput.
-- Sampling is per decision with a softmax over the candidate set; the model
-  sees only the acting seat's observation (inherited from the encoder and
-  asserted by the dataset tests), so no hidden-hand leakage is possible by
-  construction.
-- No hyper-parameter search was performed; the numbers are one declared
-  configuration, and no claim is derived from them.
+- **Strict isolation is Linux-only** (ADR-0007). On Windows the comparison
+  runs in diagnostic mode (still a separate process with budgets, but not
+  certified) or fails closed when strict is requested; CI runs the strict
+  tests on Linux.
+- **Deal identity costs one deal per hand** at construction/load (cached):
+  ~+25 s per 200-hand dataset. Genuine coincidental feature-row equality
+  between different deals is allowed by design.
+- **Dataset `0.1.0` files are refused** by the new version check; regenerate
+  them (`python -m asso.lab generate`).
+- **Reproducibility is environment-scoped** and conditional on the same
+  completed epoch count; the environment fingerprint is audit data, not part
+  of the digest.
+- **Development comparison is not the official protocol** (64 hands per
+  pairing, no intervals/permutation tests/frozen budget); not admissible for
+  selection decisions.
+- **The dataset container is local**, not an exchange format: the reader is
+  strict and pickle-free, but `.asso` remains the only untrusted-artifact
+  boundary.
+- **Torch install needs the extra index**; offline labs use the NumPy path.
+- **Batch flattening re-copies rows** per mini-batch (fine at this scale;
+  a candidate optimisation for P08 throughput).
+- **No hyper-parameter search** was performed; the metrics are one declared
+  configuration.
+- **`--timeout-ms` can only tighten**; a relaxing value is a documented
+  error (`LabError`, CLI exit 1).
 
-## Artefacts
+## Artefacts (reworked tree)
 
 | File | SHA-256 (16) | Lines |
 |---|---|---|
-| `src/asso/lab/__init__.py` | 2bc09fe6d1a5858c | 112 |
-| `src/asso/lab/__main__.py` | 4ef60c738d035792 | 255 |
-| `src/asso/lab/compare.py` | 9720d6af8dadf5a5 | 43 |
-| `src/asso/lab/dataset.py` | 514c876ff4709bba | 727 |
+| `src/asso/lab/__init__.py` | a54cf64718adf86c | 136 |
+| `src/asso/lab/__main__.py` | 15f22fd896dde46a | 283 |
+| `src/asso/lab/compare.py` | 1049b1a532f1221b | 252 |
+| `src/asso/lab/dataset.py` | 5990f85bce27aa27 | 871 |
 | `src/asso/lab/errors.py` | d6eea320a842d26f | 34 |
-| `src/asso/lab/export.py` | 591e321988ddc4b3 | 182 |
-| `src/asso/lab/numpy_net.py` | 09b3f4129cb837b3 | 362 |
-| `src/asso/lab/numpy_train.py` | c528dfe6e69ca58c | 93 |
-| `src/asso/lab/torch_train.py` | 9130fcdbb374f904 | 211 |
-| `src/asso/lab/train.py` | dc564ce5fc0ca1f0 | 269 |
-| `tests/test_lab_dataset.py` | 4392370c7392ec13 | 348 |
-| `tests/test_lab_numpy.py` | 700bc1a8fe8f7b61 | 377 |
-| `tests/test_lab_torch.py` | 7f77ff16ffabdb09 | 192 |
-| `tests/test_lab_cli.py` | 37c46d5cbfff4bdd | 201 |
-| `tests/test_lab_compare.py` | d19dd6093ad5a931 | 72 |
+| `src/asso/lab/export.py` | 0a916e819c7c8381 | 195 |
+| `src/asso/lab/numpy_net.py` | 34698737c1356ce6 | 361 |
+| `src/asso/lab/numpy_train.py` | 5bd6a1f0b9d65162 | 97 |
+| `src/asso/lab/torch_train.py` | e034d91fce072522 | 215 |
+| `src/asso/lab/train.py` | 60a347a705eed9f3 | 360 |
+| `tests/test_lab_dataset.py` | 990499a850651742 | 443 |
+| `tests/test_lab_numpy.py` | f74ac6b1d38bb2dd | 418 |
+| `tests/test_lab_torch.py` | 6888798a2a36f146 | 192 |
+| `tests/test_lab_cli.py` | f713d73715a8dc5b | 289 |
+| `tests/test_lab_compare.py` | 970aaa5bde2bd89e | 223 |
 | `tests/test_lab_layering.py` | 33d8afdb8887dc2e | 85 |
-| `experiments/p07/reference_run.py` | ca446a9f4922d7e4 | 296 |
-| `docs/ADR/0009-lab-datasets-and-training.md` | e080c9dad18afbc4 | 171 |
-| `docs/steps/P07-lab-supervised.md` | 5011ec11a65175a4 | 147 |
+| `experiments/p07/reference_run.py` | 0f495653ab561014 | 303 |
+| `docs/ADR/0009-lab-datasets-and-training.md` | 74d1bf7b4609c63b | 265 |
+| `docs/steps/P07-lab-supervised.md` | ff20097700700ce6 | 186 |
 
-(Run digests/weights/archives of the reference models are listed in the CP07
-section above; the `.asso` and `.assodset` binaries are regenerable and not
-committed.)
+(Run/weights/archive digests are in the CP07 section; generated binaries are
+not committed.)
 
-## Review checklist for the reviewer
+## Review checklist for the re-check
 
-1. Re-run the five quality commands and the reference script; compare the
-   digests above.
-2. Verify CP07 boxes against `docs/steps/P07-lab-supervised.md`, especially
-   split disjointness (decisions, not only hands) and conformance of the
-   exported model.
-3. Check no scope drift: only `src/asso/lab/`, tests, `experiments/p07/`,
-   P07 docs/report/backlog, `pyproject.toml` `lab` extra + mypy override,
-   CI install line, README.
-4. Re-scan for secrets independently (gitleaks in CI) and verify the
-   dependency pins (exact, CPU wheels only, transitive closure complete).
-5. Verify ADR-0009's claims: torch optional and lazy, digest excluding
-   wall-clock fields, byte-deterministic export, environment-scoped
-   reproducibility.
-6. Decide whether the PyTorch extra (install command, CI cost) and the
-   dataset container are acceptable contracts — both need human sign-off.
+1. Re-run the five quality commands; compare the digests above.
+2. Re-run the reviewer probes of B1 and B2 against the reworked tree: the
+   alias config, the renamed clone, the container round-trip and the
+   caller-PID instrumentation must now **fail closed** (DatasetError /
+   worker PID ≠ caller PID / WorkerTimeout).
+3. Verify the split guarantees on deal identity (not labels) and that
+   `TrainResult` refuses shared deals.
+4. Verify the comparison's execution facts, default strict mode, cleanup on
+   the failure path and the CLI flags.
+5. Check N1/N2/N3 are addressed as described (environment in the log and out
+   of the digest, `layers()` copies, regenerated evidence).
+6. Check no scope drift: engine/protocol/SDK/runtime untouched; changes
+   confined to `src/asso/lab/`, tests, experiments, docs, CI install line and
+   the `lab` extra.
+7. Decide the ADR-0009 revision R1 (dataset/trainer identities, optional
+   torch closure, reproducibility boundary, contained comparison) — it needs
+   human sign-off.

@@ -13,10 +13,13 @@ metrics, weights digest, timing). Declared metadata is **not** a certified
 result (ADR-0007): no playing strength is claimed or implied anywhere in
 this module.
 
-:func:`package_agent_factory` builds an **in-process** development agent
-from exported bytes (official encoder pipeline + didactic NumPy backend).
-It is the lab/development path only: tournament play uses the isolated
-worker (P05 ``IsolatedScorer``, P06 ``match``).
+:func:`trusted_teaching_agent_factory` builds an **in-process** agent from
+exported bytes (official encoder pipeline + didactic NumPy backend). It
+carries no isolation or budget boundary and is meant only for packages you
+built yourself (Academy notebooks, unit tests). Everything that consumes a
+supplied ``.asso`` file — the development comparison, ``asso match``, the
+REST server — goes through the isolated worker (P05 ``IsolatedScorer``,
+review B2).
 """
 
 from __future__ import annotations
@@ -174,8 +177,18 @@ def model_card(result: TrainResult, *, name: str, extra: str = "") -> str:
     return "\n".join(lines) + "\n"
 
 
-def package_agent_factory(data: bytes, *, limits: RuntimeLimits = DEFAULT_LIMITS) -> AgentFactory:
-    """In-process development agent from ``.asso`` bytes (NumPy backend)."""
+def trusted_teaching_agent_factory(
+    data: bytes, *, limits: RuntimeLimits = DEFAULT_LIMITS
+) -> AgentFactory:
+    """**Trusted, in-process** agent from ``.asso`` bytes (NumPy backend).
+
+    Review B2: this helper deliberately does **not** create an isolation or
+    budget boundary — the graph runs in the caller. Use it only for packages
+    you produced yourself (Academy notebooks, unit tests, parity checks).
+    Any supplied/untrusted ``.asso`` file must go through the isolated
+    worker (:func:`asso.lab.compare.development_comparison`, ``asso match``
+    or the REST server). The name says so on purpose.
+    """
     package = load_package(data, limits)
     model = load_model(package.model_bytes, limits)
     scorer = NumpyBackend(model)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import zipfile
 from pathlib import Path
@@ -13,10 +14,13 @@ import pytest
 from asso.engine import MOVES_PER_HAND, POSITIONS, deal_hand
 from asso.lab import (
     DATASET_VERSION,
+    MAX_SEED,
     DatasetConfig,
     DatasetError,
     DatasetSplit,
     ImitationDataset,
+    deal_identity,
+    deal_identity_for,
     generate_dataset,
 )
 from asso.lab.dataset import DATASET_FILE_VERSION, DATASET_JSON, MEMBER_NAMES
@@ -34,7 +38,7 @@ from asso.sdk.encoder import FEATURE_DIM
 # Deterministic digest pinned by this suite: generation goes through the
 # versioned BaselineRandom dealing and pure-integer teacher heuristics, so
 # the content bytes are platform independent (ADR-0009).
-PINNED_SMALL_DIGEST = "e3ff5319406a3373fed790b246eff193852af6c49b5ead6623fdf94d261ac67a"
+PINNED_SMALL_DIGEST = "29b5b2a777bfa623b4e493276aa527e67d8013f777ecd9df84d1478aef295002"
 SMALL_DATASET_SEEDS = (0, 1, 2, 3)
 SMALL = DatasetConfig(seeds=SMALL_DATASET_SEEDS)
 
@@ -58,6 +62,97 @@ def test_generation_is_deterministic_and_pinned() -> None:
     assert first.n_decisions == 160
     assert first.n_rows == 880
     assert first.digest() == PINNED_SMALL_DIGEST
+
+
+# ---------------------------------------------------------------------------
+# Review B1 regressions: deal identity, seed domain, provenance
+# ---------------------------------------------------------------------------
+
+
+def test_duplicate_deal_ids_cannot_be_constructed() -> None:
+    """B1 regression: a renamed clone is not a new deal."""
+    dataset = generate_dataset(DatasetConfig(seeds=(0, 1)))
+    first = dataset.hands[0]
+    clone = dataclasses.replace(
+        first,
+        hand_key="renamed",
+        samples=tuple(dataclasses.replace(s, hand_key="renamed") for s in first.samples),
+    )
+    with pytest.raises(DatasetError, match="duplicate deal identity"):
+        ImitationDataset(config=dataset.config, hands=(first, clone))
+
+
+def test_clone_with_inconsistent_provenance_is_rejected() -> None:
+    """B1 regression: seeds/hand numbers must match the generation config."""
+    dataset = generate_dataset(DatasetConfig(seeds=(0, 1)))
+    second = dataset.hands[1]
+    # claim the first seed while keeping the second hand number
+    forged = dataclasses.replace(second, seed=0)
+    with pytest.raises(DatasetError, match=r"hand_number|deal"):
+        ImitationDataset(config=dataset.config, hands=(dataset.hands[0], forged))
+    unknown = dataclasses.replace(dataset.hands[0], seed=999)
+    with pytest.raises(DatasetError, match=r"not in the generation config|deal"):
+        ImitationDataset(config=dataset.config, hands=(unknown, dataset.hands[1]))
+
+
+def test_wrong_deal_id_is_rejected() -> None:
+    dataset = generate_dataset(DatasetConfig(seeds=(0, 1)))
+    tampered = dataclasses.replace(dataset.hands[0], deal_id="0" * 64)
+    with pytest.raises(DatasetError, match="declares deal"):
+        ImitationDataset(config=dataset.config, hands=(tampered,))
+
+
+def test_deal_identity_is_the_physical_deal_not_the_label() -> None:
+    """B1: seeds that alias modulo 2**64 deal the same smazzata."""
+    original = deal_identity(deal_hand(BaselineRandom(0), hand_number=1))
+    alias = deal_identity(deal_hand(BaselineRandom(2**64), hand_number=5))
+    other = deal_identity(deal_hand(BaselineRandom(0), hand_number=2))
+    assert original == alias
+    assert original != other
+    assert deal_identity_for(0, 1) == original
+    assert deal_identity_for(2**64 - 1, 1) == deal_identity(
+        deal_hand(BaselineRandom(2**64 - 1), hand_number=1)
+    )
+
+
+def test_seed_domain_is_the_64_bit_rng_domain() -> None:
+    """B1 regression: the reviewer's alias config must be rejected."""
+    with pytest.raises(DatasetError, match=r"2\*\*64"):
+        DatasetConfig(seeds=(0, 1, 2, 3, 2**64))
+    with pytest.raises(DatasetError, match=r"2\*\*64"):
+        DatasetConfig(seeds=(2**64 + 5,))
+    assert MAX_SEED == 2**64
+    DatasetConfig(seeds=(MAX_SEED - 1,))  # the documented domain is accepted
+    dataset = generate_dataset(DatasetConfig(seeds=(0, 1)))
+    with pytest.raises(DatasetError, match=r"2\*\*64"):
+        dataclasses.replace(dataset.hands[0], seed=2**64)
+
+
+def test_split_disjointness_is_enforced_on_deal_ids() -> None:
+    """B1: a split that repeats a deal is rejected even with distinct labels."""
+    dataset = generate_dataset(DatasetConfig(seeds=(0, 1, 2, 3)))
+    split = dataset.split(val_fraction=0.5, seed=0)
+    assert set(split.train.deal_ids).isdisjoint(split.validation.deal_ids)
+    assert set(split.train.deal_ids) | set(split.validation.deal_ids) == set(dataset.deal_ids)
+    # same deal on both sides under *different* labels: the hands check
+    # passes, the canonical deal-id check must fire (B1 core case)
+    hand = dataset.hands[0]
+    left = dataclasses.replace(
+        hand,
+        hand_key="left",
+        samples=tuple(dataclasses.replace(s, hand_key="left") for s in hand.samples),
+    )
+    right = dataclasses.replace(
+        hand,
+        hand_key="right",
+        samples=tuple(dataclasses.replace(s, hand_key="right") for s in hand.samples),
+    )
+    train_side = ImitationDataset(config=dataset.config, hands=(left,))
+    val_side = ImitationDataset(config=dataset.config, hands=(right,))
+    assert train_side.hand_keys != val_side.hand_keys
+    assert set(train_side.deal_ids) == set(val_side.deal_ids)
+    with pytest.raises(DatasetError, match="split overlap on deals"):
+        DatasetSplit(train=train_side, validation=val_side, val_fraction=0.5, seed=0)
 
 
 def test_dataset_structure_is_valid() -> None:

@@ -14,9 +14,12 @@
   (``asso-torch-train-0.1.0``, ``lab`` extra, lazy import);
 - :mod:`asso.lab.export` — deterministic export to a validated ``.asso``
   package via the P05 builder, with provenance metadata and an honest model
-  card; :func:`package_agent_factory` for in-process development play;
+  card; :func:`trusted_teaching_agent_factory` for explicitly **trusted**
+  in-process play (no isolation boundary);
 - :mod:`asso.lab.compare` — the development paired comparison against
-  Random/Greedy/Classic (descriptive only, P10 owns the official protocol).
+  Random/Greedy/Classic, executed in the P05/P06 **isolated worker** with
+  effective budgets, strict by default (descriptive numbers; P10 owns the
+  official protocol).
 
 Layering: the lab sits on top of engine, protocol, SDK and runtime; nothing
 imports the lab. The engine, protocol and SDK stay NumPy/torch free.
@@ -28,15 +31,23 @@ from __future__ import annotations
 
 from typing import Final
 
-from .compare import development_comparison
+from .compare import (
+    COMPARISON_VERSION,
+    ExecutionFacts,
+    LabComparison,
+    development_comparison,
+)
 from .dataset import (
     DATASET_FILE_VERSION,
     DATASET_VERSION,
+    MAX_SEED,
     DatasetConfig,
     DatasetHand,
     DatasetSplit,
     DecisionSample,
     ImitationDataset,
+    deal_identity,
+    deal_identity_for,
     generate_dataset,
 )
 from .errors import (
@@ -46,7 +57,12 @@ from .errors import (
     TorchUnavailable,
     TrainingError,
 )
-from .export import declared_metadata, export_package, model_card, package_agent_factory
+from .export import (
+    declared_metadata,
+    export_package,
+    model_card,
+    trusted_teaching_agent_factory,
+)
 from .numpy_net import ACTIVATIONS, MlpSpec, NumPyMlp, initialize_layers
 from .numpy_train import train_numpy
 from .train import (
@@ -55,6 +71,7 @@ from .train import (
     EpochRecord,
     TrainConfig,
     TrainResult,
+    environment_fingerprint,
     weights_digest,
 )
 
@@ -63,9 +80,11 @@ LAB_VERSION: Final[str] = "asso-lab-0.1.0"
 
 __all__ = [
     "ACTIVATIONS",
+    "COMPARISON_VERSION",
     "DATASET_FILE_VERSION",
     "DATASET_VERSION",
     "LAB_VERSION",
+    "MAX_SEED",
     "NUMPY_TRAINER_VERSION",
     "TORCH_INSTALL_HINT",
     "TORCH_TRAINER_VERSION",
@@ -75,7 +94,9 @@ __all__ = [
     "DatasetSplit",
     "DecisionSample",
     "EpochRecord",
+    "ExecutionFacts",
     "ImitationDataset",
+    "LabComparison",
     "LabError",
     "MlpSpec",
     "NumPyMlp",
@@ -83,15 +104,18 @@ __all__ = [
     "TrainConfig",
     "TrainResult",
     "TrainingError",
+    "deal_identity",
+    "deal_identity_for",
     "declared_metadata",
     "development_comparison",
+    "environment_fingerprint",
     "export_package",
     "generate_dataset",
     "initialize_layers",
     "model_card",
-    "package_agent_factory",
     "train_numpy",
     "train_torch",
+    "trusted_teaching_agent_factory",
     "weights_digest",
 ]
 

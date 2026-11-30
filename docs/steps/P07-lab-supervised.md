@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P07 |
 | Title | Dataset e training supervisionato |
-| Status | WAITING_INDEPENDENT_REVIEW (implemented; local gates and CI run `46493557507` green; no PASS declared) |
+| Status | WAITING_INDEPENDENT_REVIEW (rework R1 after review FAIL on `7fe3c3a`; local gates green; no PASS declared) |
 | Depends on | P04 (APPROVED, merged, ADR-0006 Accepted) and P05 (APPROVED, merged, ADR-0007 Accepted) |
 | PRD section | docs/PRD.md §4 P07 |
 | Branch | `p07-lab-supervised` |
@@ -24,7 +24,8 @@ modello PyTorch esportabile.
 
 ## What was implemented
 
-- `src/asso/lab/dataset.py` — `asso-imitation-0.1.0` datasets:
+- **Rework R1 (review FAIL B1/B2, notes N1–N3)** — see below.
+- `src/asso/lab/dataset.py` — `asso-imitation-0.2.0` datasets:
   - `generate_dataset(DatasetConfig)` plays one seeded deal per config seed
     with a frozen baseline teacher through the real SDK path
     (`MultiAgentAdapter` + `seat_observations`), re-verifying every hand
@@ -34,15 +35,23 @@ modello PyTorch esportabile.
   - `DecisionSample`/`DatasetHand`/`ImitationDataset` validate structure
     (dtype, shape, finiteness, unique action ids, target bounds, seat/move
     ranges) and expose a content digest;
-  - container `asso-dataset-0.1.0`: deterministic ZIP with `dataset.json`
+  - container `asso-dataset-0.2.0`: deterministic ZIP with `dataset.json`
     plus six `.npy` arrays (rows, offsets, targets, seats, moves, hands),
     `allow_pickle=False`, strict reader (exact member set, no directories or
     encryption, bounded sizes, dtype/shape checks, digest recomputation,
     per-sample structural revalidation, version checks for rules/protocol/
     encoder/baselines);
+  - **deal identity** (review B1): `deal_identity(state)` hashes the canonical
+    40-card partition + dealer; `deal_identity_for(seed, hand_number)` derives
+    it from the seed; the seed domain is `0 <= seed < 2**64` (`MAX_SEED`) so
+    RNG aliases cannot enter a config; every hand carries `deal_id` and an
+    `ImitationDataset` rejects duplicate deal ids (renamed clones), seeds
+    outside the config, wrong hand numbers and forged deal ids — on
+    construction *and* on load; the split compares deal ids, not labels;
   - `split(val_fraction, seed)` — **hand-level** split with the frozen
-    SplitMix64 stream: zero overlap (asserted on decisions), full coverage,
-    deterministic for a given seed, both sides non-empty;
+    SplitMix64 stream: zero overlap (asserted on decision triples *and* on
+    deal ids), full coverage, deterministic for a given seed, both sides
+    non-empty;
   - `flatten_samples` — the `(rows, offsets, targets)` layout shared by both
     trainers.
 - `src/asso/lab/numpy_net.py` — didactic MLP with manual backprop:
@@ -53,8 +62,10 @@ modello PyTorch esportabile.
   float32 throughout; seeded PCG64 (He/Glorot) initialisation.
 - `src/asso/lab/train.py` — `TrainConfig` (seed, epochs, batch, lr, hidden,
   activation, val_fraction, split_seed, time_budget_s), `EpochRecord`,
-  `TrainResult` (digest excludes wall-clock fields), `weights_digest`,
-  trainer version constants.
+  `TrainResult` (carries train/val **deal ids** and the **environment
+  fingerprint**; the digest excludes wall-clock fields and the environment,
+  review N1), `weights_digest`, `environment_fingerprint`, trainer version
+  constants (now `…0.2.0`).
 - `src/asso/lab/numpy_train.py` — `train_numpy` (`asso-numpy-train-0.1.0`):
   hand split inside the call, seeded epoch shuffles (`seed + 1_000_003`),
   mini-batches of decisions, plain SGD, per-epoch train/val loss and val
@@ -66,15 +77,23 @@ modello PyTorch esportabile.
 - `src/asso/lab/export.py` — `export_package` (builder graph +
   `write_package`, deterministic and re-validated), `declared_metadata`
   (scalar provenance, no timing), `model_card` (provenance, per-epoch
-  metrics, explicit "development, not certified" disclaimer),
-  `package_agent_factory` (in-process development agent, NumPy backend).
-- `src/asso/lab/compare.py` — `development_comparison` over the frozen
-  `asso-paired-dev-0.2.0` harness (descriptive only).
+  metrics, explicit "development, not certified" disclaimer), and
+  `trusted_teaching_agent_factory` — the in-process helper, renamed in R1 so
+  that it can never be mistaken for the execution boundary (review B2).
+- `src/asso/lab/compare.py` — `asso-lab-compare-0.1.0`:
+  `development_comparison` over the frozen `asso-paired-dev-0.2.0` harness
+  (descriptive only), executed in the **P05/P06 isolated worker** with the
+  effective budget, strict by default, `strict=False` = explicit diagnostic,
+  worker owned and closed on every path, failing closed on timeout/worker
+  error, and recording `ExecutionFacts` (backend, isolation mode,
+  certification, budgets and their sources, worker pid) with the numbers.
 - `src/asso/lab/__init__.py` + `errors.py` — public API, `lab` error
   hierarchy and the lazy `train_torch` wrapper (`TorchUnavailable` with the
   install command, never a silent fallback).
 - `src/asso/lab/__main__.py` — `python -m asso.lab generate|train|compare`
-  with JSON summaries, exit codes 0/1/2, all arguments validated.
+  with JSON summaries, exit codes 0/1/2, all arguments validated;
+  `compare` exposes `--backend onnx|numpy`, a tighten-only `--timeout-ms`,
+  `--diagnostic` (strict is the default) and prints the execution facts.
 - `pyproject.toml` — new exact-pinned `lab` extra (torch 2.15.0+cpu and
   closure + runtime closure) and a mypy override for torch's missing types.
   No base dependency added.
@@ -82,19 +101,25 @@ modello PyTorch esportabile.
   index so the torch path is tested in both matrix entries.
 - `experiments/p07/reference_run.py` — the reproducible reference run used
   for the evidence below.
-- Tests (55 new): `tests/test_lab_dataset.py` (17),
-  `tests/test_lab_numpy.py` (19), `tests/test_lab_torch.py` (10),
-  `tests/test_lab_cli.py` (6), `tests/test_lab_compare.py` (3),
-  `tests/test_lab_layering.py` (4).
+- Tests: `tests/test_lab_dataset.py` (22), `tests/test_lab_numpy.py` (21),
+  `tests/test_lab_torch.py` (8), `tests/test_lab_cli.py` (7),
+  `tests/test_lab_compare.py` (10 + 1 Linux-only),
+  `tests/test_lab_layering.py` (4) — 72 collected, 17 of them added by the
+  R1 rework (B1 provenance/seed-domain/split-by-deal regressions; B2
+  worker-boundary/PID/cleanup/timeout/strict-mode regressions; N1
+  environment-and-digest; N2 copy semantics).
 - ADR-0009 (Proposed) and this step doc.
 
 ## Acceptance / checkpoint
 
 - [x] CP07 — **Zero overlap fra split**: `split` slices on hand boundaries
-      with the frozen SplitMix64 stream; tested for hand keys *and* for the
-      `(hand_key, seat, move)` decision triples, plus full coverage,
-      determinism per seed and non-empty sides. Datasets reject duplicate
-      deal seeds (config validation).
+      with the frozen SplitMix64 stream; tested for hand keys, for the
+      `(hand_key, seat, move)` decision triples and for the canonical **deal
+      ids**, plus full coverage, determinism per seed and non-empty sides.
+      Rework B1: the seed domain is `0 <= seed < 2**64`, every hand proves
+      its provenance, duplicate deal ids are rejected on construction and on
+      load, and a split that repeats a deal under another label is refused
+      (seven B1 regressions in `tests/test_lab_dataset.py`).
 - [x] CP07 — **Loss e metriche registrate**: `TrainResult` carries the full
       per-epoch train loss, validation loss and validation top-1 accuracy
       (first-max tie-break = runtime contract), split hand keys, versions,
@@ -118,6 +143,11 @@ modello PyTorch esportabile.
       +6.703; Classic 27/7/30, mean diff −0.047. **No strength claim**: the
       official protocol (frozen budget, CIs, permutation tests, reserved
       seeds, ratings) is P10 and is explicitly out of scope.
+      Rework B2: the comparison executes in the isolated worker with the
+      effective budget (strict by default, diagnostic only on explicit
+      request), records the execution facts, closes the worker on every path
+      and fails closed on timeout (regressions: worker pid, cleanup,
+      timeout, strict-mode platform behaviour, CLI flags).
 - [x] No scope drift: only `src/asso/lab/`, tests, `experiments/p07/`, P07
       docs/report/backlog, `pyproject.toml` (new `lab` extra + mypy
       override), CI install line, README usage. No `asso.bench`/`asso.arena`
@@ -140,11 +170,16 @@ modello PyTorch esportabile.
 
 ## Review
 
-- CI run `46493557507` on `6924d8d`: **success** for Quality 3.12,
-  Quality 3.14, Secret scan and Dependency inventory (torch installed from
-  the official CPU index; the Linux runs also execute the strict-isolation
-  tests skipped on Windows).
-- Independent review pending: `docs/review/P07-lab-supervised.md`.
+- Independent review 2026-11-30 (`docs/review/P07-lab-supervised.md`,
+  reviewed HEAD `7fe3c3a`): **FAIL** — B1 split hygiene compared labels
+  instead of the physical deal (seed aliases modulo `2**64` and renamed
+  clones could repeat a smazzata across the split); B2 the public `.asso`
+  comparison executed in the caller, bypassing the worker and the budgets;
+  notes N1 (environment/reproducibility of the run log), N2 (`layers()`
+  aliasing), N3 (stale evidence hashes and per-file counts).
+- Rework R1 addresses all five: see `reports/P07-lab-supervised.md`
+  ("Rework R1") and ADR-0009 revision R1. Status stays
+  **WAITING_INDEPENDENT_REVIEW** pending the independent re-check.
 - ADR-0009 is **Proposed**: it freezes the dataset/trainer contracts, the
   optional-torch policy and the reproducibility boundary, so it needs an
   independent PASS and a human sign-off. The implementer does not

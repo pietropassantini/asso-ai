@@ -57,6 +57,7 @@ from .train import (
     EpochRecord,
     TrainConfig,
     TrainResult,
+    environment_fingerprint,
     weights_digest,
 )
 
@@ -203,9 +204,12 @@ def train_torch(dataset: ImitationDataset, config: TrainConfig) -> TrainResult:
         dataset_digest=dataset.digest(),
         train_hand_keys=split.train.hand_keys,
         val_hand_keys=split.validation.hand_keys,
+        train_deal_ids=split.train.deal_ids,
+        val_deal_ids=split.validation.deal_ids,
         epochs=tuple(epochs),
         stopped_early=stopped_early,
         elapsed_s=elapsed,
         layers=layers,
         weights_sha256=weights_digest(layers),
+        environment=environment_fingerprint(),
     )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 from typing import Any, cast
@@ -20,8 +21,8 @@ from asso.lab import (
     export_package,
     generate_dataset,
     model_card,
-    package_agent_factory,
     train_numpy,
+    trusted_teaching_agent_factory,
     weights_digest,
 )
 from asso.lab.dataset import flatten_samples
@@ -271,19 +272,59 @@ def test_train_config_validation_rejects_bad_values() -> None:
         tiny_config(seed=-3)
 
 
-def test_train_result_digest_excludes_timing() -> None:
+def test_train_result_digest_excludes_environment_and_timing() -> None:
+    """Review N1: the digest pins numbers, not the machine that made them."""
     result = train_numpy(tiny_dataset(), tiny_config())
     payload = result.to_dict()
-    assert "elapsed_s" in payload and "stopped_early" in payload
+    assert {"elapsed_s", "stopped_early", "environment"} <= set(payload)
     assert result.digest() == result.digest()  # stable
     tampered = {
         **payload,
         "elapsed_s": payload["elapsed_s"] + 999.0,
         "stopped_early": not payload["stopped_early"],
+        "environment": {**payload["environment"], "machine": "some-other-box"},
     }
-    filtered = {k: v for k, v in tampered.items() if k not in ("elapsed_s", "stopped_early")}
+    filtered = {
+        k: v for k, v in tampered.items() if k not in ("elapsed_s", "stopped_early", "environment")
+    }
     text = json.dumps(filtered, sort_keys=True, separators=(",", ":"))
     assert hashlib.sha256(text.encode("utf-8")).hexdigest() == result.digest()
+    # and a result carrying a different environment fingerprint keeps its digest
+    other_env = dataclasses.replace(result, environment=(("machine", "elsewhere"),))
+    assert other_env.digest() == result.digest()
+    assert other_env.to_dict()["environment"] == {"machine": "elsewhere"}
+
+
+def test_train_result_records_deal_ids_and_environment() -> None:
+    """Review B1/N1: the run log proves split disjointness and the environment."""
+    dataset = tiny_dataset()
+    result = train_numpy(dataset, tiny_config())
+    assert result.train_deal_ids and result.val_deal_ids
+    assert set(result.train_deal_ids).isdisjoint(result.val_deal_ids)
+    assert set(result.train_deal_ids) | set(result.val_deal_ids) == set(dataset.deal_ids)
+    log = result.to_dict()
+    assert log["split"]["train_deal_ids"] == list(result.train_deal_ids)
+    assert log["split"]["val_deal_ids"] == list(result.val_deal_ids)
+    environment = log["environment"]
+    assert environment["python"] and environment["numpy"]
+    assert "platform" in environment
+    # a split that shares a deal is impossible to record (defence in depth)
+    shared = (result.train_deal_ids[0],)
+    with pytest.raises(TrainingError, match="shares"):
+        dataclasses.replace(result, val_deal_ids=shared)
+
+
+def test_layers_returns_detached_copies() -> None:
+    """Review N2: a snapshot must not alias the live parameters."""
+    spec = MlpSpec(hidden=(4,))
+    net = NumPyMlp.initialize(spec, seed=0)
+    snapshot_a = net.layers()
+    snapshot_b = net.layers()
+    assert not np.shares_memory(snapshot_a[0][0], snapshot_b[0][0])
+    before = net.forward(np.ones((2, 257), dtype=np.float32)).copy()
+    snapshot_a[0][0][:] = np.float32(0.0)  # mutate the snapshot only
+    after = net.forward(np.ones((2, 257), dtype=np.float32))
+    assert np.array_equal(before, after)
 
 
 # ---------------------------------------------------------------------------
@@ -352,7 +393,7 @@ def test_exported_model_plays_legally_on_every_seat() -> None:
     """CP07: the exported model plays complete hands without violations."""
     _dataset, result = _tiny_trained()
     data = export_package(result, name="tiny-mlp")
-    factory = package_agent_factory(data)
+    factory = trusted_teaching_agent_factory(data)
     report = check_agent(
         factory,
         seeds=range(4),

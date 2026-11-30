@@ -267,6 +267,36 @@ Merge 2026-11-30: `p06-cli-server` → `main` merge commit `5aba5e5` (parent
 3.12/3.14, Secret scan, dependency inventory). P06 **APPROVED/DONE**;
 ADR-0008 **Accepted**.
 
+Rework R1 (2026-11-30) after the independent review FAIL
+(`docs/review/P07-lab-supervised.md`, reviewed HEAD `7fe3c3a`): **B1** the
+split compared labels instead of the physical deal — the frozen RNG
+normalises seeds modulo `2**64` and a renamed clone was accepted — and
+**B2** the public `.asso` comparison executed in the caller without the
+worker or the budgets; notes **N1** (run log had no environment fingerprint
+and over-claimed reproducibility under the time budget), **N2** (`layers()`
+returned aliases) and **N3** (stale evidence hashes and per-file counts).
+Corrections: dataset `asso-imitation-0.2.0` / container `asso-dataset-0.2.0`
+with canonical deal identity (SHA-256 of the 40-card partition + dealer), a
+documented 64-bit seed domain (`MAX_SEED = 2**64`, aliases rejected),
+provenance validation on construction *and* load (duplicate deal ids, seeds
+outside the config, wrong hand numbers and forged ids refused), split and
+`TrainResult` hygiene on deal ids; comparison `asso-lab-compare-0.1.0`
+executed in `IsolatedScorer` with the effective budget, strict by default,
+`--diagnostic` opt-in, worker owned/closed on every path, fails closed on
+timeout and records `ExecutionFacts` (backend, isolation mode, certification,
+budgets and sources, worker pid), with the in-process helper renamed
+`trusted_teaching_agent_factory`; trainers `…-0.2.0` record deal ids and an
+environment fingerprint (excluded from the digest); `NumPyMlp.layers()`
+returns copies. 17 new regressions (72 lab tests, 792 in the suite / 4
+platform skips), ruff/mypy green; reference run regenerated: dataset digest
+`db406fbd…d34b5`, split 160/40 with empty deal overlap, NumPy val loss
+0.787 → 0.118 and accuracy 0.751 → 0.964 (weights unchanged
+`d41686a8…9abfaf`), torch repeat run bit-identical, both exported packages
+valid with parity within tolerance, and the two development comparisons now
+report zero decisions in the caller PID. Status stays
+**WAITING_INDEPENDENT_REVIEW** pending the independent re-check; ADR-0009
+revision R1 remains Proposed.
+
 Note P07 (2026-11-30): lab implemented on branch `p07-lab-supervised`:
 `asso-imitation-0.1.0` datasets (hands played by a frozen baseline teacher
 through the real SDK path, canonical encoder rows of all legal actions plus
