@@ -336,6 +336,31 @@ evaluation set.
 (Run/weights/archive digests are in the CP07 section; generated binaries are
 not committed.)
 
+## Reviewer-probe reproduction on the reworked tree
+
+`experiments/p07/reviewer_probes.py` is the reviewer's own bounded probe
+(adapted, as the review asked, to assert the corrections). Run:
+
+```
+PYTHONPATH=. .venv/Scripts/python experiments/p07/reviewer_probes.py
+
+B1 seed alias             REJECTED: seed must be < 2**64, got 18446744073709551616
+B1 normal split           hand keys disjoint: True | duplicate decisions: 0
+B1 renamed clone          REJECTED: duplicate deal identity (same smazzata twice)
+B2 containment            caller pid 60712 | worker pid 93060
+                          | caller-side model calls 0 | completed hands 2
+B2 timeout                FAILED CLOSED in 18.24s: worker exceeded 1 ms and was killed
+all reviewer probes hold on the reworked tree
+```
+
+The B2 probe keeps the reviewer's instrumentation (a 25 ms sleep injected into
+`NumpyBackend.score`): on the reworked tree that patch is never reached,
+because the graph runs in the worker process — zero caller-side calls, a
+different PID, and a killed-and-closed worker when the declared 1 ms budget
+is exceeded.
+
+`experiments/p07/reviewer_probes.py` SHA-256 (16): `dc044af8baf03a8b` (169 lines).
+
 ## Review checklist for the re-check
 
 1. Re-run the five quality commands; compare the digests above.
