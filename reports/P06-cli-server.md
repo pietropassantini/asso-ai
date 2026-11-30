@@ -7,7 +7,8 @@ dependencies P04 and P05 are APPROVED and merged into `main` (P05 merge
 `262c0ba`, ADR-0007 Accepted). The four sign-off clarifications are added to
 the ADR: local/didactic deployment with a TLS reverse proxy, inference
 lock-wait excluded from the model budget, the precise `certified` meaning,
-and `isolation` on successful `/score` responses only.
+and `isolation` on successful `/score` responses only. Merged into `main`
+as `5aba5e5`; merge CI run `46474094552` success.
 
 ## Scope delivered
 

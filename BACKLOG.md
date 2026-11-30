@@ -12,7 +12,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P03 | Protocol e SDK | CP03 | 02 | APPROVED |
 | P04 | Baseline | CP04 | 03 | APPROVED |
 | P05 | Runtime e formato | CP05 | 03 | APPROVED |
-| P06 | CLI e server | CP06 | 04, 05 | APPROVED |
+| P06 | CLI e server | CP06 | 04, 05 | DONE |
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | TODO |
 | P08 | Reinforcement learning | CP08 | 07 | TODO |
 | P09 | Self-play e cooperazione | CP09 | 08 | TODO |
@@ -261,3 +261,8 @@ nor tournament certification; (4) `isolation` metadata is carried by
 **successful** `/score` responses only (errors use the error envelope). A
 regression asserts the success/error split. P06 **APPROVED**; merge to
 `main` only after the branch is published with green CI.
+
+Merge 2026-11-30: `p06-cli-server` → `main` merge commit `5aba5e5` (parent
+`81632f5`); exact-merge CI run `46474094552` on `5aba5e5` success (Quality
+3.12/3.14, Secret scan, dependency inventory). P06 **APPROVED/DONE**;
+ADR-0008 **Accepted**.

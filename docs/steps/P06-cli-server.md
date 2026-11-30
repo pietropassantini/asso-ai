@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P06 |
 | Title | CLI e server |
-| Status | APPROVED (independent final re-check PASS on `bdccd43` / CI `46470326194`; human sign-off 2026-11-30; ADR-0008 Accepted) |
+| Status | DONE (independent final re-check PASS on `bdccd43`; human sign-off 2026-11-30; ADR-0008 Accepted; merged into `main` as `5aba5e5`, CI `46474094552`) |
 | Depends on | P04 (APPROVED, merged) and P05 (APPROVED, merged, ADR-0007 Accepted) |
 | PRD section | docs/PRD.md §4 P06 |
 | Branch | `p06-cli-server` |
