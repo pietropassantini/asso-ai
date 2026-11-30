@@ -93,13 +93,31 @@ command is part of the contract (and why `TORCH_INSTALL_HINT` exists).
 
 ## Secret scan
 
-No gitleaks binary is installed in this environment, so the local check is
-`tests/test_secrets.py` (regex scan of every tracked text file, patterns
-built by concatenation so the test file itself stays clean):
-`pytest tests/test_secrets.py` -> passed. The CI `Secret scan` job
-(gitleaks) runs on the pushed branch; the operator must record its run id
-before the independent re-check. No secret material, token or key was added
-by this step (the new files contain only code, docs and numeric constants).
+Local: no gitleaks binary is installed in this environment, so the local
+check is `tests/test_secrets.py` (regex scan of every tracked text file,
+patterns built by concatenation so the test file itself stays clean):
+`pytest tests/test_secrets.py` -> passed.
+
+CI: the branch `p07-lab-supervised` was pushed and CI run
+[`46493557507`](https://github.com/pietropassantini/asso-ai/actions/runs/46493557507)
+on `6924d8d` is **success** in all four jobs — Quality 3.12, Quality 3.14,
+`Secret scan` (gitleaks) and `Dependency inventory` (`pip check` clean). No
+secret material, token or key was added by this step (the new files contain
+only code, docs and numeric constants).
+
+## CI (branch `p07-lab-supervised`, commit `6924d8d`)
+
+| Job | Result |
+|---|---|
+| Quality (Python 3.12) | success — Install `.[dev,lab]`, Ruff lint, Ruff format, mypy, pytest |
+| Quality (Python 3.14) | success — same steps |
+| Secret scan (gitleaks) | success |
+| Dependency inventory | success |
+
+The Linux runs are the ones that exercise the torch path (installed from
+`https://download.pytorch.org/whl/cpu`) **and** the strict-isolation tests
+that are skipped on Windows, so the torch trainer, the layering rules and
+the strict worker checks are all covered by CI.
 
 ## CP07 evidence
 

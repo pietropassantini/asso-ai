@@ -288,7 +288,9 @@ within tolerance, `check_agent` PASS (240 / 160 decisions, all moves legal),
 and descriptive comparisons vs Random (63-0-1, +6.703) and Classic
 (27-7-30, −0.047) that carry **no strength claim** (P10 owns the protocol).
 Suite 775 passed / 4 platform skips (+55 tests), ruff check/format and mypy
-(103 files) green. ADR-0009 (Proposed) freezes the dataset/trainer contracts,
+(103 files) green; branch pushed and CI run `46493557507` on `6924d8d`
+success (Quality 3.12/3.14 with the `lab` extra, Secret scan, dependency
+inventory). ADR-0009 (Proposed) freezes the dataset/trainer contracts,
 the optional-torch policy and the environment-scoped reproducibility
 boundary: it needs an independent review PASS **and human sign-off** before
 merge. Status **WAITING_INDEPENDENT_REVIEW**; no self-approval, no merge.

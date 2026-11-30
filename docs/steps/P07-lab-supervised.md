@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P07 |
 | Title | Dataset e training supervisionato |
-| Status | WAITING_INDEPENDENT_REVIEW (implemented, all gates green locally; no PASS declared) |
+| Status | WAITING_INDEPENDENT_REVIEW (implemented; local gates and CI run `46493557507` green; no PASS declared) |
 | Depends on | P04 (APPROVED, merged, ADR-0006 Accepted) and P05 (APPROVED, merged, ADR-0007 Accepted) |
 | PRD section | docs/PRD.md §4 P07 |
 | Branch | `p07-lab-supervised` |
@@ -140,6 +140,10 @@ modello PyTorch esportabile.
 
 ## Review
 
+- CI run `46493557507` on `6924d8d`: **success** for Quality 3.12,
+  Quality 3.14, Secret scan and Dependency inventory (torch installed from
+  the official CPU index; the Linux runs also execute the strict-isolation
+  tests skipped on Windows).
 - Independent review pending: `docs/review/P07-lab-supervised.md`.
 - ADR-0009 is **Proposed**: it freezes the dataset/trainer contracts, the
   optional-torch policy and the reproducibility boundary, so it needs an
