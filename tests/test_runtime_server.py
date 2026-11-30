@@ -539,6 +539,22 @@ def test_inference_requires_a_model(server: RunningServer) -> None:
     assert body["error"]["code"] == "inference_unavailable"
 
 
+def test_error_responses_use_only_the_error_envelope(server: RunningServer) -> None:
+    """`isolation` is success metadata; errors keep the uniform error envelope."""
+    observation = smoke_observations(seed=0, hands=1)[0].to_dict()
+    status, body = server.request("POST", "/v1/inference/score", {"observations": [observation]})
+    assert status == 503 and set(body) == {"error"}
+    session = _create(server)
+    status, body = server.request(
+        "POST",
+        f"/v1/sessions/{session['session_id']}/decision",
+        {"action_id": "9Z:-"},
+    )
+    assert status == 422 and set(body) == {"error"}
+    status, health = server.request("GET", "/health", token=None)
+    assert status == 200 and "isolation" in health
+
+
 def test_app_rejects_out_of_range_quota() -> None:
     with pytest.raises(ValueError):
         _start(max_sessions=0)
