@@ -63,9 +63,14 @@ onnx 1.23.2, onnxruntime 1.32.0, packaging 26.4, pathspec 1.1.1,
 pluggy 1.7.0, protobuf 7.36.2, Pygments 2.21.0, pytest 9.0.2,
 ruff 0.15.15, typing_extensions 4.16.0.
 
-Secret scan: `tests/test_secrets.py` passes; gitleaks is not installed on
-this machine — the CI secret-scan job must run on push (not yet pushed).
-**CI: not yet run** on this branch.
+Secret scan: `tests/test_secrets.py` passes locally (gitleaks not installed
+on this machine).
+**CI run `46371434680` on `f4602c4`: success** — Quality (Python 3.12),
+Quality (Python 3.14) (install, ruff lint, ruff format, mypy, pytest),
+Secret scan (gitleaks) and Dependency inventory all green. On the Linux
+runners the POSIX-only `test_memory_limit_is_enforced_on_posix` is not
+skipped by marker; the per-test log was not inspected (job logs need
+authentication), so its execution is inferred from the green Tests step.
 
 ## CP05 evidence
 
@@ -119,7 +124,8 @@ for seed in range(12):
 
 - **Windows**: memory/CPU rlimits and file-write denial are **not
   enforced**; the probe reports `enforced: false`. Only the Linux CI run
-  exercises `test_memory_limit_is_enforced_on_posix` (skipped locally).
+  exercises `test_memory_limit_is_enforced_on_posix` (skipped locally;
+CI run `46371434680` green).
 - **Network denial is Python-level** (socket functions replaced in the
   worker). ORT's CPU provider has no network feature; a real OS sandbox
   (namespaces/containers, read-only FS, seccomp) belongs to P11/P13.
@@ -133,7 +139,6 @@ for seed in range(12):
   benchmark; declared metadata is never certified.
 - Archive SHA-256 depends on the zlib build, so only the model bytes and
   manifest are pinned, not whole-archive digests.
-- CI and gitleaks not yet run on this branch.
 
 ## Not done (out of scope)
 

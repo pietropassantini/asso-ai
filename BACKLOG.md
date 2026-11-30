@@ -128,6 +128,6 @@ tie-break, `ModelAgent`, pickle-free isolated worker with time budget, and
 NumPy/ONNX parity within 1e-5 abs + 1e-4 rel (48 models × 200 observations,
 max |np−ort| 2.86e-06), NaN, shape, hostile-archive, timeout and isolation
 tests. Suite 597 passed / 1 skipped (POSIX-only), lint, format, mypy green.
-New exact-pinned deps in the `runtime` extra. CI not yet run (branch not
-pushed). ADR-0007 **Proposed**: needs independent review PASS and human
+New exact-pinned deps in the `runtime` extra. CI run `46371434680` on
+`f4602c4` success (Quality 3.12/3.14, secret scan, dependency inventory). ADR-0007 **Proposed**: needs independent review PASS and human
 sign-off. Status **WAITING_INDEPENDENT_REVIEW**; no self-approval, no merge.
