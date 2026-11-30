@@ -11,7 +11,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P02 | Engine | CP02 | 01 | APPROVED |
 | P03 | Protocol e SDK | CP03 | 02 | APPROVED |
 | P04 | Baseline | CP04 | 03 | APPROVED |
-| P05 | Runtime e formato | CP05 | 03 | TODO |
+| P05 | Runtime e formato | CP05 | 03 | WAITING_INDEPENDENT_REVIEW |
 | P06 | CLI e server | CP06 | 04, 05 | TODO |
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | TODO |
 | P08 | Reinforcement learning | CP08 | 07 | TODO |
@@ -117,3 +117,17 @@ ADR-0006 **Accepted**, P04 **APPROVED**; merge `p04-baseline` → `main`.
 Merge 2026-11-29: `p04-baseline` → `main` merge commit `45154c7`; CI run
 `46307992978` on the merge commit success (Quality 3.12/3.14, secret scan,
 dependency inventory). P04 **APPROVED**; ADR-0006 **Accepted**.
+
+Note P05 (2026-11-30): runtime implemented on branch `p05-runtime` (code
+commit `a555aff`): `.asso` format `asso-format-0.1.0` (hardened ZIP reader/
+writer, strict manifest, checksums, optional declarative `encoder.json`),
+ONNX graph conformance, NumPy reference backend and ONNX Runtime CPU backend,
+batch scoring with finiteness/shape checks, argmax with first-canonical
+tie-break, `ModelAgent`, pickle-free isolated worker with time budget, and
+`asso inspect`/`asso validate`. CP05 evidence in `reports/P05-runtime.md`:
+NumPy/ONNX parity within 1e-5 abs + 1e-4 rel (48 models × 200 observations,
+max |np−ort| 2.86e-06), NaN, shape, hostile-archive, timeout and isolation
+tests. Suite 597 passed / 1 skipped (POSIX-only), lint, format, mypy green.
+New exact-pinned deps in the `runtime` extra. CI not yet run (branch not
+pushed). ADR-0007 **Proposed**: needs independent review PASS and human
+sign-off. Status **WAITING_INDEPENDENT_REVIEW**; no self-approval, no merge.
