@@ -1,5 +1,13 @@
 # Independent review — P05 (Runtime e formato)
 
+**Latest re-check (2026-11-30, HEAD `7ec9af8`, implementation `970cfdf`): FAIL.**
+B1 and B3 are resolved. B2's manifest budgets, memory containment and IPC
+deadlines are fixed, but its one-core fact is still only true for the main
+thread. B4's telemetry and native filtering work on the main thread only:
+pre-existing worker threads do not receive the filter or CPU affinity.
+Full suite: 620 passed, 2 expected platform skips; exact-HEAD CI green.
+See the re-check below. Original findings/probes are historical evidence.
+
 | Field | Value |
 |---|---|
 | Reviewer | Codex, independent session; authored none of the implementation |
@@ -10,7 +18,7 @@
 | Base main | `f1ffe4a` |
 | Date | 2026-11-30 |
 
-## Verdict
+## Original verdict (see latest re-check below)
 
 - [ ] PASS
 - [x] FAIL
@@ -246,7 +254,165 @@ not that test.
 - [ ] Human sign-off on ADR-0007 format/tolerance/tie-break/budgets/isolation.
 - [ ] P05 APPROVED, then PR/merge only after those gates.
 
-## Reproducible independent probes
+## Re-check — implementation `970cfdf`, submitted HEAD `7ec9af8` (2026-11-30)
+
+| Field | Value |
+|---|---|
+| Reviewer | Codex, independent reviewer; no implementation changes authored |
+| Reworked implementation | `970cfdf` |
+| Submitted HEAD | `7ec9af874088de64b9174860103b7abd9a8507da` |
+| Verdict | **FAIL — remaining thread-wide containment gap (B4 / B2 affinity)** |
+
+### Repeated checks
+
+| Check (Linux, Python 3.12.14, pinned tools) | Result |
+|---|---|
+| `.venv/bin/python -m pytest` | **620 passed, 2 skipped in 73.25s** |
+| `.venv/bin/python -m ruff check .` | All checks passed! |
+| `.venv/bin/python -m ruff format --check .` | 74 files already formatted |
+| `.venv/bin/python -m mypy` | Success: no issues found in 74 source files |
+| `.venv/bin/python -m pip check` | No broken requirements found |
+| `git diff --check 02ede8b..HEAD` | Clean |
+| Report's Git blob identities at `970cfdf` | **14/14 match** |
+
+The two skipped tests cover strict-mode failure on non-Linux and are
+intentionally skipped on this Linux host. Native containment, allocation
+failure, timeout, parity and CLI tests execute here. All 20 changed paths
+since the original review were inspected. Engine, protocol, SDK, rules,
+fixtures and dependencies remain unchanged. Post-code evidence commits
+change only backlog, ADR-0007, step document and report.
+
+Exact-HEAD CI verified independently with GitHub Actions API:
+[run 46378616856](https://github.com/pietropassantini/asso-ai/actions/runs/46378616856)
+at `7ec9af874088de64b9174860103b7abd9a8507da`, success. Secret scan,
+Dependency inventory, Quality Python 3.12 and Quality Python 3.14 all
+succeeded, with every step individually checked. Evidence run 46378252347
+at `552f37f` was also verified success.
+
+### Independent probes and disposition
+
+| Item | Outcome |
+|---|---|
+| B1, original expansion graph | Rejected statically before inference: `static peak memory 26491362493444 bytes at N=4096 exceeds 512 MiB` |
+| B1, dynamic containment | Direct NumPy worker given expansion graph and a 64 MiB model budget raises WorkerError; caller stays responsive; parent-owned workdir removed |
+| B1, no caller execution | Patched both caller-side backend constructors to raise; `validate_package` still completes a valid benign strict validation using the spawned backends |
+| B2, tighter manifest | Independent real validation with 50 ms / 128 MiB manifest reports those exact effective budgets and both workers' actual memory cap = measured baseline +128 MiB |
+| B2, wall-clock IPC | Watchdog now encloses send/complete bounded receive; prior 60 ms +60 ms transport-double regression and oversized-frame tests pass |
+| B3, original NUL alias | `model.onnx<NUL>junk` now raises ArchiveError on the raw name; local/central raw-name checks inspected |
+| B4, telemetry/main-thread native socket | Telemetry explicitly disabled; main-thread native socket creation denied; Linux strict/default and non-Linux diagnostic/fail-closed paths documented and tested |
+| N1, CI evidence | Resolved, current CI evidence recorded and independently checked |
+| N2, workdir cleanup | Resolved, parent-owned cleanup on normal close/failure/timeout; independent memory-failure cleanup passed |
+
+B1/B3 are closed. B2 is closed for effective time/memory budgets and
+transport handling; its single-core guarantee remains incomplete for the
+same thread-propagation reason as the remaining B4 finding below.
+
+### Remaining B4 / B2 — containment applies to the calling thread, not all worker threads [P1]
+
+Locations: `src/asso/runtime/sandbox.py`, `_install_seccomp` and `_linux`.
+`prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, ...)` installs the BPF filter on
+the calling thread; no thread-group synchronization is requested.
+`os.sched_setaffinity(0, {core})` likewise targets the calling Linux thread.
+Both are executed **after** importing NumPy/ONNX/ORT, when native libraries
+have already created threads. Later threads inherit their creator's
+policy; this does not retroactively protect the existing ones.
+
+This is reproduced in the **actual IsolatedScorer**, not only an artificial
+thread fixture. While its facts claim `strict=true`,
+`native_network_denied=true` and `single_core=true`, reading the worker's
+`/proc/<pid>/task/*/status` shows:
+
+```text
+(Seccomp_filters='2', Cpus_allowed_list='0')   : 1 thread
+(Seccomp_filters='1', Cpus_allowed_list='0-8') : 9 threads
+```
+
+The host already supplies one baseline filter; only the main thread has
+the additional ASSO filter. The nine pre-existing threads keep the original
+wider CPU mask and lack the newly promised network/exec policy. Counts and
+CPU numbering are host-specific; the missing propagation is not.
+
+A separate controlled probe creates a waiting thread **before** calling
+the same `apply_containment(IsolationPolicy())`. Main-thread facts report
+native networking denied, but after release the old thread successfully
+creates a C-level `_socket.socket(AF_INET, SOCK_STREAM)`. The socket is
+immediately closed: **no connection, packet or external request is made**.
+The probe demonstrates an OS-policy gap, not an exploit of a model operator.
+Disabling telemetry is useful but does not repair the incomplete process
+boundary or the inaccurate per-process isolation facts.
+
+Required correction / finite acceptance checklist:
+
+- Install the native filter for the entire worker thread group, including
+  already existing threads, using a synchronized mechanism (e.g. Linux
+  seccomp TSYNC) or establish containment before any threads can exist.
+  Fail closed if synchronization cannot be established.
+- Enforce/verify the one-core affinity on every worker thread (or make
+  sure the restriction precedes every thread's creation). Do not report
+  a process-wide single-core fact from only the main thread's mask.
+- Add a deterministic regression with an existing waiting thread that
+  tries C-level socket creation after containment. Test the main thread,
+  the old thread and a newly created thread: all must be denied without
+  performing external connections.
+- Inspect all thread statuses/affinities of an actual NumPy and ONNX
+  worker after initialization, not only a probe running on the main
+  thread. Retain successful benign scoring, effective-budget, memory,
+  timeout, cleanup and NUL-name regressions.
+- Only mark strict/certified containment after its thread-wide guarantees
+  are established. Re-run the full suite and CI on the fix and refresh
+  ADR/report evidence. No need to weaken the previous budget or archive
+  corrections.
+
+### Standalone no-connection reproduction
+
+Run in its own disposable Python process; it installs irreversible policy
+in that process only. The final assertion confirms the reviewed defect:
+
+```bash
+.venv/bin/python - <<'PY'
+import threading
+import _socket
+from asso.runtime.sandbox import IsolationPolicy, apply_containment
+
+ready = threading.Event()
+go = threading.Event()
+result = {}
+def existing_thread():
+    ready.set()
+    go.wait()
+    try:
+        sock = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
+    except OSError:
+        result['old_thread_can_create_socket'] = False
+    else:
+        sock.close()  # no connect/send or external request
+        result['old_thread_can_create_socket'] = True
+t = threading.Thread(target=existing_thread)
+t.start()
+ready.wait()
+facts = apply_containment(IsolationPolicy())
+go.set()
+t.join(timeout=2)
+print('main native denied:', facts['native_network_denied'], result)
+assert facts['native_network_denied'] is True
+assert result['old_thread_can_create_socket'] is True
+PY
+```
+
+### Current merge gate
+
+- [x] B1/B3 and N1/N2 corrected; B2 time/memory/IPC corrections verified.
+- [ ] Remaining B4 and B2 thread-wide affinity corrected and evidenced.
+- [ ] Independent reviewer PASS on the reworked SHA.
+- [ ] Human sign-off on ADR-0007, including Linux-only strict support,
+  measured-baseline-plus-model memory semantics, static-cost thresholds
+  and NumPy reference time multiplier.
+- [ ] P05 APPROVED, then merge only after those gates.
+
+No implementation change, ADR acceptance, approval or merge was performed.
+P05 remains WAITING_INDEPENDENT_REVIEW; ADR-0007 remains Proposed.
+
+## Original reproducible independent probes
 
 Save the following Python block as `reviewer_p05_probes.py` outside the
 repository and run from its root with
