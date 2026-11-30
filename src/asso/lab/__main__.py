@@ -1,0 +1,255 @@
+"""Command line runner of the lab: ``python -m asso.lab`` (P07).
+
+Three reproducible subcommands covering the supervised pipeline:
+
+- ``generate`` — build an imitation dataset from a baseline teacher and
+  save it in the deterministic ``asso-dataset-0.1.0`` container;
+- ``train`` — hand-level split, train with the didactic NumPy network or
+  the optional PyTorch trainer, export a validated ``.asso`` package and
+  write the training log (metrics, versions, digests, budget);
+- ``compare`` — development paired comparison of the exported model against
+  a baseline (descriptive only; P10 owns the official protocol).
+
+Exit codes follow the ``asso`` CLI convention: 0 success, 1 runtime
+failure (lab errors, missing torch, invalid artifacts), 2 usage errors
+(argparse). Every command prints a JSON summary to stdout.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+import time
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+from asso.runtime import AssoRuntimeError
+from asso.sdk import AgentError
+
+from .compare import development_comparison
+from .dataset import DatasetConfig, ImitationDataset, generate_dataset
+from .errors import LabError
+from .export import export_package
+from .numpy_train import train_numpy
+from .train import TrainConfig
+
+TEACHERS = ("classic", "greedy", "random")
+BACKENDS = ("numpy", "torch")
+ACTIVATIONS = ("relu", "tanh", "sigmoid", "leaky_relu")
+OPPONENTS = ("random", "greedy", "classic")
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="python -m asso.lab",
+        description="ASSO lab: imitation datasets, supervised training and export (P07)",
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    generate = subparsers.add_parser(
+        "generate", help="generate an imitation dataset from a baseline teacher"
+    )
+    generate.add_argument("--out", required=True, help="dataset output path")
+    generate.add_argument(
+        "--hands", type=int, default=200, help="number of hands (one per deal seed)"
+    )
+    generate.add_argument(
+        "--seed", type=int, default=1000, help="first deal seed (seeds are consecutive)"
+    )
+    generate.add_argument("--teacher", choices=TEACHERS, default="classic", help="baseline teacher")
+    generate.add_argument(
+        "--teacher-seed", type=int, default=0, help="seed of a stochastic teacher"
+    )
+
+    train = subparsers.add_parser("train", help="split by hand, train and export a .asso package")
+    train.add_argument("--data", required=True, help="dataset file (from generate)")
+    train.add_argument(
+        "--backend", choices=BACKENDS, default="numpy", help="trainer implementation"
+    )
+    train.add_argument("--name", default="supervised-mlp", help="model name in the .asso manifest")
+    train.add_argument("--out-model", required=True, help="output .asso path")
+    train.add_argument(
+        "--out-log",
+        default=None,
+        help="training log JSON path (default: <out-model>.train.json)",
+    )
+    train.add_argument("--seed", type=int, default=0, help="training seed")
+    train.add_argument("--epochs", type=int, default=20, help="training epochs")
+    train.add_argument("--batch", type=int, default=64, help="decisions per mini-batch")
+    train.add_argument("--lr", type=float, default=0.1, help="learning rate")
+    train.add_argument(
+        "--hidden", type=int, nargs="+", default=[64, 32], help="hidden layer widths"
+    )
+    train.add_argument("--activation", choices=ACTIVATIONS, default="relu")
+    train.add_argument("--val-fraction", type=float, default=0.2)
+    train.add_argument("--split-seed", type=int, default=0)
+    train.add_argument(
+        "--time-budget", type=float, default=120.0, help="soft wall-clock budget (s)"
+    )
+
+    compare = subparsers.add_parser(
+        "compare", help="development paired comparison against a baseline"
+    )
+    compare.add_argument("--model", required=True, help="exported .asso model path")
+    compare.add_argument(
+        "--against", choices=OPPONENTS, default="classic", help="baseline opponent"
+    )
+    compare.add_argument("--seeds", type=int, default=32, help="number of development deal seeds")
+    compare.add_argument("--seed-base", type=int, default=0, help="first deal seed")
+    compare.add_argument("--opponent-seed", type=int, default=0)
+    compare.add_argument("--name", default="model", help="model label in the comparison")
+    compare.add_argument("--out", default=None, help="comparison JSON output path")
+
+    return parser
+
+
+def _cmd_generate(args: argparse.Namespace) -> dict[str, Any]:
+    if args.hands < 1:
+        raise LabError("--hands must be >= 1")
+    if args.seed < 0:
+        raise LabError("--seed must be >= 0")
+    if args.teacher_seed < 0:
+        raise LabError("--teacher-seed must be >= 0")
+    started = time.monotonic()
+    config = DatasetConfig(
+        seeds=tuple(range(args.seed, args.seed + args.hands)),
+        teacher=args.teacher,
+        teacher_seed=args.teacher_seed,
+    )
+    dataset = generate_dataset(config)
+    dataset.save(args.out)
+    summary: dict[str, Any] = {
+        "command": "generate",
+        "path": str(Path(args.out)),
+        "dataset_version": dataset.version,
+        "teacher": config.teacher,
+        "teacher_seed": config.teacher_seed,
+        "hands": len(dataset.hands),
+        "decisions": dataset.n_decisions,
+        "rows": dataset.n_rows,
+        "digest": dataset.digest(),
+        "elapsed_s": round(time.monotonic() - started, 3),
+    }
+    return summary
+
+
+def _cmd_train(args: argparse.Namespace) -> dict[str, Any]:
+    config = TrainConfig(
+        seed=args.seed,
+        epochs=args.epochs,
+        batch_decisions=args.batch,
+        learning_rate=args.lr,
+        hidden=tuple(args.hidden),
+        activation=args.activation,
+        val_fraction=args.val_fraction,
+        split_seed=args.split_seed,
+        time_budget_s=args.time_budget,
+    )
+    dataset = ImitationDataset.load(args.data)
+    if args.backend == "torch":
+        from . import train_torch
+
+        result = train_torch(dataset, config)
+    else:
+        result = train_numpy(dataset, config)
+    data = export_package(result, name=args.name)
+    Path(args.out_model).write_bytes(data)
+    log_path = args.out_log or f"{args.out_model}.train.json"
+    Path(log_path).write_text(
+        json.dumps({"digest": result.digest(), **result.to_dict()}, indent=2, sort_keys=True)
+        + "\n",
+        encoding="utf-8",
+    )
+    summary: dict[str, Any] = {
+        "command": "train",
+        "backend": result.trainer,
+        "trainer_version": result.trainer_version,
+        "model_path": str(Path(args.out_model)),
+        "model_sha256": _sha256_file(Path(args.out_model)),
+        "log_path": str(Path(log_path)),
+        "dataset_sha256": result.dataset_digest,
+        "train_hands": len(result.train_hand_keys),
+        "val_hands": len(result.val_hand_keys),
+        "epochs_run": result.epochs_run,
+        "final_train_loss": result.final_train_loss,
+        "final_val_loss": result.final_val_loss,
+        "val_accuracy": result.final_val_accuracy,
+        "stopped_early": result.stopped_early,
+        "weights_sha256": result.weights_sha256,
+        "run_sha256": result.digest(),
+        "elapsed_s": round(result.elapsed_s, 3),
+    }
+    return summary
+
+
+def _cmd_compare(args: argparse.Namespace) -> dict[str, Any]:
+    if args.seeds < 1:
+        raise LabError("--seeds must be >= 1")
+    if args.seed_base < 0:
+        raise LabError("--seed-base must be >= 0")
+    if args.opponent_seed < 0:
+        raise LabError("--opponent-seed must be >= 0")
+    model_bytes = Path(args.model).read_bytes()
+    started = time.monotonic()
+    comparison = development_comparison(
+        model_bytes,
+        args.against,
+        seeds=range(args.seed_base, args.seed_base + args.seeds),
+        opponent_seed=args.opponent_seed,
+        name=args.name,
+    )
+    if args.out:
+        Path(args.out).write_text(
+            json.dumps(comparison.to_dict(), indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+    summary: dict[str, Any] = {
+        "command": "compare",
+        "comparison_version": comparison.to_dict()["comparison_version"],
+        "model": str(Path(args.model)),
+        "name_a": comparison.name_a,
+        "name_b": comparison.name_b,
+        "seeds": [args.seed_base, args.seed_base + args.seeds - 1],
+        "hands_played": comparison.hands_played,
+        "wins_a": comparison.wins_a,
+        "draws": comparison.draws,
+        "wins_b": comparison.wins_b,
+        "mean_diff": comparison.mean_diff,
+        "digest": comparison.digest(),
+        "out": str(Path(args.out)) if args.out else None,
+        "elapsed_s": round(time.monotonic() - started, 3),
+    }
+    return summary
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "generate":
+            summary = _cmd_generate(args)
+        elif args.command == "train":
+            summary = _cmd_train(args)
+        elif args.command == "compare":
+            summary = _cmd_compare(args)
+        else:  # pragma: no cover - argparse enforces the choices
+            parser.error(f"unknown command {args.command!r}")
+    except (LabError, AssoRuntimeError, AgentError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    json.dump(summary, sys.stdout, indent=2, sort_keys=True)
+    sys.stdout.write("\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

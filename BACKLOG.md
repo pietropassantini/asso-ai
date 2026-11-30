@@ -13,7 +13,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P04 | Baseline | CP04 | 03 | APPROVED |
 | P05 | Runtime e formato | CP05 | 03 | APPROVED |
 | P06 | CLI e server | CP06 | 04, 05 | DONE |
-| P07 | Dataset e training supervisato | CP07 | 04, 05 | TODO |
+| P07 | Dataset e training supervisato | CP07 | 04, 05 | WAITING_INDEPENDENT_REVIEW |
 | P08 | Reinforcement learning | CP08 | 07 | TODO |
 | P09 | Self-play e cooperazione | CP09 | 08 | TODO |
 | P10 | Bench ufficiale | CP10 | 04, 05, 09 | TODO |
@@ -266,3 +266,29 @@ Merge 2026-11-30: `p06-cli-server` → `main` merge commit `5aba5e5` (parent
 `81632f5`); exact-merge CI run `46474094552` on `5aba5e5` success (Quality
 3.12/3.14, Secret scan, dependency inventory). P06 **APPROVED/DONE**;
 ADR-0008 **Accepted**.
+
+Note P07 (2026-11-30): lab implemented on branch `p07-lab-supervised`:
+`asso-imitation-0.1.0` datasets (hands played by a frozen baseline teacher
+through the real SDK path, canonical encoder rows of all legal actions plus
+the teacher's target, deterministic `asso-dataset-0.1.0` container with a
+content digest, hand-level splits with zero overlap), the didactic NumPy MLP
+with manual backprop (`asso-numpy-train-0.1.0`, mean per-decision softmax
+cross-entropy, plain SGD) and the optional PyTorch mirror
+(`asso-torch-train-0.1.0`, Adam, lazy import behind the new exact-pinned
+`lab` extra), deterministic export to a validated `.asso` through the P05
+builder, and the descriptive development paired comparison against
+Random/Greedy/Classic. CP07 evidence in `reports/P07-lab-supervised.md`:
+200-hand dataset (8 000 decisions / 44 003 rows, digest
+`84a6731e…d0929`, regenerated identically), split 160/40 hands with zero
+overlap, NumPy val loss 0.787 → 0.118 and val accuracy 0.751 → 0.964 in
+20 epochs (5.44 s), torch val loss 0.567 → 0.161 in 4 epochs (12.82 s) with
+a bit-identical repeat run, gradient check vs finite differences PASS,
+exported packages `valid: true` with NumPy/ORT parity 1.53e-05 / 5.72e-06
+within tolerance, `check_agent` PASS (240 / 160 decisions, all moves legal),
+and descriptive comparisons vs Random (63-0-1, +6.703) and Classic
+(27-7-30, −0.047) that carry **no strength claim** (P10 owns the protocol).
+Suite 775 passed / 4 platform skips (+55 tests), ruff check/format and mypy
+(103 files) green. ADR-0009 (Proposed) freezes the dataset/trainer contracts,
+the optional-torch policy and the environment-scoped reproducibility
+boundary: it needs an independent review PASS **and human sign-off** before
+merge. Status **WAITING_INDEPENDENT_REVIEW**; no self-approval, no merge.

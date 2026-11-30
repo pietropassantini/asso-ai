@@ -63,6 +63,36 @@ expose it only behind a reverse proxy that terminates TLS and limits
 connections and request-header reads. Contracts:
 `docs/ADR/0008-cli-and-rest-server.md`.
 
+## Lab: datasets, supervised training, export (P07)
+
+The supervised pipeline runs on CPU only. The didactic NumPy trainer is
+available with the base install; the optional PyTorch trainer needs the
+`lab` extra (CPU wheels come from the official PyTorch index):
+
+```bash
+python -m pip install -e ".[dev,lab]" \
+    --extra-index-url https://download.pytorch.org/whl/cpu
+
+python -m asso.lab generate --out data.assodset --hands 200 --teacher classic
+python -m asso.lab train --data data.assodset --backend numpy \
+    --out-model model.asso --epochs 20 --hidden 64 32
+python -m asso.lab train --data data.assodset --backend torch \
+    --out-model model-torch.asso --epochs 4 --lr 0.001
+python -m asso.lab compare --model model.asso --against classic --seeds 32
+```
+
+`generate` plays seeded deals with a frozen baseline teacher and stores, for
+every decision, the canonical encoder rows of all legal moves plus the
+teacher's choice; the deterministic container carries the digest of its
+versions, configuration and content. `train` splits **by hand** (zero
+overlap, recorded in the JSON log `<out-model>.train.json`), trains, exports
+a validated `.asso` package through the P05 builder and writes the per-epoch
+metrics. `compare` runs the development paired harness against
+Random/Greedy/Classic — descriptive numbers only, never a strength claim (the
+official statistical protocol is P10). Reference run and limits:
+`experiments/p07/reference_run.py`, `reports/P07-lab-supervised.md`; contracts:
+`docs/ADR/0009-lab-datasets-and-training.md`.
+
 ## License
 
 MIT for code (see `LICENSE`); Academy course materials default to CC BY 4.0

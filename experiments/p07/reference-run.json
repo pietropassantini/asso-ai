@@ -1,0 +1,403 @@
+{
+  "comparisons": {
+    "classic": {
+      "digest": "cf4daae6aaec93f399a1c41cabeefec36f577c74fdb171c8d0f41a74628361a4",
+      "draws": 7,
+      "elapsed_s": 3.78,
+      "hands": 64,
+      "losses": 30,
+      "mean_diff": -0.046875,
+      "wins": 27
+    },
+    "random": {
+      "digest": "7184de057694f91eedc7e0b86a1abcca38a4c0d3c71a2c8df40f5913dc27cae1",
+      "draws": 0,
+      "elapsed_s": 4.88,
+      "hands": 64,
+      "losses": 1,
+      "mean_diff": 6.703125,
+      "wins": 63
+    }
+  },
+  "conformance": {
+    "decisions": 240,
+    "failures": [],
+    "hands": 6,
+    "passed": true
+  },
+  "dataset": {
+    "decisions": 8000,
+    "digest": "84a6731e7e286f289a74929d6084741e337789f3fb8c5d4b3759efce263d0929",
+    "file": "imitation-classic-200.assodset",
+    "file_bytes": 642165,
+    "first_generation_s": 25.35,
+    "hands": 200,
+    "regeneration_s": 24.25,
+    "rows": 44003,
+    "teacher": "classic",
+    "version": "asso-imitation-0.1.0"
+  },
+  "note": "Descriptive development numbers only. The official statistical protocol (frozen budget, CI, permutation tests, reserved seeds, ratings) is P10; nothing here claims playing strength.",
+  "package": {
+    "archive_sha256": "c38cb5246d983768b2f8c298811e2345d41e496c8c40dd91efc90e6b37b5c187",
+    "budget": {
+      "decision_ms": 100,
+      "memory_mib": 512,
+      "sources": {
+        "decision_ms": "runtime",
+        "memory_mib": "runtime"
+      }
+    },
+    "bytes": 72134,
+    "certified": false,
+    "declared": {
+      "certified": false,
+      "values": {
+        "activation": "relu",
+        "batch_decisions": 64,
+        "dataset_sha256": "84a6731e7e286f289a74929d6084741e337789f3fb8c5d4b3759efce263d0929",
+        "epochs": 20,
+        "epochs_run": 20,
+        "final_train_loss": 0.02642177854859668,
+        "final_val_loss": 0.11755820304025141,
+        "hidden": "64,32",
+        "learning_rate": 0.1,
+        "split_seed": 0,
+        "train_hands": 160,
+        "train_seed": 0,
+        "trainer": "numpy",
+        "trainer_version": "asso-numpy-train-0.1.0",
+        "val_accuracy": 0.96375,
+        "val_fraction": 0.2,
+        "val_hands": 40,
+        "weights_sha256": "d41686a8bdb30fd597b210700c3736b0466ccedbc112061d63b6ed44569abfaf"
+      }
+    },
+    "errors": [],
+    "file": "supervised-classic-200-numpy.asso",
+    "input_dim": 257,
+    "isolation": {
+      "mode": "diagnostic",
+      "official": {
+        "backend": "onnx",
+        "baseline_bytes": 292552704,
+        "cpu_seconds": null,
+        "memory_cap_bytes": 829423616,
+        "memory_limit": true,
+        "memory_mib": 512,
+        "native_network_denied": false,
+        "no_child_processes": true,
+        "no_exec": false,
+        "no_file_writes": false,
+        "platform": "win32",
+        "single_core": true,
+        "strict": false,
+        "telemetry_disabled": true,
+        "thread_group_synchronized": false,
+        "threads": 0
+      },
+      "reference": {
+        "backend": "numpy",
+        "baseline_bytes": 292573184,
+        "cpu_seconds": null,
+        "memory_cap_bytes": 829444096,
+        "memory_limit": true,
+        "memory_mib": 512,
+        "native_network_denied": false,
+        "no_child_processes": true,
+        "no_exec": false,
+        "no_file_writes": false,
+        "platform": "win32",
+        "single_core": true,
+        "strict": false,
+        "telemetry_disabled": true,
+        "thread_group_synchronized": false,
+        "threads": 0
+      }
+    },
+    "model_sha256": "b1e6b7ed76933019a27eb789c316619c412d80cbce8cfd95842385b964270e5e",
+    "operators": {
+      "Gemm": 3,
+      "Relu": 2,
+      "Reshape": 1
+    },
+    "opset": 17,
+    "parameters": 18625,
+    "parity": {
+      "argmax_agreement": 1.0,
+      "atol": 1e-05,
+      "max_abs_diff": 1.52587890625e-05,
+      "observations": 80,
+      "rows": 449,
+      "rtol": 0.0001,
+      "within_tolerance": true,
+      "worst_excess": -3.392506301403046e-05
+    },
+    "play": {
+      "decision_ms": 100,
+      "final_digest": "2e99fe95b50aa30c2a9bd1a7a3cbe395fd28187d914289e2861c7e67874efdcb",
+      "isolated_pid": 17264,
+      "moves": 40
+    },
+    "strict_mode": {
+      "certified": false,
+      "errors": [
+        "IsolationUnavailable: IsolationUnavailable: strict isolation unavailable on win32: missing ['native_network_denied']"
+      ],
+      "valid": false
+    },
+    "valid": true
+  },
+  "torch": {
+    "available": true,
+    "config": {
+      "activation": "relu",
+      "batch_decisions": 64,
+      "epochs": 4,
+      "hidden": [
+        64,
+        32
+      ],
+      "learning_rate": 0.001,
+      "seed": 0,
+      "split_seed": 0,
+      "time_budget_s": 1800.0,
+      "val_fraction": 0.2
+    },
+    "conformance": {
+      "decisions": 160,
+      "failures": [],
+      "hands": 4,
+      "passed": true
+    },
+    "curve": [
+      {
+        "epoch": 1,
+        "train_loss": 1.1118411195278168,
+        "val_accuracy": 0.863125,
+        "val_loss": 0.5666277408599854
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.41760563373565673,
+        "val_accuracy": 0.894375,
+        "val_loss": 0.3277724087238312
+      },
+      {
+        "epoch": 3,
+        "train_loss": 0.2876891352236271,
+        "val_accuracy": 0.92,
+        "val_loss": 0.23647920787334442
+      },
+      {
+        "epoch": 4,
+        "train_loss": 0.1930326521396637,
+        "val_accuracy": 0.960625,
+        "val_loss": 0.1613086760044098
+      }
+    ],
+    "elapsed_s": 12.82,
+    "epochs_run": 4,
+    "first_epoch": {
+      "epoch": 1,
+      "train_loss": 1.1118411195278168,
+      "val_accuracy": 0.863125,
+      "val_loss": 0.5666277408599854
+    },
+    "last_epoch": {
+      "epoch": 4,
+      "train_loss": 0.1930326521396637,
+      "val_accuracy": 0.960625,
+      "val_loss": 0.1613086760044098
+    },
+    "package": {
+      "bytes": 71689,
+      "certified": false,
+      "file": "supervised-classic-200-torch.asso",
+      "parity": {
+        "argmax_agreement": 1.0,
+        "atol": 1e-05,
+        "max_abs_diff": 5.7220458984375e-06,
+        "observations": 80,
+        "rows": 449,
+        "rtol": 0.0001,
+        "within_tolerance": true,
+        "worst_excess": -1.4163235798478128e-05
+      },
+      "play": {
+        "decision_ms": 100,
+        "final_digest": "2e99fe95b50aa30c2a9bd1a7a3cbe395fd28187d914289e2861c7e67874efdcb",
+        "isolated_pid": 108772,
+        "moves": 40
+      },
+      "valid": true
+    },
+    "repeat_elapsed_s": 12.05,
+    "repeat_identical": true,
+    "repeat_run_sha256": "2550b76f8e3f7812c9695bc91b8079ab9028d08925594e846607b5cf0d5592dc",
+    "run_sha256": "2550b76f8e3f7812c9695bc91b8079ab9028d08925594e846607b5cf0d5592dc",
+    "trainer_version": "asso-torch-train-0.1.0",
+    "weights_sha256": "3a914690da490c199683bf8459041e4b7eb71dafe5362608e2b2a51a1d137a40"
+  },
+  "training": {
+    "config": {
+      "activation": "relu",
+      "batch_decisions": 64,
+      "epochs": 20,
+      "hidden": [
+        64,
+        32
+      ],
+      "learning_rate": 0.1,
+      "seed": 0,
+      "split_seed": 0,
+      "time_budget_s": 1800.0,
+      "val_fraction": 0.2
+    },
+    "curve": [
+      {
+        "epoch": 1,
+        "train_loss": 1.144400233712287,
+        "val_accuracy": 0.750625,
+        "val_loss": 0.7868543247157771
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.5861116896803331,
+        "val_accuracy": 0.855,
+        "val_loss": 0.47119076147167177
+      },
+      {
+        "epoch": 3,
+        "train_loss": 0.4291752843692522,
+        "val_accuracy": 0.890625,
+        "val_loss": 0.3884223790818578
+      },
+      {
+        "epoch": 4,
+        "train_loss": 0.35442179701976106,
+        "val_accuracy": 0.913125,
+        "val_loss": 0.3254192155900688
+      },
+      {
+        "epoch": 5,
+        "train_loss": 0.2753742655479241,
+        "val_accuracy": 0.925625,
+        "val_loss": 0.2638360053831726
+      },
+      {
+        "epoch": 6,
+        "train_loss": 0.2034944846782757,
+        "val_accuracy": 0.9425,
+        "val_loss": 0.20889891642332314
+      },
+      {
+        "epoch": 7,
+        "train_loss": 0.1545732825068623,
+        "val_accuracy": 0.95375,
+        "val_loss": 0.1781455872772464
+      },
+      {
+        "epoch": 8,
+        "train_loss": 0.12300025107428258,
+        "val_accuracy": 0.95625,
+        "val_loss": 0.15875310691684988
+      },
+      {
+        "epoch": 9,
+        "train_loss": 0.10239135726031774,
+        "val_accuracy": 0.96,
+        "val_loss": 0.14949051340053243
+      },
+      {
+        "epoch": 10,
+        "train_loss": 0.08663037457834966,
+        "val_accuracy": 0.959375,
+        "val_loss": 0.141491547122987
+      },
+      {
+        "epoch": 11,
+        "train_loss": 0.07414480727601971,
+        "val_accuracy": 0.95625,
+        "val_loss": 0.1361359068118999
+      },
+      {
+        "epoch": 12,
+        "train_loss": 0.06492268295572802,
+        "val_accuracy": 0.96125,
+        "val_loss": 0.12647003526529443
+      },
+      {
+        "epoch": 13,
+        "train_loss": 0.05684004276543136,
+        "val_accuracy": 0.961875,
+        "val_loss": 0.12610020509123793
+      },
+      {
+        "epoch": 14,
+        "train_loss": 0.050287382766327146,
+        "val_accuracy": 0.965,
+        "val_loss": 0.12076206543891416
+      },
+      {
+        "epoch": 15,
+        "train_loss": 0.04482069870981867,
+        "val_accuracy": 0.96375,
+        "val_loss": 0.11769064369750123
+      },
+      {
+        "epoch": 16,
+        "train_loss": 0.040197267039644276,
+        "val_accuracy": 0.966875,
+        "val_loss": 0.11810040894232074
+      },
+      {
+        "epoch": 17,
+        "train_loss": 0.03623454590950595,
+        "val_accuracy": 0.965625,
+        "val_loss": 0.11847726273824266
+      },
+      {
+        "epoch": 18,
+        "train_loss": 0.03282487320952977,
+        "val_accuracy": 0.964375,
+        "val_loss": 0.11776597622591983
+      },
+      {
+        "epoch": 19,
+        "train_loss": 0.02923656402546877,
+        "val_accuracy": 0.963125,
+        "val_loss": 0.11778668048006949
+      },
+      {
+        "epoch": 20,
+        "train_loss": 0.02642177854859668,
+        "val_accuracy": 0.96375,
+        "val_loss": 0.11755820304025141
+      }
+    ],
+    "dataset_sha256": "84a6731e7e286f289a74929d6084741e337789f3fb8c5d4b3759efce263d0929",
+    "elapsed_s": 5.44,
+    "epochs_run": 20,
+    "first_epoch": {
+      "epoch": 1,
+      "train_loss": 1.144400233712287,
+      "val_accuracy": 0.750625,
+      "val_loss": 0.7868543247157771
+    },
+    "last_epoch": {
+      "epoch": 20,
+      "train_loss": 0.02642177854859668,
+      "val_accuracy": 0.96375,
+      "val_loss": 0.11755820304025141
+    },
+    "run_sha256": "6fc4bf864ea3719d6cf8353d05f200749ae6925582edf51393e0915b7e0930c8",
+    "split_overlap": [],
+    "stopped_early": false,
+    "train_hands": 160,
+    "trainer": "numpy",
+    "trainer_version": "asso-numpy-train-0.1.0",
+    "val_hands": 40,
+    "weights_sha256": "d41686a8bdb30fd597b210700c3736b0466ccedbc112061d63b6ed44569abfaf"
+  }
+}
