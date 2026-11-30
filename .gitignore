@@ -9,6 +9,7 @@ dist/
 # Virtual environments / local tooling
 .venv/
 venv/
+.idea/
 
 # Tool caches
 .pytest_cache/

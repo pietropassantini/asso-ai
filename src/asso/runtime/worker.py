@@ -25,6 +25,13 @@ complete bounded receive (review B2): a watchdog timer kills the worker at
 the deadline, and a reply that arrives after the deadline is discarded. Any
 timeout, crash or protocol violation kills the worker; it is never restarted
 silently. The parent removes the working directory on every exit path.
+
+The single pipe is **serialized** by one re-entrant lock (P06 review B1):
+``score``/``probe``/``close`` hold it for the complete send+receive exchange,
+so concurrent callers (e.g. a threaded HTTP server) can never consume another
+request's reply or interleave frames. Lifecycle operations take the same
+lock, so ``close`` waits for an in-flight exchange instead of pulling the
+pipe from under it.
 """
 
 from __future__ import annotations
@@ -242,6 +249,7 @@ class IsolatedScorer:
         self.name = f"{backend}-isolated"
         self.policy = policy if policy is not None else IsolationPolicy()
         self.facts: dict[str, Any] = {}
+        self._lock = threading.RLock()
         self.workdir = tempfile.mkdtemp(prefix="asso-worker-")
         context = multiprocessing.get_context("spawn")
         parent, child = context.Pipe(duplex=True)
@@ -291,6 +299,13 @@ class IsolatedScorer:
         return self.policy.strict and all(self.facts.get(k) is True for k in _REQUIRED_STRICT)
 
     def _request(
+        self, message: bytes | None, timeout_s: float, max_reply: int
+    ) -> tuple[dict[str, Any], bytes]:
+        """Serialize one complete exchange (send + receive) on the shared pipe."""
+        with self._lock:
+            return self._request_locked(message, timeout_s, max_reply)
+
+    def _request_locked(
         self, message: bytes | None, timeout_s: float, max_reply: int
     ) -> tuple[dict[str, Any], bytes]:
         """Send `message` (unless None) and receive one reply, all within `timeout_s`."""
@@ -369,6 +384,10 @@ class IsolatedScorer:
         return probe
 
     def _kill(self) -> None:
+        with self._lock:
+            self._kill_locked()
+
+    def _kill_locked(self) -> None:
         if self._process.is_alive():
             self._process.kill()
         self._process.join(timeout=10)
@@ -378,6 +397,10 @@ class IsolatedScorer:
         shutil.rmtree(self.workdir, ignore_errors=True)
 
     def close(self) -> None:
+        with self._lock:
+            self._close_locked()
+
+    def _close_locked(self) -> None:
         if self._conn is not None and self._process.is_alive():
             try:
                 self._conn.send_bytes(_encode({"op": "close"}))

@@ -13,6 +13,11 @@
   no-egress synchronized across the whole thread group, memory cap,
   wall-clock watchdog), :class:`IsolationPolicy`;
 - ``asso inspect`` / ``asso validate`` (:mod:`asso.runtime.cli`).
+- P06: ``asso play`` / ``asso match`` / ``asso bench`` / ``asso serve``
+  (:mod:"asso.runtime.cli", :mod:`asso.runtime.play`,
+  :mod:`asso.runtime.benchmark`) and the authenticated in-memory REST server
+  (:mod:`asso.runtime.server*`) with bearer auth, quotas, sessions, metrics
+  and isolated-model inference. Contracts: ADR-0008.
 
 Contracts: ADR-0007. Depends on the engine/protocol/SDK, NumPy, ONNX and ONNX
 Runtime; the engine, protocol and SDK never depend on the runtime.

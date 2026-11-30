@@ -12,7 +12,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P03 | Protocol e SDK | CP03 | 02 | APPROVED |
 | P04 | Baseline | CP04 | 03 | APPROVED |
 | P05 | Runtime e formato | CP05 | 03 | APPROVED |
-| P06 | CLI e server | CP06 | 04, 05 | TODO |
+| P06 | CLI e server | CP06 | 04, 05 | APPROVED |
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | TODO |
 | P08 | Reinforcement learning | CP08 | 07 | TODO |
 | P09 | Self-play e cooperazione | CP09 | 08 | TODO |
@@ -169,3 +169,95 @@ time multiplier approved), P05 **APPROVED**; merge `p05-runtime` → `main`.
 Merge 2026-11-30: `p05-runtime` → `main` merge commit `262c0ba`; CI run
 `46387677830` on the merge commit success (Quality 3.12/3.14, secret scan,
 dependency inventory). P05 **APPROVED/DONE**; ADR-0007 **Accepted**.
+
+Note P06 (2026-11-30): CLI and REST server implemented on branch
+`p06-cli-server` (code commit `68b63c3`, tests commit `1107ce0`, docs `bf13457`; CI run `46423536522` success). `asso play/match/bench/serve` live in
+`asso.runtime.cli` (+ `runtime/play.py`, `runtime/benchmark.py`); `serve` is
+a stdlib `ThreadingHTTPServer` with a static bearer token
+(`--token`/`ASSO_API_TOKEN`), quotas (sessions, **client-only** decisions,
+body bytes with bounded drain, batch observations, lazy TTL), an in-memory
+session store (one fresh engine state per session, baseline opponents spawned
+per hand under `AgentLifetimeGuard`, deterministic reset/destroy), numbers
+only metrics, and isolated-model inference (P05 `IsolatedScorer`, strict by
+default, `--diagnostic` never certified). No new dependency; the console
+script stays `asso.runtime.cli:main`. CP06 evidence in
+`reports/P06-cli-server.md`: real-HTTP and subprocess end-to-end tests for
+CLI/REST, reset determinism, no cross-seat leakage/independent sessions,
+documented 400/401/404/405/409/413/422/429/502/503 errors; suite **695
+passed / 3 platform skips**, ruff check/format and mypy (86 files) green;
+suite grew by 73 tests (`tests/test_runtime_server.py` 38,
+`tests/test_runtime_cli_games.py` 35). ADR-0008 **Proposed**: stdlib-only
+server for P06 (FastAPI belongs to the P11 Arena), static deployment token,
+in-memory non-persistent sessions, baseline-only opponents, documented
+defaults/quotas — needs independent review PASS **and human sign-off**.
+Status **WAITING_INDEPENDENT_REVIEW**; no self-approval, no merge.
+CI note: the branch was pushed; Quality (3.12/3.14) and dependency inventory
+were green, but run `46422743716` failed `gitleaks` with two false positives
+on fake test literals. The test commit was rewritten (`1107ce0`) with
+low-entropy fixtures, local gitleaks 8.28.0 over `6d8d1bb..HEAD` reports no
+leaks, and CI run `46423536522` on `bf13457` is success (Quality 3.12/3.14,
+Secret scan, dependency inventory).
+
+Independent review 2026-11-30 (review commit `31c9dab`, reviewed HEAD
+`eb51250`): **FAIL** — B1 the shared worker exchange could swap scores
+between concurrent requests, B2 `GET /sessions/{id}` could mix counters and
+observation from different states, B3 the HTTP body was read/drained before
+auth or declared-size rejection with no read deadline, B4 REST inference hid
+the diagnostic/non-certified mode; notes N1 (returned 405/503 absent from
+error metrics and an unsynchronized registry) and N2 (off-by-one
+nearest-rank quantiles). Rework `15d7b7c` (+ tests `7a2fdaa`): worker
+exchanges and lifecycle serialized by one re-entrant lock, detached session
+snapshots built under the store lock for every response, ingress preflight
+(auth + declared quota) before any body read with `body_timeout_s` and
+`408 request_timeout`, `isolation {mode, certified}` in `/score`, `/health`,
+`/v1/metrics` and text `match`/`play`, centralized error counting in a
+locked metrics registry, and one shared nearest-rank quantile helper.
+Regressions (+17 tests): 12 concurrent score requests each equal to their
+serialized reference (same/different candidate counts) with a one-exchange
+counter, paused-snapshot atomicity plus concurrent GET/decision coherence,
+raw-socket bounded 401/413/400/408 with an incomplete body, strict and
+diagnostic labels, exact concurrent error counts, quantile boundaries.
+Suite **711 passed / 4 platform skips**, ruff check/format and mypy (88
+files) green. Status stays **WAITING_INDEPENDENT_REVIEW** pending the
+re-check; ADR-0008 still **Proposed**.
+
+CI note (rework): the rework commits (`15d7b7c` code, `7a2fdaa` tests and the
+docs commit) are local only — `git push` fails in the implementer
+environment (`could not read Username for 'https://github.com'`; the
+credential manager requires an interactive session). Local gitleaks 8.28.0
+over `6d8d1bb..HEAD` (8 commits) reports no leaks and the full suite is
+green; the operator must push the branch and record the rework CI run before
+the independent re-check gate.
+
+Re-check 2026-11-30 (review commit `82def19`, submitted HEAD `5b2df4a`):
+**FAIL** — B1/B2/B4/N1/N2 confirmed resolved; **B3 still open** because a
+socket inactivity timeout does not bound a continuously trickling body (probe:
+1.247 s elapsed with a 0.150 s setting, request executed). Second rework:
+`_read_body` enforces one monotonic total deadline with partial reads
+(`read1`), rejects expired bodies with `408 request_timeout` before routing
+(no session/decision side effect), applies the same bound to `/health`
+bodies, and `Quotas`/`serve --body-timeout` reject non-finite or non-positive
+values. Regressions (+8 tests): raw-socket trickle bounded to 408 with zero
+sessions and a counted error, health-body bound, four configuration cases and
+two CLI configuration cases. Suite **719 passed / 4 platform skips**, ruff
+check/format and mypy (88 files) green. Status stays
+**WAITING_INDEPENDENT_REVIEW** pending the next re-check; ADR-0008 still
+**Proposed**. CI: the first rework's exact-HEAD run `46444664616` on
+`5b2df4a` is green; the second rework (`aa1d625`, tests `f8a84d0`, docs
+`06a609b`) is local only (`git push` needs interactive credentials), so the
+operator must push and record the new run before the re-check.
+
+Final re-check 2026-11-30 (submitted HEAD `bdccd43`, deadline fix `aa1d625`,
+write-budget hardening `755021e`): **PASS** — B1–B4 and N1/N2 resolved;
+720 passed / 3 Linux skips; exact-HEAD CI `46470326194` green (Secret scan
+retry after a GitHub-side rate-limit infrastructure failure, no finding).
+**Human sign-off 2026-11-30 ("Ok review pass aggiungi questo e approva ADR
+0008"):** ADR-0008 **Accepted** with four clarifications — (1) `serve` is
+for local/didactic use; network exposure requires a TLS reverse proxy that
+limits connections and header reads; (2) inference requests share one worker
+and are serialized, the model budget covers execution but not lock wait;
+(3) `certified` means verified strict isolation, not strategic model quality
+nor tournament certification; (4) `isolation` metadata is carried by
+**successful** `/score` responses only (errors use the error envelope). A
+regression asserts the success/error split. P06 **APPROVED**; merge to
+`main` only after the branch is published with green CI.
