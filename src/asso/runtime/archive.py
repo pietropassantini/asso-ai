@@ -24,8 +24,8 @@ and no pickle is ever used.
      "name": "<[A-Za-z0-9._-]{1,64}>",
      "rules_version": "scopone-0.1.0",
      "protocol_version": "asso-protocol-0.1.0",
-     "encoder": {"id": "asso-canonical@0.1.0",
-                 "spec_sha256": "<encoder_spec_digest()>",
+     "encoder": {"id": "asso-canonical@0.1.0" | "asso-memory@0.1.0",
+                 "spec_sha256": "<spec digest of that official encoder>",
                  "pipeline": "encoder.json" | null},
      "model": {"file": "model.onnx", "sha256": "<hex>", "precision": "fp32",
                "opset": <int>,
@@ -69,7 +69,13 @@ from .limits import (
     OUTPUT_NAME,
     RuntimeLimits,
 )
-from .pipeline import ENCODER_ID, FeaturePipeline, parse_pipeline
+from .pipeline import (
+    ENCODER_ID,
+    OFFICIAL_ENCODERS,
+    FeaturePipeline,
+    official_encoder,
+    parse_pipeline,
+)
 
 MANIFEST: Final[str] = "manifest.json"
 MODEL: Final[str] = "model.onnx"
@@ -112,6 +118,7 @@ class Manifest:
     memory_mib: int
     declared: Mapping[str, str | int | float | bool]
     raw: Mapping[str, Any] = field(repr=False)
+    encoder_id: str = ENCODER_ID
 
 
 @dataclass(frozen=True, slots=True)
@@ -353,8 +360,8 @@ def parse_manifest(text: str, limits: RuntimeLimits = DEFAULT_LIMITS) -> Manifes
         raise ManifestError("manifest.name must match [A-Za-z0-9._-]{1,64}")
 
     encoder = _exact(root["encoder"], {"id", "spec_sha256", "pipeline"}, "manifest.encoder")
-    _expect(encoder, "id", ENCODER_ID, "manifest.encoder")
-    _expect(encoder, "spec_sha256", encoder_spec_digest(), "manifest.encoder")
+    official = official_encoder(encoder["id"], "manifest.encoder.id")
+    _expect(encoder, "spec_sha256", official.spec_digest(), "manifest.encoder")
     pipeline_file = encoder["pipeline"]
     if pipeline_file not in (None, PIPELINE):
         raise ManifestError(f"manifest.encoder.pipeline must be null or {PIPELINE!r}")
@@ -414,6 +421,7 @@ def parse_manifest(text: str, limits: RuntimeLimits = DEFAULT_LIMITS) -> Manifes
         memory_mib=int(memory_mib),
         declared=declared,
         raw=root,
+        encoder_id=official.encoder_id,
     )
 
 
@@ -476,11 +484,16 @@ def load_package(source: str | Path | bytes, limits: RuntimeLimits = DEFAULT_LIM
     if manifest.pipeline_file is None:
         if PIPELINE in members:
             raise ManifestError("encoder.json present but manifest.encoder.pipeline is null")
-        pipeline = FeaturePipeline()
+        pipeline = FeaturePipeline((), manifest.encoder_id)
     else:
         if PIPELINE not in members:
             raise ManifestError("manifest references encoder.json but it is missing")
         pipeline = parse_pipeline(_text(members, PIPELINE))
+        if pipeline.encoder != manifest.encoder_id:
+            raise ManifestError(
+                f"encoder.json encoder {pipeline.encoder!r} differs from "
+                f"manifest.encoder.id {manifest.encoder_id!r}"
+            )
     if pipeline.dim != manifest.input_dim:
         raise ManifestError(
             f"manifest input dim {manifest.input_dim} != pipeline output dim {pipeline.dim}"
@@ -552,8 +565,12 @@ def build_manifest(
         "rules_version": RULES_VERSION,
         "protocol_version": PROTOCOL_VERSION,
         "encoder": {
-            "id": ENCODER_ID,
-            "spec_sha256": encoder_spec_digest(),
+            "id": ENCODER_ID if pipeline is None else pipeline.encoder,
+            "spec_sha256": (
+                encoder_spec_digest()
+                if pipeline is None
+                else OFFICIAL_ENCODERS[pipeline.encoder].spec_digest()
+            ),
             "pipeline": None if pipeline is None or pipeline.is_identity else PIPELINE,
         },
         "model": {

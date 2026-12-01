@@ -1,0 +1,1228 @@
+{
+  "arm": "canonical",
+  "config": {
+    "activation": "relu",
+    "baseline_seed": 0,
+    "batch_transitions": 64,
+    "buffer_capacity": 8192,
+    "checkpoint_every": 100,
+    "deal_seed_base": 20000,
+    "encoder": "asso-canonical@0.1.0",
+    "episodes": 600,
+    "epsilon_decay_episodes": 400,
+    "epsilon_end": 0.05,
+    "epsilon_start": 1.0,
+    "eval_every": 200,
+    "eval_opponent": "greedy",
+    "eval_seeds": [
+      600,
+      601,
+      602,
+      603,
+      604,
+      605,
+      606,
+      607,
+      608,
+      609,
+      610,
+      611,
+      612,
+      613,
+      614,
+      615,
+      616,
+      617,
+      618,
+      619,
+      620,
+      621,
+      622,
+      623,
+      624,
+      625,
+      626,
+      627,
+      628,
+      629,
+      630,
+      631
+    ],
+    "gamma": 1.0,
+    "hidden": [
+      64,
+      32
+    ],
+    "huber_delta": 1.0,
+    "learning_rate": 0.01,
+    "pool_size": 5,
+    "seed": 0,
+    "target_sync_updates": 50,
+    "time_budget_s": 1800.0,
+    "train_opponents": [
+      "latest",
+      "checkpoint",
+      "random",
+      "greedy"
+    ],
+    "train_partners": [
+      "self",
+      "latest",
+      "checkpoint",
+      "random",
+      "greedy"
+    ],
+    "updates_per_episode": 8,
+    "warmup_transitions": 256
+  },
+  "held_out": {
+    "execution": "trusted in-process (packages built by this repository)",
+    "opponents": [
+      "classic",
+      "p07-supervised",
+      "p08-dqn-seed1",
+      "p08-dqn-seed2"
+    ],
+    "packages": {
+      "p07-supervised": "5ef594c2ef41aa040ba3db5c2e7b077a63544ea008cdf7e091e49be4b4161744",
+      "p08-dqn-seed1": "26d29cc1d82b5bd1bbaaaa90092e97a9b8b9a75806750c6a34ac0f990a16d654",
+      "p08-dqn-seed2": "430d0e81df8b412c30bb601dcfa8deed4820a0390d84abd40213e716ed8b25b6"
+    },
+    "partners": [
+      "classic",
+      "p07-supervised",
+      "p08-dqn-seed1",
+      "p08-dqn-seed2"
+    ],
+    "training_members": [
+      "checkpoint",
+      "greedy",
+      "latest",
+      "random",
+      "self"
+    ]
+  },
+  "mixed_seeds": [
+    700,
+    701,
+    702,
+    703,
+    704,
+    705,
+    706,
+    707,
+    708,
+    709,
+    710,
+    711
+  ],
+  "runs": {
+    "0": {
+      "checkpoints": [
+        {
+          "episode": 100,
+          "weights_sha256": "674d6da0d7e3b853315a27da54e6a8f685079a4e7844fbdaee8f947e9a6c1a11"
+        },
+        {
+          "episode": 200,
+          "weights_sha256": "be7560cc10e1d3294c611e49e090c254fa5a64c943b443ded21f135970c7156c"
+        },
+        {
+          "episode": 300,
+          "weights_sha256": "94204c9915c03f2ffd0245a954271db6891621ea5a70ee1436213e4bdfeaa42e"
+        },
+        {
+          "episode": 400,
+          "weights_sha256": "fbf9f7816eb6020f52da897448998b861fc06bd42d33bacf98add47aad309773"
+        },
+        {
+          "episode": 500,
+          "weights_sha256": "448dc784b023cee76d0a2ac9b04d94e4f76dfff652aaaa708595854a3fc73d46"
+        },
+        {
+          "episode": 600,
+          "weights_sha256": "811726bf4097d8b6a61fe1a755cccfe3fde692c5c56db1bcd0ed9d925b0edd10"
+        }
+      ],
+      "conformance": {
+        "decisions": 160,
+        "hands": 4,
+        "passed": true
+      },
+      "contained_vs_classic": {
+        "draws": 4,
+        "elapsed_s": 14.49,
+        "execution": {
+          "backend": "onnx",
+          "budget_sources": {
+            "decision_ms": "runtime",
+            "memory_mib": "runtime"
+          },
+          "certified": false,
+          "decision_ms": 100,
+          "isolation_mode": "diagnostic",
+          "limits_max_candidates": 4096,
+          "memory_mib": 512,
+          "worker_pid": 152676
+        },
+        "hands": 64,
+        "losses": 45,
+        "mean_diff": -2.25,
+        "wins": 15
+      },
+      "elapsed_s": 171.99,
+      "environment": {
+        "byteorder": "little",
+        "implementation": "CPython",
+        "machine": "AMD64",
+        "mkl_num_threads": "unset",
+        "numpy": "2.5.5",
+        "omp_num_threads": "unset",
+        "openblas_num_threads": "unset",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "python": "3.14.0",
+        "torch": "2.15.0+cpu"
+      },
+      "episodes_run": 600,
+      "evaluations": [
+        {
+          "comparison_sha256": "c836dcd95217cb8c2b89152b1971eb22bd5d46c29d618c1ab879fb6a23476b24",
+          "draws": 2,
+          "episode": 0,
+          "hands_played": 64,
+          "losses": 58,
+          "mean_diff": -4.8125,
+          "opponent": "greedy",
+          "wins": 4
+        },
+        {
+          "comparison_sha256": "edd80caa71727e4b9544aa045e2bcf06fd9f6c43b0078b2d6fd811d2cc27556a",
+          "draws": 3,
+          "episode": 200,
+          "hands_played": 64,
+          "losses": 41,
+          "mean_diff": -2.3125,
+          "opponent": "greedy",
+          "wins": 20
+        },
+        {
+          "comparison_sha256": "fcee59f338a0e03c8571c04ca51bffbb95ca5b631346d07eb90f5e2488bfd27c",
+          "draws": 4,
+          "episode": 400,
+          "hands_played": 64,
+          "losses": 38,
+          "mean_diff": -2.140625,
+          "opponent": "greedy",
+          "wins": 22
+        },
+        {
+          "comparison_sha256": "26b78644cf3266e4172e3c565c80defebe411b9b3fbbe253b4540f5a996e51f9",
+          "draws": 2,
+          "episode": 600,
+          "hands_played": 64,
+          "losses": 36,
+          "mean_diff": -1.265625,
+          "opponent": "greedy",
+          "wins": 26
+        }
+      ],
+      "learner_leads": 300,
+      "mixed": {
+        "by_partner": {
+          "classic": -0.2916666666666667,
+          "p07-supervised": -0.36979166666666663,
+          "p08-dqn-seed1": -1.2760416666666667,
+          "p08-dqn-seed2": -1.234375
+        },
+        "digest": "af8bb67cc8448e0e02ae8d485df24d8a05269f16c273c49f520d3ceaedf0e9d7",
+        "elapsed_s": 142.11,
+        "held_out_checks": {
+          "basis": "names (caller maps each name to its agent/package)",
+          "deal_overlap_checked": true,
+          "held_out_opponents": [
+            "classic",
+            "p07-supervised",
+            "p08-dqn-seed1",
+            "p08-dqn-seed2"
+          ],
+          "held_out_partners": [
+            "classic",
+            "p07-supervised",
+            "p08-dqn-seed1",
+            "p08-dqn-seed2"
+          ],
+          "minimum": 3,
+          "training_members": [
+            "checkpoint",
+            "greedy",
+            "latest",
+            "random",
+            "self"
+          ]
+        },
+        "mean_cooperation_delta": -0.79296875,
+        "mean_learner": -0.79296875,
+        "pairs": [
+          {
+            "cooperation_delta": -1.1041666666666667,
+            "learner_hands": 48,
+            "learner_losses": 26,
+            "learner_mean": -1.1041666666666667,
+            "learner_wins": 20,
+            "opponent": "classic",
+            "partner": "classic",
+            "reference_hands": 24,
+            "reference_mean": 0.0
+          },
+          {
+            "cooperation_delta": -0.8125,
+            "learner_hands": 48,
+            "learner_losses": 26,
+            "learner_mean": -1.0625,
+            "learner_wins": 19,
+            "opponent": "p07-supervised",
+            "partner": "classic",
+            "reference_hands": 24,
+            "reference_mean": -0.25
+          },
+          {
+            "cooperation_delta": -1.1041666666666665,
+            "learner_hands": 48,
+            "learner_losses": 20,
+            "learner_mean": 0.7291666666666666,
+            "learner_wins": 23,
+            "opponent": "p08-dqn-seed1",
+            "partner": "classic",
+            "reference_hands": 24,
+            "reference_mean": 1.8333333333333333
+          },
+          {
+            "cooperation_delta": -1.7291666666666667,
+            "learner_hands": 48,
+            "learner_losses": 23,
+            "learner_mean": 0.2708333333333333,
+            "learner_wins": 23,
+            "opponent": "p08-dqn-seed2",
+            "partner": "classic",
+            "reference_hands": 24,
+            "reference_mean": 2.0
+          },
+          {
+            "cooperation_delta": -1.3333333333333333,
+            "learner_hands": 48,
+            "learner_losses": 27,
+            "learner_mean": -1.0833333333333333,
+            "learner_wins": 18,
+            "opponent": "classic",
+            "partner": "p07-supervised",
+            "reference_hands": 24,
+            "reference_mean": 0.25
+          },
+          {
+            "cooperation_delta": -1.4166666666666667,
+            "learner_hands": 48,
+            "learner_losses": 27,
+            "learner_mean": -1.4166666666666667,
+            "learner_wins": 17,
+            "opponent": "p07-supervised",
+            "partner": "p07-supervised",
+            "reference_hands": 24,
+            "reference_mean": 0.0
+          },
+          {
+            "cooperation_delta": -1.2291666666666665,
+            "learner_hands": 48,
+            "learner_losses": 18,
+            "learner_mean": 0.8958333333333334,
+            "learner_wins": 26,
+            "opponent": "p08-dqn-seed1",
+            "partner": "p07-supervised",
+            "reference_hands": 24,
+            "reference_mean": 2.125
+          },
+          {
+            "cooperation_delta": -3.875,
+            "learner_hands": 48,
+            "learner_losses": 24,
+            "learner_mean": 0.125,
+            "learner_wins": 23,
+            "opponent": "p08-dqn-seed2",
+            "partner": "p07-supervised",
+            "reference_hands": 24,
+            "reference_mean": 4.0
+          },
+          {
+            "cooperation_delta": -1.0625000000000002,
+            "learner_hands": 48,
+            "learner_losses": 30,
+            "learner_mean": -2.8958333333333335,
+            "learner_wins": 15,
+            "opponent": "classic",
+            "partner": "p08-dqn-seed1",
+            "reference_hands": 24,
+            "reference_mean": -1.8333333333333333
+          },
+          {
+            "cooperation_delta": -0.6875,
+            "learner_hands": 48,
+            "learner_losses": 28,
+            "learner_mean": -2.8125,
+            "learner_wins": 14,
+            "opponent": "p07-supervised",
+            "partner": "p08-dqn-seed1",
+            "reference_hands": 24,
+            "reference_mean": -2.125
+          },
+          {
+            "cooperation_delta": -0.7083333333333334,
+            "learner_hands": 48,
+            "learner_losses": 28,
+            "learner_mean": -0.7083333333333334,
+            "learner_wins": 18,
+            "opponent": "p08-dqn-seed1",
+            "partner": "p08-dqn-seed1",
+            "reference_hands": 24,
+            "reference_mean": 0.0
+          },
+          {
+            "cooperation_delta": 0.7291666666666666,
+            "learner_hands": 48,
+            "learner_losses": 16,
+            "learner_mean": 1.3125,
+            "learner_wins": 28,
+            "opponent": "p08-dqn-seed2",
+            "partner": "p08-dqn-seed1",
+            "reference_hands": 24,
+            "reference_mean": 0.5833333333333334
+          },
+          {
+            "cooperation_delta": 0.27083333333333326,
+            "learner_hands": 48,
+            "learner_losses": 30,
+            "learner_mean": -1.7291666666666667,
+            "learner_wins": 18,
+            "opponent": "classic",
+            "partner": "p08-dqn-seed2",
+            "reference_hands": 24,
+            "reference_mean": -2.0
+          },
+          {
+            "cooperation_delta": 1.7291666666666665,
+            "learner_hands": 48,
+            "learner_losses": 30,
+            "learner_mean": -2.2708333333333335,
+            "learner_wins": 16,
+            "opponent": "p07-supervised",
+            "partner": "p08-dqn-seed2",
+            "reference_hands": 24,
+            "reference_mean": -4.0
+          },
+          {
+            "cooperation_delta": 0.5208333333333334,
+            "learner_hands": 48,
+            "learner_losses": 26,
+            "learner_mean": -0.0625,
+            "learner_wins": 22,
+            "opponent": "p08-dqn-seed1",
+            "partner": "p08-dqn-seed2",
+            "reference_hands": 24,
+            "reference_mean": -0.5833333333333334
+          },
+          {
+            "cooperation_delta": -0.875,
+            "learner_hands": 48,
+            "learner_losses": 22,
+            "learner_mean": -0.875,
+            "learner_wins": 18,
+            "opponent": "p08-dqn-seed2",
+            "partner": "p08-dqn-seed2",
+            "reference_hands": 24,
+            "reference_mean": 0.0
+          }
+        ]
+      },
+      "opponents_drawn": {
+        "checkpoint": 121,
+        "greedy": 167,
+        "latest": 152,
+        "random": 160
+      },
+      "package_file": "asso-zero-canonical-seed0.asso",
+      "package_sha256": "c8bf606994ac6b06364bd854d809521e4c45fced8890546fec6c5796220e1898",
+      "partners_drawn": {
+        "checkpoint": 99,
+        "greedy": 127,
+        "latest": 125,
+        "random": 126,
+        "self": 123
+      },
+      "run_sha256": "cbcd03e29843c462b6462594abe3178173ce10e9dba18f972b1be129f5a0c363",
+      "timings": {
+        "eval_s": 42.68,
+        "play_s": 105.71,
+        "update_s": 23.48
+      },
+      "transitions_added": 7230,
+      "updates": 4640,
+      "validation": {
+        "errors": [],
+        "parity": {
+          "argmax_agreement": 1.0,
+          "atol": 1e-05,
+          "max_abs_diff": 9.5367431640625e-07,
+          "observations": 80,
+          "rows": 449,
+          "rtol": 0.0001,
+          "within_tolerance": true,
+          "worst_excess": -1.007713194936514e-05
+        },
+        "strict_mode": {
+          "errors": [
+            "IsolationUnavailable: IsolationUnavailable: strict isolation unavailable on win32: missing ['native_network_denied']"
+          ],
+          "valid": false
+        },
+        "valid": true
+      },
+      "weights_sha256": "811726bf4097d8b6a61fe1a755cccfe3fde692c5c56db1bcd0ed9d925b0edd10"
+    },
+    "1": {
+      "checkpoints": [
+        {
+          "episode": 100,
+          "weights_sha256": "136c20a904ed6a582e24a6a18b5fd5a0d1bdc7ef0889f2d5f63566f6f90f9f85"
+        },
+        {
+          "episode": 200,
+          "weights_sha256": "b9b0f7f355dce86da8d60e489f98bd241dca9bc57beb7bd389b1225a7a356975"
+        },
+        {
+          "episode": 300,
+          "weights_sha256": "4baff2c1680b42b6a41a0e20c3ff16c8d14713aad8c6e86d4e7e8dc0515ab033"
+        },
+        {
+          "episode": 400,
+          "weights_sha256": "96370e01f13b51729238170b36bb488f14f7186479b828d5bfde8b2ec5608acb"
+        },
+        {
+          "episode": 500,
+          "weights_sha256": "c6f05c0c1d53038f6d9d91541f7bf42e8dff6fbdf924137642616b43e4b11659"
+        },
+        {
+          "episode": 600,
+          "weights_sha256": "5c1cf2a9dd5a213f8e9a715d1324c7a4e6a1608527530bb53354a8d65bd9fd30"
+        }
+      ],
+      "conformance": {
+        "decisions": 160,
+        "hands": 4,
+        "passed": true
+      },
+      "contained_vs_classic": {
+        "draws": 5,
+        "elapsed_s": 14.2,
+        "execution": {
+          "backend": "onnx",
+          "budget_sources": {
+            "decision_ms": "runtime",
+            "memory_mib": "runtime"
+          },
+          "certified": false,
+          "decision_ms": 100,
+          "isolation_mode": "diagnostic",
+          "limits_max_candidates": 4096,
+          "memory_mib": 512,
+          "worker_pid": 154364
+        },
+        "hands": 64,
+        "losses": 34,
+        "mean_diff": -1.265625,
+        "wins": 25
+      },
+      "elapsed_s": 136.7,
+      "environment": {
+        "byteorder": "little",
+        "implementation": "CPython",
+        "machine": "AMD64",
+        "mkl_num_threads": "unset",
+        "numpy": "2.5.5",
+        "omp_num_threads": "unset",
+        "openblas_num_threads": "unset",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "python": "3.14.0",
+        "torch": "2.15.0+cpu"
+      },
+      "episodes_run": 600,
+      "evaluations": [
+        {
+          "comparison_sha256": "d174f8e9fa6c219bad70be657a69cdb2da4f5786ea8ed48032dce4486a6851c5",
+          "draws": 2,
+          "episode": 0,
+          "hands_played": 64,
+          "losses": 57,
+          "mean_diff": -4.484375,
+          "opponent": "greedy",
+          "wins": 5
+        },
+        {
+          "comparison_sha256": "4e0c8087875be3feaf26817d99320a8733b422318c460e4d7a9d9d9a25a07ff6",
+          "draws": 6,
+          "episode": 200,
+          "hands_played": 64,
+          "losses": 38,
+          "mean_diff": -1.75,
+          "opponent": "greedy",
+          "wins": 20
+        },
+        {
+          "comparison_sha256": "f4b2124c4334231bf205e4a1fb9e1b566820eddd7ccc1527685673e92b4c4bce",
+          "draws": 6,
+          "episode": 400,
+          "hands_played": 64,
+          "losses": 31,
+          "mean_diff": -1.078125,
+          "opponent": "greedy",
+          "wins": 27
+        },
+        {
+          "comparison_sha256": "940be507bb6057e3acc2e768e5615c8bf3fba9b2207e44485a0caa29fd545aac",
+          "draws": 3,
+          "episode": 600,
+          "hands_played": 64,
+          "losses": 31,
+          "mean_diff": 0.0625,
+          "opponent": "greedy",
+          "wins": 30
+        }
+      ],
+      "learner_leads": 300,
+      "mixed": {
+        "by_partner": {
+          "classic": 0.07291666666666666,
+          "p07-supervised": 0.265625,
+          "p08-dqn-seed1": -1.2135416666666667,
+          "p08-dqn-seed2": -0.65625
+        },
+        "digest": "4af61fb44136a0d953641821d13ee64ae34cc7e9a76d1e808d9547f5626dcfbf",
+        "elapsed_s": 109.78,
+        "held_out_checks": {
+          "basis": "names (caller maps each name to its agent/package)",
+          "deal_overlap_checked": true,
+          "held_out_opponents": [
+            "classic",
+            "p07-supervised",
+            "p08-dqn-seed1",
+            "p08-dqn-seed2"
+          ],
+          "held_out_partners": [
+            "classic",
+            "p07-supervised",
+            "p08-dqn-seed1",
+            "p08-dqn-seed2"
+          ],
+          "minimum": 3,
+          "training_members": [
+            "checkpoint",
+            "greedy",
+            "latest",
+            "random",
+            "self"
+          ]
+        },
+        "mean_cooperation_delta": -0.38281250000000006,
+        "mean_learner": -0.3828125,
+        "pairs": [
+          {
+            "cooperation_delta": -1.1666666666666667,
+            "learner_hands": 48,
+            "learner_losses": 26,
+            "learner_mean": -1.1666666666666667,
+            "learner_wins": 18,
+            "opponent": "classic",
+            "partner": "classic",
+            "reference_hands": 24,
+            "reference_mean": 0.0
+          },
+          {
+            "cooperation_delta": 0.08333333333333334,
+            "learner_hands": 48,
+            "learner_losses": 24,
+            "learner_mean": -0.16666666666666666,
+            "learner_wins": 21,
+            "opponent": "p07-supervised",
+            "partner": "classic",
+            "reference_hands": 24,
+            "reference_mean": -0.25
+          },
+          {
+            "cooperation_delta": -1.3333333333333333,
+            "learner_hands": 48,
+            "learner_losses": 22,
+            "learner_mean": 0.5,
+            "learner_wins": 21,
+            "opponent": "p08-dqn-seed1",
+            "partner": "classic",
+            "reference_hands": 24,
+            "reference_mean": 1.8333333333333333
+          },
+          {
+            "cooperation_delta": -0.875,
+            "learner_hands": 48,
+            "learner_losses": 17,
+            "learner_mean": 1.125,
+            "learner_wins": 27,
+            "opponent": "p08-dqn-seed2",
+            "partner": "classic",
+            "reference_hands": 24,
+            "reference_mean": 2.0
+          },
+          {
+            "cooperation_delta": -1.0208333333333335,
+            "learner_hands": 48,
+            "learner_losses": 26,
+            "learner_mean": -0.7708333333333334,
+            "learner_wins": 19,
+            "opponent": "classic",
+            "partner": "p07-supervised",
+            "reference_hands": 24,
+            "reference_mean": 0.25
+          },
+          {
+            "cooperation_delta": -0.3125,
+            "learner_hands": 48,
+            "learner_losses": 25,
+            "learner_mean": -0.3125,
+            "learner_wins": 20,
+            "opponent": "p07-supervised",
+            "partner": "p07-supervised",
+            "reference_hands": 24,
+            "reference_mean": 0.0
+          },
+          {
+            "cooperation_delta": -1.875,
+            "learner_hands": 48,
+            "learner_losses": 22,
+            "learner_mean": 0.25,
+            "learner_wins": 22,
+            "opponent": "p08-dqn-seed1",
+            "partner": "p07-supervised",
+            "reference_hands": 24,
+            "reference_mean": 2.125
+          },
+          {
+            "cooperation_delta": -2.104166666666667,
+            "learner_hands": 48,
+            "learner_losses": 16,
+            "learner_mean": 1.8958333333333333,
+            "learner_wins": 29,
+            "opponent": "p08-dqn-seed2",
+            "partner": "p07-supervised",
+            "reference_hands": 24,
+            "reference_mean": 4.0
+          },
+          {
+            "cooperation_delta": -0.7500000000000002,
+            "learner_hands": 48,
+            "learner_losses": 32,
+            "learner_mean": -2.5833333333333335,
+            "learner_wins": 13,
+            "opponent": "classic",
+            "partner": "p08-dqn-seed1",
+            "reference_hands": 24,
+            "reference_mean": -1.8333333333333333
+          },
+          {
+            "cooperation_delta": 0.0625,
+            "learner_hands": 48,
+            "learner_losses": 32,
+            "learner_mean": -2.0625,
+            "learner_wins": 13,
+            "opponent": "p07-supervised",
+            "partner": "p08-dqn-seed1",
+            "reference_hands": 24,
+            "reference_mean": -2.125
+          },
+          {
+            "cooperation_delta": -0.20833333333333334,
+            "learner_hands": 48,
+            "learner_losses": 24,
+            "learner_mean": -0.20833333333333334,
+            "learner_wins": 21,
+            "opponent": "p08-dqn-seed1",
+            "partner": "p08-dqn-seed1",
+            "reference_hands": 24,
+            "reference_mean": 0.0
+          },
+          {
+            "cooperation_delta": -0.5833333333333334,
+            "learner_hands": 48,
+            "learner_losses": 23,
+            "learner_mean": 0.0,
+            "learner_wins": 22,
+            "opponent": "p08-dqn-seed2",
+            "partner": "p08-dqn-seed1",
+            "reference_hands": 24,
+            "reference_mean": 0.5833333333333334
+          },
+          {
+            "cooperation_delta": 1.125,
+            "learner_hands": 48,
+            "learner_losses": 28,
+            "learner_mean": -0.875,
+            "learner_wins": 18,
+            "opponent": "classic",
+            "partner": "p08-dqn-seed2",
+            "reference_hands": 24,
+            "reference_mean": -2.0
+          },
+          {
+            "cooperation_delta": 3.1458333333333335,
+            "learner_hands": 48,
+            "learner_losses": 24,
+            "learner_mean": -0.8541666666666666,
+            "learner_wins": 19,
+            "opponent": "p07-supervised",
+            "partner": "p08-dqn-seed2",
+            "reference_hands": 24,
+            "reference_mean": -4.0
+          },
+          {
+            "cooperation_delta": -0.02083333333333326,
+            "learner_hands": 48,
+            "learner_losses": 28,
+            "learner_mean": -0.6041666666666666,
+            "learner_wins": 19,
+            "opponent": "p08-dqn-seed1",
+            "partner": "p08-dqn-seed2",
+            "reference_hands": 24,
+            "reference_mean": -0.5833333333333334
+          },
+          {
+            "cooperation_delta": -0.2916666666666667,
+            "learner_hands": 48,
+            "learner_losses": 22,
+            "learner_mean": -0.2916666666666667,
+            "learner_wins": 23,
+            "opponent": "p08-dqn-seed2",
+            "partner": "p08-dqn-seed2",
+            "reference_hands": 24,
+            "reference_mean": 0.0
+          }
+        ]
+      },
+      "opponents_drawn": {
+        "checkpoint": 114,
+        "greedy": 168,
+        "latest": 164,
+        "random": 154
+      },
+      "package_file": "asso-zero-canonical-seed1.asso",
+      "package_sha256": "5347cc79e5528766a9e713a0a684594ba1ef96b729fdd6a4964f2b42d9ade9b4",
+      "partners_drawn": {
+        "checkpoint": 97,
+        "greedy": 102,
+        "latest": 152,
+        "random": 127,
+        "self": 122
+      },
+      "run_sha256": "16c6865b3abb8e0e8e01c855e5d26d610dcdd752857a0884787833d424bdee67",
+      "timings": {
+        "eval_s": 40.29,
+        "play_s": 81.67,
+        "update_s": 14.7
+      },
+      "transitions_added": 7220,
+      "updates": 4640,
+      "validation": {
+        "errors": [],
+        "parity": {
+          "argmax_agreement": 1.0,
+          "atol": 1e-05,
+          "max_abs_diff": 9.5367431640625e-07,
+          "observations": 80,
+          "rows": 449,
+          "rtol": 0.0001,
+          "within_tolerance": true,
+          "worst_excess": -1.0239659845829011e-05
+        },
+        "strict_mode": {
+          "errors": [
+            "IsolationUnavailable: IsolationUnavailable: strict isolation unavailable on win32: missing ['native_network_denied']"
+          ],
+          "valid": false
+        },
+        "valid": true
+      },
+      "weights_sha256": "5c1cf2a9dd5a213f8e9a715d1324c7a4e6a1608527530bb53354a8d65bd9fd30"
+    },
+    "2": {
+      "checkpoints": [
+        {
+          "episode": 100,
+          "weights_sha256": "5c2942a4556a5c2b085cc670ba35968326b03d75d2a52bee536899b82d492b59"
+        },
+        {
+          "episode": 200,
+          "weights_sha256": "0ee9810352d111f43e6b11ec9b0d393a748912d13fa7d8ee785581a80e8e6f67"
+        },
+        {
+          "episode": 300,
+          "weights_sha256": "70bec67644a8c453b249d9a782e2b9b0eddccae8e7fe9856378b94302f83e768"
+        },
+        {
+          "episode": 400,
+          "weights_sha256": "0aff015bdc3d3b3d6a4a7be45ed3a310cfa59cb870eec4ca4d05b5dce7cb602f"
+        },
+        {
+          "episode": 500,
+          "weights_sha256": "9cf25a90ba4775a16399db9dd7c98cfb8e23d779fc59def3f88cbfa944b45ce4"
+        },
+        {
+          "episode": 600,
+          "weights_sha256": "4488d373d22aa8d245549bc93e734fd9f313e469b09c5e9edc30ef3d3fd58b2b"
+        }
+      ],
+      "conformance": {
+        "decisions": 160,
+        "hands": 4,
+        "passed": true
+      },
+      "contained_vs_classic": {
+        "draws": 4,
+        "elapsed_s": 11.82,
+        "execution": {
+          "backend": "onnx",
+          "budget_sources": {
+            "decision_ms": "runtime",
+            "memory_mib": "runtime"
+          },
+          "certified": false,
+          "decision_ms": 100,
+          "isolation_mode": "diagnostic",
+          "limits_max_candidates": 4096,
+          "memory_mib": 512,
+          "worker_pid": 148764
+        },
+        "hands": 64,
+        "losses": 39,
+        "mean_diff": -1.53125,
+        "wins": 21
+      },
+      "elapsed_s": 131.96,
+      "environment": {
+        "byteorder": "little",
+        "implementation": "CPython",
+        "machine": "AMD64",
+        "mkl_num_threads": "unset",
+        "numpy": "2.5.5",
+        "omp_num_threads": "unset",
+        "openblas_num_threads": "unset",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "python": "3.14.0",
+        "torch": "2.15.0+cpu"
+      },
+      "episodes_run": 600,
+      "evaluations": [
+        {
+          "comparison_sha256": "a3a6cd9f25c3212b4e54d789cf878685ed2557662e4791b4dea0c78405ca1d80",
+          "draws": 2,
+          "episode": 0,
+          "hands_played": 64,
+          "losses": 61,
+          "mean_diff": -5.546875,
+          "opponent": "greedy",
+          "wins": 1
+        },
+        {
+          "comparison_sha256": "f18b20861c2aa82c9b277266c1520d01cbd776df187649050b8bc0e68d889f8e",
+          "draws": 4,
+          "episode": 200,
+          "hands_played": 64,
+          "losses": 52,
+          "mean_diff": -3.8125,
+          "opponent": "greedy",
+          "wins": 8
+        },
+        {
+          "comparison_sha256": "b791d443bd8cc409acd5a69768ee6bfe5f6cefa2f010697d4c80b2b6cdedcbe3",
+          "draws": 5,
+          "episode": 400,
+          "hands_played": 64,
+          "losses": 29,
+          "mean_diff": -0.609375,
+          "opponent": "greedy",
+          "wins": 30
+        },
+        {
+          "comparison_sha256": "5c54b7ccf3e37a65a2aafa8453cb70062d2c7e95c644a0c819d532d4ea622329",
+          "draws": 4,
+          "episode": 600,
+          "hands_played": 64,
+          "losses": 32,
+          "mean_diff": -0.375,
+          "opponent": "greedy",
+          "wins": 28
+        }
+      ],
+      "learner_leads": 300,
+      "mixed": {
+        "by_partner": {
+          "classic": -0.44791666666666674,
+          "p07-supervised": -0.47916666666666663,
+          "p08-dqn-seed1": -0.5260416666666666,
+          "p08-dqn-seed2": -0.9947916666666666
+        },
+        "digest": "8c75fc42457dd460ca5762309b20e4cada8e3fc86209ce523622c4661c70457f",
+        "elapsed_s": 138.99,
+        "held_out_checks": {
+          "basis": "names (caller maps each name to its agent/package)",
+          "deal_overlap_checked": true,
+          "held_out_opponents": [
+            "classic",
+            "p07-supervised",
+            "p08-dqn-seed1",
+            "p08-dqn-seed2"
+          ],
+          "held_out_partners": [
+            "classic",
+            "p07-supervised",
+            "p08-dqn-seed1",
+            "p08-dqn-seed2"
+          ],
+          "minimum": 3,
+          "training_members": [
+            "checkpoint",
+            "greedy",
+            "latest",
+            "random",
+            "self"
+          ]
+        },
+        "mean_cooperation_delta": -0.6119791666666666,
+        "mean_learner": -0.6119791666666666,
+        "pairs": [
+          {
+            "cooperation_delta": -2.2708333333333335,
+            "learner_hands": 48,
+            "learner_losses": 36,
+            "learner_mean": -2.2708333333333335,
+            "learner_wins": 11,
+            "opponent": "classic",
+            "partner": "classic",
+            "reference_hands": 24,
+            "reference_mean": 0.0
+          },
+          {
+            "cooperation_delta": -1.3125,
+            "learner_hands": 48,
+            "learner_losses": 31,
+            "learner_mean": -1.5625,
+            "learner_wins": 16,
+            "opponent": "p07-supervised",
+            "partner": "classic",
+            "reference_hands": 24,
+            "reference_mean": -0.25
+          },
+          {
+            "cooperation_delta": -0.6875,
+            "learner_hands": 48,
+            "learner_losses": 17,
+            "learner_mean": 1.1458333333333333,
+            "learner_wins": 30,
+            "opponent": "p08-dqn-seed1",
+            "partner": "classic",
+            "reference_hands": 24,
+            "reference_mean": 1.8333333333333333
+          },
+          {
+            "cooperation_delta": -1.1041666666666665,
+            "learner_hands": 48,
+            "learner_losses": 20,
+            "learner_mean": 0.8958333333333334,
+            "learner_wins": 25,
+            "opponent": "p08-dqn-seed2",
+            "partner": "classic",
+            "reference_hands": 24,
+            "reference_mean": 2.0
+          },
+          {
+            "cooperation_delta": -2.5625,
+            "learner_hands": 48,
+            "learner_losses": 36,
+            "learner_mean": -2.3125,
+            "learner_wins": 11,
+            "opponent": "classic",
+            "partner": "p07-supervised",
+            "reference_hands": 24,
+            "reference_mean": 0.25
+          },
+          {
+            "cooperation_delta": -1.7083333333333333,
+            "learner_hands": 48,
+            "learner_losses": 31,
+            "learner_mean": -1.7083333333333333,
+            "learner_wins": 15,
+            "opponent": "p07-supervised",
+            "partner": "p07-supervised",
+            "reference_hands": 24,
+            "reference_mean": 0.0
+          },
+          {
+            "cooperation_delta": -1.0625,
+            "learner_hands": 48,
+            "learner_losses": 18,
+            "learner_mean": 1.0625,
+            "learner_wins": 28,
+            "opponent": "p08-dqn-seed1",
+            "partner": "p07-supervised",
+            "reference_hands": 24,
+            "reference_mean": 2.125
+          },
+          {
+            "cooperation_delta": -2.958333333333333,
+            "learner_hands": 48,
+            "learner_losses": 19,
+            "learner_mean": 1.0416666666666667,
+            "learner_wins": 25,
+            "opponent": "p08-dqn-seed2",
+            "partner": "p07-supervised",
+            "reference_hands": 24,
+            "reference_mean": 4.0
+          },
+          {
+            "cooperation_delta": 0.75,
+            "learner_hands": 48,
+            "learner_losses": 30,
+            "learner_mean": -1.0833333333333333,
+            "learner_wins": 16,
+            "opponent": "classic",
+            "partner": "p08-dqn-seed1",
+            "reference_hands": 24,
+            "reference_mean": -1.8333333333333333
+          },
+          {
+            "cooperation_delta": 1.1041666666666667,
+            "learner_hands": 48,
+            "learner_losses": 28,
+            "learner_mean": -1.0208333333333333,
+            "learner_wins": 17,
+            "opponent": "p07-supervised",
+            "partner": "p08-dqn-seed1",
+            "reference_hands": 24,
+            "reference_mean": -2.125
+          },
+          {
+            "cooperation_delta": -0.3958333333333333,
+            "learner_hands": 48,
+            "learner_losses": 25,
+            "learner_mean": -0.3958333333333333,
+            "learner_wins": 22,
+            "opponent": "p08-dqn-seed1",
+            "partner": "p08-dqn-seed1",
+            "reference_hands": 24,
+            "reference_mean": 0.0
+          },
+          {
+            "cooperation_delta": -0.18750000000000006,
+            "learner_hands": 48,
+            "learner_losses": 21,
+            "learner_mean": 0.3958333333333333,
+            "learner_wins": 22,
+            "opponent": "p08-dqn-seed2",
+            "partner": "p08-dqn-seed1",
+            "reference_hands": 24,
+            "reference_mean": 0.5833333333333334
+          },
+          {
+            "cooperation_delta": 0.10416666666666674,
+            "learner_hands": 48,
+            "learner_losses": 31,
+            "learner_mean": -1.8958333333333333,
+            "learner_wins": 16,
+            "opponent": "classic",
+            "partner": "p08-dqn-seed2",
+            "reference_hands": 24,
+            "reference_mean": -2.0
+          },
+          {
+            "cooperation_delta": 1.625,
+            "learner_hands": 48,
+            "learner_losses": 31,
+            "learner_mean": -2.375,
+            "learner_wins": 16,
+            "opponent": "p07-supervised",
+            "partner": "p08-dqn-seed2",
+            "reference_hands": 24,
+            "reference_mean": -4.0
+          },
+          {
+            "cooperation_delta": 1.0416666666666667,
+            "learner_hands": 48,
+            "learner_losses": 24,
+            "learner_mean": 0.4583333333333333,
+            "learner_wins": 22,
+            "opponent": "p08-dqn-seed1",
+            "partner": "p08-dqn-seed2",
+            "reference_hands": 24,
+            "reference_mean": -0.5833333333333334
+          },
+          {
+            "cooperation_delta": -0.16666666666666666,
+            "learner_hands": 48,
+            "learner_losses": 26,
+            "learner_mean": -0.16666666666666666,
+            "learner_wins": 21,
+            "opponent": "p08-dqn-seed2",
+            "partner": "p08-dqn-seed2",
+            "reference_hands": 24,
+            "reference_mean": 0.0
+          }
+        ]
+      },
+      "opponents_drawn": {
+        "checkpoint": 116,
+        "greedy": 170,
+        "latest": 153,
+        "random": 161
+      },
+      "package_file": "asso-zero-canonical-seed2.asso",
+      "package_sha256": "eb6b524d77226e8c3a2d45b5cced3c7a0bea4a44e61932cbdb63ab1eec7a55cc",
+      "partners_drawn": {
+        "checkpoint": 112,
+        "greedy": 111,
+        "latest": 114,
+        "random": 131,
+        "self": 132
+      },
+      "run_sha256": "460aea1437f8d7f87d42ea91e15e227907be297371d1adfde89061acd1922a0f",
+      "timings": {
+        "eval_s": 35.8,
+        "play_s": 81.08,
+        "update_s": 15.05
+      },
+      "transitions_added": 7320,
+      "updates": 4664,
+      "validation": {
+        "errors": [],
+        "parity": {
+          "argmax_agreement": 1.0,
+          "atol": 1e-05,
+          "max_abs_diff": 7.152557373046875e-07,
+          "observations": 80,
+          "rows": 449,
+          "rtol": 0.0001,
+          "within_tolerance": true,
+          "worst_excess": -1.0535086542367936e-05
+        },
+        "strict_mode": {
+          "errors": [
+            "IsolationUnavailable: IsolationUnavailable: strict isolation unavailable on win32: missing ['native_network_denied']"
+          ],
+          "valid": false
+        },
+        "valid": true
+      },
+      "weights_sha256": "4488d373d22aa8d245549bc93e734fd9f313e469b09c5e9edc30ef3d3fd58b2b"
+    }
+  }
+}

@@ -97,10 +97,19 @@ class EncodedBatch:
     action_ids: tuple[str, ...]
     rows: tuple[tuple[float, ...], ...]
     encoder: str = f"{ENCODER_NAME}@{ENCODER_VERSION}"
+    width: int = FEATURE_DIM
+    """Row width declared by the producing encoder (also for an empty batch)."""
+
+    def __post_init__(self) -> None:
+        if len(self.action_ids) != len(self.rows):
+            raise EncoderError("encoded batch: action_ids and rows must align")
+        if any(len(row) != self.width for row in self.rows):
+            raise EncoderError(f"encoded batch: every row must have {self.width} features")
 
     @property
     def dim(self) -> int:
-        return FEATURE_DIM
+        """Row width of the producing encoder (P09 review N1: also when empty)."""
+        return self.width
 
     def __len__(self) -> int:
         return len(self.rows)

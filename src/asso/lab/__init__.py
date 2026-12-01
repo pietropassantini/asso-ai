@@ -22,6 +22,10 @@
   Random/Greedy/Classic, executed in the P05/P06 **isolated worker** with
   effective budgets, strict by default (descriptive numbers; P10 owns the
   official protocol);
+- :mod:`asso.lab.selfplay` + :mod:`asso.lab.mixed_eval` (P09) — ASSO Zero
+  self-play with partner/opponent pools and frozen checkpoints, optional
+  public memory (``asso-memory@0.1.0``), and the mixed evaluation with
+  held-out partners/opponents (``asso-mixed-dev-0.1.0``);
 - :mod:`asso.lab.dqn` + :mod:`asso.lab.replay_buffer` (P08) — DQN over
   candidate actions (``asso-dqn-0.2.0``): per-seat transitions between turns
   of the same seat, terminal **team** reward, seeded replay buffer, target
@@ -34,7 +38,8 @@ imports the lab. The engine, protocol and SDK stay NumPy/torch free.
 Supplied ``.asso`` files are only ever scored in the P05/P06 isolated
 worker; the in-process helper is explicitly trusted-only.
 
-Contracts: ADR-0009 (supervised), ADR-0010 (reinforcement learning).
+Contracts: ADR-0009 (supervised), ADR-0010 (reinforcement learning),
+ADR-0011 (self-play, pools, public memory, mixed evaluation).
 Run ``python -m asso.lab --help`` for the CLI.
 """
 
@@ -87,10 +92,29 @@ from .export import (
     model_card,
     trusted_teaching_agent_factory,
 )
+from .mixed_eval import (
+    MIN_HELD_OUT,
+    MIXED_VERSION,
+    MixedEvaluation,
+    PairResult,
+    check_held_out,
+    held_out_evaluation,
+    mixed_evaluation,
+)
 from .numpy_net import ACTIVATIONS, MlpSpec, NumPyMlp, initialize_layers
 from .numpy_train import train_numpy
 from .replay_buffer import TRANSITION_VERSION, ReplayBuffer, Transition, seat_transitions
 from .rl_export import dqn_declared_metadata, dqn_model_card, export_dqn_package
+from .selfplay import (
+    SELFPLAY_VERSION,
+    Checkpoint,
+    SelfPlayConfig,
+    SelfPlayEpisode,
+    SelfPlayResult,
+    export_q_package,
+    export_selfplay_package,
+    train_selfplay,
+)
 from .train import (
     NUMPY_TRAINER_VERSION,
     TORCH_TRAINER_VERSION,
@@ -112,11 +136,15 @@ __all__ = [
     "DQN_TRAINER_VERSION",
     "LAB_VERSION",
     "MAX_SEED",
+    "MIN_HELD_OUT",
+    "MIXED_VERSION",
     "NUMPY_TRAINER_VERSION",
     "REWARD_VERSION",
+    "SELFPLAY_VERSION",
     "TORCH_INSTALL_HINT",
     "TORCH_TRAINER_VERSION",
     "TRANSITION_VERSION",
+    "Checkpoint",
     "DatasetConfig",
     "DatasetError",
     "DatasetHand",
@@ -131,15 +159,21 @@ __all__ = [
     "ImitationDataset",
     "LabComparison",
     "LabError",
+    "MixedEvaluation",
     "MlpSpec",
     "NumPyMlp",
+    "PairResult",
     "ReplayBuffer",
     "SeedSummary",
+    "SelfPlayConfig",
+    "SelfPlayEpisode",
+    "SelfPlayResult",
     "TorchUnavailable",
     "TrainConfig",
     "TrainResult",
     "TrainingError",
     "Transition",
+    "check_held_out",
     "deal_identity",
     "deal_identity_for",
     "declared_metadata",
@@ -149,14 +183,19 @@ __all__ = [
     "environment_fingerprint",
     "export_dqn_package",
     "export_package",
+    "export_q_package",
+    "export_selfplay_package",
     "generate_dataset",
     "greedy_q_factory",
+    "held_out_evaluation",
     "initialize_layers",
+    "mixed_evaluation",
     "model_card",
     "seat_transitions",
     "seed_summary",
     "train_dqn",
     "train_numpy",
+    "train_selfplay",
     "train_torch",
     "trusted_teaching_agent_factory",
     "verify_hand_trace",

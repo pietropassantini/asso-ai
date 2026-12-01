@@ -57,6 +57,8 @@ import numpy.typing as npt
 
 from asso.engine import deal_hand, finish_hand, team_of_position
 from asso.protocol import Observation
+from asso.runtime import OFFICIAL_ENCODERS
+from asso.runtime.pipeline import ENCODER_ID
 from asso.sdk import (
     BASELINE_NAMES,
     Agent,
@@ -399,9 +401,17 @@ def learner_team_for(episode: int) -> str:
     return "team_a" if ((episode - 1) // 2) % 2 == 0 else "team_b"
 
 
-def candidate_rows(observation: Observation) -> Rows:
-    """Official encoder rows of every legal action (canonical order), float32."""
-    batch = encode_batch(observation)
+def candidate_rows(observation: Observation, encoder: str = ENCODER_ID) -> Rows:
+    """Official encoder rows of every legal action (canonical order), float32.
+
+    `encoder` is an official encoder id (default ``asso-canonical@0.1.0``;
+    P09 adds ``asso-memory@0.1.0``) — the same registry the runtime uses, so
+    a trained network sees exactly the rows its exported package will see.
+    """
+    if encoder == ENCODER_ID:
+        batch = encode_batch(observation)
+    else:
+        batch = OFFICIAL_ENCODERS[encoder].encode(observation)
     return np.ascontiguousarray(np.asarray(batch.rows, dtype=np.float32))
 
 
@@ -426,8 +436,10 @@ class LearnerAgent(Agent):
         seat: int,
         epsilon: float,
         rng: np.random.Generator,
+        encoder: str = ENCODER_ID,
     ) -> None:
         self._network = network
+        self._encoder = encoder
         self._epsilon = float(epsilon)
         self._rng = rng
         self.seat = seat
@@ -439,7 +451,7 @@ class LearnerAgent(Agent):
     def act(self, observation: Observation) -> str:
         if observation.seat != self.seat:
             raise TrainingError(f"agent of seat {self.seat} asked to act for {observation.seat}")
-        rows = candidate_rows(observation)
+        rows = candidate_rows(observation, self._encoder)
         q_values = self._network.forward(rows)
         if self._epsilon > 0.0 and float(self._rng.random()) < self._epsilon:
             index = int(self._rng.integers(rows.shape[0]))
@@ -455,20 +467,21 @@ class LearnerAgent(Agent):
 class GreedyQAgent(Agent):
     """Deterministic greedy agent over a (trusted, in-process) Q-network."""
 
-    def __init__(self, network: NumPyMlp) -> None:
+    def __init__(self, network: NumPyMlp, encoder: str = ENCODER_ID) -> None:
         self._network = network
+        self._encoder = encoder
 
     def act(self, observation: Observation) -> str:
-        rows = candidate_rows(observation)
+        rows = candidate_rows(observation, self._encoder)
         return observation.legal_actions[greedy_index(self._network.forward(rows))].action_id
 
 
-def greedy_q_factory(network: NumPyMlp) -> AgentFactory:
+def greedy_q_factory(network: NumPyMlp, encoder: str = ENCODER_ID) -> AgentFactory:
     """Fresh :class:`GreedyQAgent` per seat and hand over a **frozen snapshot**."""
     snapshot = NumPyMlp(network.layers(), network.spec)
 
     def factory(_context: SeatContext) -> Agent:
-        return GreedyQAgent(snapshot)
+        return GreedyQAgent(snapshot, encoder)
 
     return factory
 
