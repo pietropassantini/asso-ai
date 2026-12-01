@@ -568,3 +568,12 @@ branch head `b57ccbe`), `p10-bench` pushed, freeze tag
 `1b4e0ed` reported **green** by the operator (run id not recorded here).
 P10 **APPROVED/DONE**; ADR-0012 **Accepted**. Open non-blocking follow-up:
 count `forfeits_not_replayed` from the recorded plays when replay is skipped.
+
+P10 follow-up (2026-12-01, branch `p10-forfeit-count`): reviewer's
+non-blocking note fixed — `verify_report` counts `forfeits_not_replayed`
+from the recorded plays, so the counter is right when replay is skipped (no
+key or no logs). Reporting only; certification logic, contracts and evidence
+digests unchanged. Regression tests (registered run with ledger and no key;
+development report without logs) fail before and pass after the fix. Bench
+tests 116 passed / 5 skipped, ruff/mypy green. Independent review **PASS** on `a4055ed` (reported by the operator
+2026-12-01; no separate review document); merge into `main` follows.

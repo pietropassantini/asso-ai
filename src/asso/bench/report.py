@@ -607,6 +607,9 @@ def _verify(
 
     replayed = 0
     forfeits_unreplayable = 0
+    # Forfeits are counted from the recorded plays, so the counter is correct
+    # even when replay is skipped (no key / no logs) — review follow-up.
+    forfeits_recorded = sum(1 for play in plays if play["forfeit"] is not None)
     replay_status: str
     if namespace == "holdout" and key is None:
         replay_status = "not replayed: holdout key not supplied"
@@ -641,7 +644,10 @@ def _verify(
             if record.final_digest != play["final_digest"] or list(points) != play["points"]:
                 raise BenchError(f"play d={play['d']} r={play['r']} s={play['s']} replay mismatch")
             replayed += 1
-        if replayed + forfeits_unreplayable != len(plays):  # pragma: no cover - loop invariant
+        if (
+            replayed + forfeits_unreplayable != len(plays)
+            or forfeits_unreplayable != forfeits_recorded
+        ):  # pragma: no cover - loop invariant
             raise BenchError("replay accounting mismatch")
         replay_status = (
             "replayed"
@@ -666,7 +672,7 @@ def _verify(
         "replay": replay_status,
         "plays_replayed": replayed,
         "plays": len(plays),
-        "forfeits_not_replayed": forfeits_unreplayable,
+        "forfeits_not_replayed": forfeits_recorded,
         "replay_coverage": "full" if full_replay else f"{replayed}/{len(plays)}",
         "registration": registration_status,
         "certification_claim": claim["claimed"],
