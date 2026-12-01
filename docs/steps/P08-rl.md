@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P08 |
 | Title | Reinforcement learning |
-| Status | **WAITING_INDEPENDENT_REVIEW** |
+| Status | **APPROVED** (independent review PASS; notes N1–N3 fixed in R1 `2183551`; human sign-off 2026-12-01; ADR-0010 Accepted) |
 | Depends on | P07 (DONE, merged `4d6a6c4`, ADR-0009 Accepted) |
 | PRD section | docs/PRD.md §4 P08 |
 | Branch | `p08-rl` |
@@ -74,6 +74,11 @@ coerenti; confronta con baseline congelate.
 
 ## Review
 
-- ADR-0010 is **Proposed**: it freezes the transition, reward and trainer
-  contracts and needs an independent PASS plus human sign-off. The
-  implementer does not self-approve and does not merge.
+- Independent review 2026-12-01 (`docs/review/P08-rl.md`, reviewed HEAD
+  `62c53d9`): **PASS**, no blocking findings; non-blocking notes N1 (learner
+  always led), N2 (direct replay aliasing), N3 (epsilon boundary).
+- Rework R1 `2183551`: N1–N3 fixed, trainer `asso-dqn-0.2.0`, evidence
+  regenerated.
+- **Final gate 2026-12-01: review PASS and human sign-off** ("Review PASS,
+  ADR-0010 approvato"): ADR-0010 **Accepted**, P08 **APPROVED**; merge to
+  `main` follows.

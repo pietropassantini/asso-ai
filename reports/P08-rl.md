@@ -1,8 +1,9 @@
 # Report P08 — Reinforcement learning
 
-Status: **WAITING_INDEPENDENT_REVIEW** — independent review PASS on
-`62c53d9` (no blocking findings); notes N1–N3 fixed in R1; ADR-0010
-**Proposed** pending human sign-off. The implementer does not approve or merge.
+Status: **APPROVED** — independent review PASS on `62c53d9` (no blocking
+findings); notes N1–N3 fixed in R1 `2183551`; final gate 2026-12-01: review
+PASS and human sign-off ("Review PASS, ADR-0010 approvato"); ADR-0010
+**Accepted**.
 
 | Field | Value |
 |---|---|

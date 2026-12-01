@@ -1,8 +1,9 @@
 # ADR-0010 — Lab: DQN over candidate actions with team reward
 
-Status: **Proposed** (independent review PASS on `62c53d9`; notes N1–N3
-addressed in revision R1 below; needs human sign-off)
-Date: 2026-12-01
+Status: **Accepted** (independent review PASS on `62c53d9`, notes N1–N3
+fixed in revision R1 `2183551`; review PASS and human sign-off 2026-12-01:
+"Review PASS, ADR-0010 approvato")
+Date: 2026-12-01 (proposed and accepted)
 
 ## Context
 
@@ -117,6 +118,7 @@ and partner/opponent pools are P09, the official statistical protocol P10.
 
 | Round | Reviewed HEAD | Outcome | Change |
 |---|---|---|---|
+| Final gate 2026-12-01 | `2183551` (R1) | Review PASS + human sign-off | ADR accepted with the R1 contract (`asso-dqn-0.2.0`) |
 | Review 2026-12-01 | `62c53d9` | PASS, notes N1–N3 (non-blocking) | R1: N1 learner-team schedule decoupled from the lead (period 4, `learner_leads` recorded, trainer `asso-dqn-0.1.0` → `0.2.0`, reference evidence regenerated); N2 transitions own detached read-only snapshots (caller-mutation regression); N3 ε boundary documented as intervals and pinned by a test (formula unchanged) |
 
 ## Accepted limits
