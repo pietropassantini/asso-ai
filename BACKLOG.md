@@ -16,7 +16,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | DONE |
 | P08 | Reinforcement learning | CP08 | 07 | DONE |
 | P09 | Self-play e cooperazione | CP09 | 08 | DONE |
-| P10 | Bench ufficiale | CP10 | 04, 05, 09 | TODO |
+| P10 | Bench ufficiale | CP10 | 04, 05, 09 | WAITING_INDEPENDENT_REVIEW |
 | P11 | Arena backend | CP11 | 10 | TODO |
 | P12 | Arena UI | CP12 | 11 | TODO |
 | P13 | Infrastruttura e laboratori | CP13 | 07, 11 | TODO |
@@ -489,3 +489,23 @@ Dependency inventory); this is also the first CI run over the R1 code. P09
 **APPROVED/DONE**; ADR-0011 **Accepted**. Note: the remote branch
 `p09-selfplay` was not updated and stays at the review commit `55b265f`;
 `main` is the published record.
+
+Note P10 (2026-12-01): official bench implemented on branch `p10-bench`
+(from `main` @ `22823bd`): package `asso.bench` with the frozen protocol
+`asso-bench-protocol-0.1.0` (digest `4d5e477b…4019157`, PRD §5 choices and
+budgets), public development seeds and keyed reserved holdout seeds,
+schedule `asso-bench-schedule-0.1.0` (8 plays per distribution: 4
+seat/dealer rotations × team swap; clone round robin and balanced mixed
+tables), entrants frozen by hash, technical forfeits with audit, block
+bootstrap CIs, sign-flip permutation test, Holm, sizing, separate
+clone/mixed Elo (draw 0.5), report `asso-bench-report-0.1.0` with results
+digest, recomputation and replay, frozen plans and a hash-chained holdout
+ledger (one run per plan, one shot per model per holdout key), CLI
+`python -m asso.bench`. CP10 evidence in `reports/P10-bench.md`: pilot on
+1000 development distributions (Classic/Greedy/Random, 24 000 plays, sizing
+up to 1717 distributions at 0.25 points/hand), mixed dev run (384 plays,
+all replayed), holdout demo with a throwaway key (re-run and re-test
+refused, 256 plays replayed with the key). ADR-0012 **Proposed**: needs
+independent review PASS and human sign-off (contract and the 0.25
+threshold). Status **WAITING_INDEPENDENT_REVIEW**; no self-approval, no
+merge.

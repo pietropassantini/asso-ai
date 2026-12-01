@@ -1,0 +1,2 @@
+  32/32
+{"results_digest": "39bd7f1d0f431f97e5458f520669b0bdfd736b2f0b2c4e0ea8a5019c18ef5a5d", "refusals": {"rerun_same_plan": "plan 7e46b7718302d721369c2ffa621b71fdff6eb7584a14ca1c1e1035e2472e7269 was already run on holdout (no re-runs)", "new_plan_same_models": "entrants already evaluated on this holdout (one shot per model): ['3ad008c23bc8b181c4aacaee1c4500688fce41c9afd2a527f3b8fc04b2af67d8', 'b1ed0bd32b8dad9c8b25b3facb5038875fde75bd054bf6c06768a77565ce5222']"}}

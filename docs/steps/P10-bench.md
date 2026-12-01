@@ -1,0 +1,86 @@
+# P10 — Bench ufficiale
+
+| Field | Value |
+|-------|-------|
+| ID | P10 |
+| Title | Bench ufficiale |
+| Status | **WAITING_INDEPENDENT_REVIEW** (ADR-0012 Proposed: needs review PASS and human sign-off) |
+| Depends on | P04 (APPROVED), P05 (APPROVED), P09 (DONE, merged `559c8ee`, ADR-0011 Accepted) |
+| PRD section | docs/PRD.md §4 P10, §5 |
+| Branch | `p10-bench` (from `main` @ `22823bd`) |
+
+## Prompt (agent)
+
+```
+Read the PRD, AGENTS.md, ADR and backlog; verify dependencies and commits;
+implement only the assigned step; add positive, negative and regression
+tests; run the test suite, lint and type check; record commands, outcomes,
+hashes and limits in reports/<step>.md; update the backlog; do not declare
+PASS without evidence; stop in WAITING_INDEPENDENT_REVIEW.
+
+Congela protocollo statistico e budget prima della valutazione; implementa
+paired deals, rotazione posti, report e rating.
+```
+
+## What was implemented
+
+- `src/asso/bench/protocol.py` — frozen `asso-bench-protocol-0.1.0`
+  (`OFFICIAL_PROTOCOL`, pinned `OFFICIAL_PROTOCOL_DIGEST`, `require_official`).
+- `src/asso/bench/seeds.py` — public development seeds, reserved holdout
+  seeds (HMAC of a private key, bit 63), key generation/commitment.
+- `src/asso/bench/schedule.py` — `asso-bench-schedule-0.1.0`: paired
+  distributions, 4 seat/dealer rotations × team swap, clone and balanced
+  mixed tables.
+- `src/asso/bench/runner.py` — entrants frozen by hash (baseline, package,
+  custom), isolated package execution under the protocol budgets, technical
+  forfeits with audit, latency.
+- `src/asso/bench/stats.py` — block bootstrap CI, sign-flip permutation
+  test, Holm, sizing, Elo and rating intervals.
+- `src/asso/bench/report.py` — `asso-bench-report-0.1.0`: analysis,
+  results digest, certification flags, `verify_report` (schedule,
+  recomputation, replay).
+- `src/asso/bench/ledger.py`, `official.py` — `BenchPlan`, hash-chained
+  `HoldoutLedger`, `run_pilot`, `run_holdout`.
+- `src/asso/bench/__main__.py` — `python -m asso.bench protocol|keygen|run|plan|holdout|verify`.
+- `experiments/p10/reference_run.py` — pilot, mixed dev run, holdout demo,
+  summary.
+- Tests: `tests/test_bench_protocol.py`, `tests/test_bench_stats.py`,
+  `tests/test_bench_run.py`, `tests/test_bench_ledger.py`,
+  `tests/test_bench_cli.py` (incl. layering).
+- ADR-0012 (Proposed), README section, this doc, report.
+
+## Acceptance / checkpoint (CP10)
+
+- [x] Protocol and budgets frozen before evaluation (pinned digest; plans
+      refuse any other protocol).
+- [x] Paired deals, seat/dealer rotation and team swap (8 plays per
+      distribution), clone and mixed.
+- [x] Simmetria: identical agents give exactly 0 on every block; swapping
+      the entrants negates every result; balance checked in the analysis.
+- [x] Test di permutazione (sign flip, exact/Monte Carlo) + Holm.
+- [x] CI per blocchi di distribuzione (percentile bootstrap).
+- [x] Seed riservati (keyed holdout namespace, disjoint from public seeds).
+- [x] Hash (protocol, plan, entrants, deals, logs, results) e replay
+      (`verify_report`).
+- [x] Nessun tuning su holdout: frozen plans, one run per plan, one shot
+      per model hash per holdout key, tamper-evident ledger.
+- [x] Report and Elo ratings (separate pools) with points and uncertainty.
+- [x] No scope drift into P11 (no arena registry, upload, scheduler, DB).
+
+## Commands to run (must all be green to submit)
+
+```bash
+.venv/Scripts/python -m pytest
+.venv/Scripts/python -m ruff check .
+.venv/Scripts/python -m ruff format --check .
+.venv/Scripts/python -m mypy
+.venv/Scripts/python experiments/p10/reference_run.py pilot
+.venv/Scripts/python experiments/p10/reference_run.py mixed
+.venv/Scripts/python experiments/p10/reference_run.py holdout-demo
+.venv/Scripts/python experiments/p10/reference_run.py summary
+```
+
+## Review
+
+- Pending: independent review (`docs/review/P10-bench.md`) and human
+  sign-off of ADR-0012 (contract + the 0.25 minimum relevant difference).

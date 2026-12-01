@@ -1,0 +1,5110 @@
+{
+ "certification": {
+  "all_entrants_certified": false,
+  "certified": false,
+  "holdout_namespace": true,
+  "official_protocol": true,
+  "registered_plan": true
+ },
+ "deal_digests": [
+  "b7ee3c8257e74b13e7fdb960dc0cf8dd214d68dc9efa0aa4765671781a155289",
+  "892c02062109f3e186c82e276bb529eda076b94b12d0d16a6154a4d2c51fdd5f",
+  "c35e68e20b8a2ed52187584875747b82aeb1f32fa7ab290287df81de8b95caa2",
+  "43749603995454db95f1dc6dd1d63d73dc7ce31aea208586daf52c042b487c30",
+  "9826b17f66d5c26d7ad2384cb1ef058730b5ce4cee130a382616b417eaebb98b",
+  "f1ea1b2e3712076d3f7c47627db9658c9c876f7be260d5588c18655084851555",
+  "f6f34f594a76973aa4b948f5ef6eeaf77df5fe216aba5ed482f074e950e9eb97",
+  "f19450812ef36a24650b6f51d4cf8e5eace0598a55771efb4ca7eae930109760",
+  "eb6221ea15409f831ec8dbbb5bbcd90bbee9766314fe93dcd6c6111a5b0996b2",
+  "cf7a70038067d848de58ee159a738b35ecdaec4ffd13569f2fe601d577f863c9",
+  "f9cad10f9ff3b88404f1a6c1fbfe46b080cf242e59ded17f6910d90a0c47d8f9",
+  "23b9a7895597c5ef64ed8003c16d6b94e70889774fe3b165255f727da19e3e6e",
+  "9e36a0214bc06715946a98399a69ce2ca5d5470c9129c06fa2c5bbf1ec13023c",
+  "bc00278d80bcd88aa830109252ff38591f6c895191bdf1355bff0347178a94b3",
+  "347a65a2c10bdab2be3ecb478fe127f9853df932e39a3965b83e68f902982a4e",
+  "9236988746c377fbb9510cdd5c6326d21d33e66751a8a474c94535e253f02493",
+  "ca00aa019c4aa1d4fb8f1f4aa4525a5539077fa049c3ee9210ab70a33c7acf20",
+  "d60de534dc4e2c6d2d576da68ff1df99cd782a408377dd12e94ab080843868a7",
+  "72b4478ff236b6398cd0c5b8472528a07dc503f6db3ca804cf136af7a44cbc9f",
+  "684c7e4b0a9a5d0b042a0ee5abf220c8000e6f9ef51348dc1924aedd68921104",
+  "1714acbf93dc44367d9b4fccae19f591aae4f0ee342b36a651f6bdde713eb7cc",
+  "1eba9b81b2453ea7324d5054d62d6bdfe15ea431090ae600eac7ca9133e98e76",
+  "63c0fd51e569503140ffd05686563bf4251b8d83e393a2bbb6a475fb21417d1b",
+  "bf7afd573787261175c31029bd881cabbc0c53bdffe8433d646363b0fb9a96ab",
+  "95c2cc0ba92b2540a3b3230e62224f0e7a950aedcb44d2db65fe2e2fbc2ae7cb",
+  "52ebe1fa2b5a3dfec6f77e92e3d666a8514ea79c313624a1edf99fb35dbd8b78",
+  "cfecce4b67e5f40a3f40958930aca0d1d477ff543f24f4684dcaa32e2c207db1",
+  "b654aca98c80275de9c4e290fcdf952d6a514f6a3096570de34962ef0773aeb8",
+  "419e08685686d459cad1e37ebfba2eabfcf450b77d06e032020b3eecadb17630",
+  "ea651b7eadf87eafc464be5e4651b8b5e44fb1c967c245391ce870546d8feb6f",
+  "5cc42a6ee6714eb636a62e4afd3bb0a25a988bf69c1989087a7b7a543995ad12",
+  "10fc64fdc428465334a1bbe0051cfa5c6887bcc363d7f7be6c6da71ab007d0e0"
+ ],
+ "distributions": 32,
+ "entrants": [
+  {
+   "execution": {
+    "backend": "sdk-baseline",
+    "baseline": "classic",
+    "certified": true,
+    "isolation": "in-process (SDK code)",
+    "seed": 0
+   },
+   "kind": "baseline",
+   "name": "classic",
+   "sha256": "b1ed0bd32b8dad9c8b25b3facb5038875fde75bd054bf6c06768a77565ce5222"
+  },
+  {
+   "execution": {
+    "backend": "numpy-in-process",
+    "budget": {
+     "decision_ms": 100,
+     "memory_mib": 512,
+     "sources": {
+      "decision_ms": "runtime",
+      "memory_mib": "runtime"
+     }
+    },
+    "certified": false,
+    "cores_per_worker": 1,
+    "encoder": "asso-memory@0.1.0",
+    "isolation": "trusted",
+    "model_sha256": "7bee909b6a77ca4cd4aea34cfd2580b657f6756be052eacba8b56c1572eebe73"
+   },
+   "kind": "package",
+   "name": "asso-zero-memory-s0",
+   "sha256": "3ad008c23bc8b181c4aacaee1c4500688fce41c9afd2a527f3b8fc04b2af67d8"
+  }
+ ],
+ "key_commitment": "97f16612102b5656a8f39b82a7239c9da4f8bfa0953b7098e265683ee8602511",
+ "logs_included": true,
+ "mode": "clone",
+ "namespace": "holdout",
+ "notes": [
+  "Primary unit: team point difference per hand; blocks = distributions (8 correlated plays each), never treated as independent hands.",
+  "Ratings are Elo on block outcomes (draw = 0.5), computed in schedule order; clone and mixed ratings are separate pools and never merged.",
+  "A scientific report: separate from any show tournament. Points and uncertainty are always reported next to the ratings.",
+  "Development-namespace runs may be used for tuning; only holdout runs of a registered plan with certified entrants are certified results."
+ ],
+ "operational": {
+  "elapsed_s": 24.66772879997734,
+  "forfeit_audit": [],
+  "latency": {
+   "asso-zero-memory-s0": {
+    "decisions": 5120,
+    "max_ms": 5.894100002478808,
+    "p50_ms": 0.8360000210814178,
+    "p95_ms": 1.666500000283122
+   },
+   "classic": {
+    "decisions": 5120,
+    "max_ms": 2.1015999955125153,
+    "p50_ms": 0.03789999755099416,
+    "p95_ms": 0.09520002640783787
+   }
+  },
+  "ram": "peak RSS not measured; package workers run under the memory budget recorded in each entrant's execution facts"
+ },
+ "plan_digest": "7e46b7718302d721369c2ffa621b71fdff6eb7584a14ca1c1e1035e2472e7269",
+ "plays": [
+  {
+   "actions": "2B:- 10D:- 2D:2B 10B:10D 2C:- 8S:- 8D:8S 5B:- 7S:2C+5B 8C:- AC:- 9S:AC+8C 2S:- 3C:- 5C:2S+3C 4D:- 4C:4D AB:- 3B:- 3S:3B AD:AB 7B:- 7D:7B AS:- 6B:- 6D:6B 4B:- 4S:4B 6C:- 7C:AS+6C 5S:- 10S:- 5D:5S 10C:10S 3D:- 6S:- 8B:- 9B:3D+6S 9C:- 9D:9C",
+   "d": 0,
+   "final_digest": "f9898b0855cfe882c3e30c0c3e179993c7c726a9e57fe8351b59185a7b079118",
+   "forfeit": null,
+   "log_sha256": "5baf999971937a3b9c051c790c132c3e1a8fe76e14997d33729ebebc521a1bd5",
+   "points": [
+    8,
+    5
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- AB:AD AC:- AS:AC 2S:- 3C:- 5C:2S+3C 3S:- 6C:- 9B:3S+6C 4B:- 4D:4B 5D:- 7B:- 7D:7B 5B:5D 6B:- 6D:6B 8D:- 4S:- 8B:8D 7C:- 2D:- 9D:2D+7C 4C:4S 8C:- 3D:- 6S:- 2B:- 10D:2B+8C 9C:3D+6S 9S:- 2C:- 8S:- 5S:- 10B:2C+8S 7S:- 10C:- 3B:- 10S:10C",
+   "d": 0,
+   "final_digest": "0bcd51378cbf28595693ef81088edbcc29f2985138c028b2f5113ab093d4c3bf",
+   "forfeit": null,
+   "log_sha256": "708c3e3eb89d8a2b2bb0f95b3c3218eab1ffc7c08dd74332f474065fc0a09b04",
+   "points": [
+    4,
+    9
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- AB:AD AC:- AS:AC 2S:- 3C:- 5C:2S+3C 3S:- 6C:- 9B:3S+6C 4B:- 4D:4B 5D:- 7B:- 7D:7B 5B:5D 6B:- 6D:6B 8D:- 4S:- 8B:8D 7C:- 2D:- 9D:2D+7C 4C:4S 8C:- 3D:- 6S:- 2B:- 10D:2B+8C 9C:3D+6S 9S:- 2C:- 8S:- 5S:- 10B:2C+8S 7S:- 10C:- 3B:- 10S:10C",
+   "d": 0,
+   "final_digest": "708ff34187a3f5f2ba3e022829a5cf26642acc19ec822383cb4a99742a51af64",
+   "forfeit": null,
+   "log_sha256": "708c3e3eb89d8a2b2bb0f95b3c3218eab1ffc7c08dd74332f474065fc0a09b04",
+   "points": [
+    9,
+    4
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2B:- 10D:- 2D:2B 10B:10D 2C:- 8S:- 8D:8S 5B:- 7S:2C+5B 8C:- AC:- 9S:AC+8C 2S:- 3C:- 5C:2S+3C 4D:- 4C:4D AB:- 3B:- 3S:3B AD:AB 7B:- 7D:7B AS:- 6B:- 6D:6B 4B:- 4S:4B 6C:- 7C:AS+6C 5S:- 10S:- 5D:5S 10C:10S 3D:- 6S:- 8B:- 9B:3D+6S 9C:- 9D:9C",
+   "d": 0,
+   "final_digest": "5f910c5cb8962d5a834505f2666eec48a9b7814cf754cc1874c6b18ca3840375",
+   "forfeit": null,
+   "log_sha256": "5baf999971937a3b9c051c790c132c3e1a8fe76e14997d33729ebebc521a1bd5",
+   "points": [
+    5,
+    8
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2B:- 10D:- 2D:2B 10B:10D 2C:- 8S:- 8D:8S 5B:- 7S:2C+5B 8C:- AC:- 9S:AC+8C 2S:- 3C:- 5C:2S+3C 4D:- 4C:4D AB:- 3B:- 3S:3B AD:AB 7B:- 7D:7B AS:- 6B:- 6D:6B 4B:- 4S:4B 6C:- 7C:AS+6C 5S:- 10S:- 5D:5S 10C:10S 3D:- 6S:- 8B:- 9B:3D+6S 9C:- 9D:9C",
+   "d": 0,
+   "final_digest": "fa9f7e086de155155c6fba0069f0a2d3ce98dc6b7bf1dc178fdf6a146a5cd9a7",
+   "forfeit": null,
+   "log_sha256": "5baf999971937a3b9c051c790c132c3e1a8fe76e14997d33729ebebc521a1bd5",
+   "points": [
+    8,
+    5
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- AB:AD AC:- AS:AC 2S:- 3C:- 5C:2S+3C 3S:- 6C:- 9B:3S+6C 4B:- 4D:4B 5D:- 7B:- 7D:7B 5B:5D 6B:- 6D:6B 8D:- 4S:- 8B:8D 7C:- 2D:- 9D:2D+7C 4C:4S 8C:- 3D:- 6S:- 2B:- 10D:2B+8C 9C:3D+6S 9S:- 2C:- 8S:- 5S:- 10B:2C+8S 7S:- 10C:- 3B:- 10S:10C",
+   "d": 0,
+   "final_digest": "fed9a4c17a8f52a63aae37dab3687efcfd906e93248dedd69192d1d5de85562e",
+   "forfeit": null,
+   "log_sha256": "708c3e3eb89d8a2b2bb0f95b3c3218eab1ffc7c08dd74332f474065fc0a09b04",
+   "points": [
+    4,
+    9
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- AB:AD AC:- AS:AC 2S:- 3C:- 5C:2S+3C 3S:- 6C:- 9B:3S+6C 4B:- 4D:4B 5D:- 7B:- 7D:7B 5B:5D 6B:- 6D:6B 8D:- 4S:- 8B:8D 7C:- 2D:- 9D:2D+7C 4C:4S 8C:- 3D:- 6S:- 2B:- 10D:2B+8C 9C:3D+6S 9S:- 2C:- 8S:- 5S:- 10B:2C+8S 7S:- 10C:- 3B:- 10S:10C",
+   "d": 0,
+   "final_digest": "f52433e0b8f62dd7afe31849a0110d01bc5170f3ed711a5898bd89f83386f319",
+   "forfeit": null,
+   "log_sha256": "708c3e3eb89d8a2b2bb0f95b3c3218eab1ffc7c08dd74332f474065fc0a09b04",
+   "points": [
+    9,
+    4
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2B:- 10D:- 2D:2B 10B:10D 2C:- 8S:- 8D:8S 5B:- 7S:2C+5B 8C:- AC:- 9S:AC+8C 2S:- 3C:- 5C:2S+3C 4D:- 4C:4D AB:- 3B:- 3S:3B AD:AB 7B:- 7D:7B AS:- 6B:- 6D:6B 4B:- 4S:4B 6C:- 7C:AS+6C 5S:- 10S:- 5D:5S 10C:10S 3D:- 6S:- 8B:- 9B:3D+6S 9C:- 9D:9C",
+   "d": 0,
+   "final_digest": "acf4d64c1f4b8a58ca7bf6d571de06067f94efbba385b87b332a034447f52421",
+   "forfeit": null,
+   "log_sha256": "5baf999971937a3b9c051c790c132c3e1a8fe76e14997d33729ebebc521a1bd5",
+   "points": [
+    5,
+    8
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AB:- 5B:- 6D:AB+5B 6S:- 6C:6S 8C:- AC:- 9C:AC+8C 2S:- 2B:2S 2C:- 10D:- 3B:- 10S:10D 5D:2C+3B 10B:- 5S:- 4B:- 5C:5S 4S:4B 6B:- 7S:- 7B:7S 4D:- 8B:- 4C:4D AD:- AS:AD 8D:8B 9S:- 3C:- 9D:9S 8S:- 9B:3C+6B 2D:- 3S:- 7D:- 7C:7D 3D:3S 10C:10B",
+   "d": 1,
+   "final_digest": "4527facea2eeef60ef586e9b4f80c34c4b62c77e945ff5bd98d3c8b03f47b06d",
+   "forfeit": null,
+   "log_sha256": "5ccb6ea58b7a1eedf3cd0ac3d9362955c14a8a2307dd55d9540f6bb005c0e8df",
+   "points": [
+    4,
+    5
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "8D:- 8C:8D 3D:- 3S:3D 8S:- 2B:- 2C:2B AS:- AB:AS 4B:- AD:- 9D:AD+8S 5S:- 9B:4B+5S 3C:- 4S:- 3B:3C 4C:4S 5D:- 6S:- 6B:6S 5B:5D 6D:- 4D:- 6C:6D 7C:- 7B:7C 9C:- 8B:- 9S:9C AC:- 10B:- 2S:- 7S:AC+2S+4D 5C:- 10D:10B 7D:- 10S:- 2D:- 10C:10S",
+   "d": 1,
+   "final_digest": "1ab5ce5d76b9010bc9c3b57dfbd5cf9055bbeece97e92ddc62d9f1c64987dd44",
+   "forfeit": null,
+   "log_sha256": "1bc9791265c53b99789db344f84376d66174ff0624a95449b2b7e7a836d91802",
+   "points": [
+    1,
+    8
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "8D:- 8C:8D 3D:- 3S:3D 8S:- 2B:- 2C:2B AS:- AB:AS 4B:- AD:- 9D:AD+8S 5S:- 9B:4B+5S 3C:- 4S:- 3B:3C 4C:4S 5D:- 6S:- 6B:6S 5B:5D 6D:- 4D:- 6C:6D 7C:- 7B:7C 9C:- 8B:- 9S:9C AC:- 10B:- 2S:- 7S:AC+2S+4D 5C:- 10D:10B 7D:- 10S:- 2D:- 10C:10S",
+   "d": 1,
+   "final_digest": "546fdc651fe156ccc908afa644e1f0a44afd259a558efab0a803faf28025723d",
+   "forfeit": null,
+   "log_sha256": "1bc9791265c53b99789db344f84376d66174ff0624a95449b2b7e7a836d91802",
+   "points": [
+    8,
+    1
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AB:- 5B:- 6D:AB+5B 6S:- 6C:6S 8C:- AC:- 9C:AC+8C 2S:- 2B:2S 2C:- 10D:- 3B:- 10S:10D 5D:2C+3B 10B:- 5S:- 4B:- 5C:5S 4S:4B 6B:- 7S:- 7B:7S 4D:- 8B:- 4C:4D AD:- AS:AD 8D:8B 9S:- 3C:- 9D:9S 8S:- 9B:3C+6B 2D:- 3S:- 7D:- 7C:7D 3D:3S 10C:10B",
+   "d": 1,
+   "final_digest": "e8340169a15e4c1ce866e670705e9d1b0262331fa9a5c87f5bf12855f18e7afe",
+   "forfeit": null,
+   "log_sha256": "5ccb6ea58b7a1eedf3cd0ac3d9362955c14a8a2307dd55d9540f6bb005c0e8df",
+   "points": [
+    5,
+    4
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AB:- 5B:- 6D:AB+5B 6S:- 6C:6S 8C:- AC:- 9C:AC+8C 2S:- 2B:2S 2C:- 10D:- 3B:- 10S:10D 5D:2C+3B 10B:- 5S:- 4B:- 5C:5S 4S:4B 6B:- 7S:- 7B:7S 4D:- 8B:- 4C:4D AD:- AS:AD 8D:8B 9S:- 3C:- 9D:9S 8S:- 9B:3C+6B 2D:- 3S:- 7D:- 7C:7D 3D:3S 10C:10B",
+   "d": 1,
+   "final_digest": "cd90baed9e874c952a465e59b12e83ccc730cc3151d448ab2baa6319dcac2b57",
+   "forfeit": null,
+   "log_sha256": "5ccb6ea58b7a1eedf3cd0ac3d9362955c14a8a2307dd55d9540f6bb005c0e8df",
+   "points": [
+    4,
+    5
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "8D:- 8C:8D 3D:- 3S:3D 8S:- 2B:- 2C:2B AS:- AB:AS 4B:- AD:- 9D:AD+8S 5S:- 9B:4B+5S 3C:- 4S:- 3B:3C 4C:4S 5D:- 6S:- 6B:6S 5B:5D 6D:- 4D:- 6C:6D 7C:- 7B:7C 9C:- 8B:- 9S:9C AC:- 10B:- 2S:- 7S:AC+2S+4D 5C:- 10D:10B 7D:- 10S:- 2D:- 10C:10S",
+   "d": 1,
+   "final_digest": "230b063034ebf283a3ff8ad84f6042bbf04e7097c551d93b81299e2b9d95d56a",
+   "forfeit": null,
+   "log_sha256": "1bc9791265c53b99789db344f84376d66174ff0624a95449b2b7e7a836d91802",
+   "points": [
+    1,
+    8
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "8D:- 8C:8D 3D:- 3S:3D 8S:- 2B:- 2C:2B AS:- AB:AS 4B:- AD:- 9D:AD+8S 5S:- 9B:4B+5S 3C:- 4S:- 3B:3C 4C:4S 5D:- 6S:- 6B:6S 5B:5D 6D:- 4D:- 6C:6D 7C:- 7B:7C 9C:- 8B:- 9S:9C AC:- 10B:- 2S:- 7S:AC+2S+4D 5C:- 10D:10B 7D:- 10S:- 2D:- 10C:10S",
+   "d": 1,
+   "final_digest": "d86177db4cf9d6af11bed2a309c16b5a8a5823f537f2d5a0a1f48ff9c9c8e913",
+   "forfeit": null,
+   "log_sha256": "1bc9791265c53b99789db344f84376d66174ff0624a95449b2b7e7a836d91802",
+   "points": [
+    8,
+    1
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AB:- 5B:- 6D:AB+5B 6S:- 6C:6S 8C:- AC:- 9C:AC+8C 2S:- 2B:2S 2C:- 10D:- 3B:- 10S:10D 5D:2C+3B 10B:- 5S:- 4B:- 5C:5S 4S:4B 6B:- 7S:- 7B:7S 4D:- 8B:- 4C:4D AD:- AS:AD 8D:8B 9S:- 3C:- 9D:9S 8S:- 9B:3C+6B 2D:- 3S:- 7D:- 7C:7D 3D:3S 10C:10B",
+   "d": 1,
+   "final_digest": "5f8d163a3d4bc96e21c90bd4d73f45b8291ec3d43ffaa7a07724455904a80763",
+   "forfeit": null,
+   "log_sha256": "5ccb6ea58b7a1eedf3cd0ac3d9362955c14a8a2307dd55d9540f6bb005c0e8df",
+   "points": [
+    5,
+    4
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2S:- AD:- 3D:AD+2S 8S:- 8C:8S 3C:- AC:- 5B:- 6D:AC+5B 3B:3C 2B:- 2D:2B 3S:- 9B:- 9S:9B 10S:- 10B:10S AB:- 4D:AB+3S 5S:- 5C:5S 4B:- 4C:4B 9C:- 6B:- 7S:- 2C:- 7D:7S 8D:2C+6B 9D:9C 4S:- 6C:- 6S:6C AS:- 5D:AS+4S 10D:- 7B:- 10C:10D 8B:- 7C:7B",
+   "d": 2,
+   "final_digest": "ddd18a1db4d4757a129688692c3abc726ef71d3de40eb649f50009d3ed8e5ae6",
+   "forfeit": null,
+   "log_sha256": "06354f6d6497be1a00dd6533dbe65033f58cddac52c8140150945676c49f3906",
+   "points": [
+    8,
+    5
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2S:- AB:- 3D:AB+2S 2D:- 8D:- 10C:2D+8D 4D:- 5B:- 5C:5B 4B:4D AC:- 5S:- 6B:AC+5S AS:- 8B:- 9C:AS+8B 3S:- 3C:3S 2C:- 6C:- 8C:2C+6C AD:- 5D:- 7C:- 6D:AD+5D 7S:7C 2B:- 8S:- 10B:2B+8S 3B:- 9S:- 10S:- 6S:- 9D:9S 4C:- 7D:3B+4C 7B:- 9B:- 4S:- 10D:10S",
+   "d": 2,
+   "final_digest": "fc5e3839fa8998861d66e7f07251b3865d201928726bd3753f23e709258790dc",
+   "forfeit": null,
+   "log_sha256": "7240ad083a70bb8080bc3fb7fc3af1cf317e1c1ee585d3c35f5c00ea9cddfb5a",
+   "points": [
+    4,
+    9
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2S:- AB:- 3D:AB+2S 2D:- 8D:- 10C:2D+8D 4D:- 5B:- 5C:5B 4B:4D AC:- 5S:- 6B:AC+5S AS:- 8B:- 9C:AS+8B 3S:- 3C:3S 2C:- 6C:- 8C:2C+6C AD:- 5D:- 7C:- 6D:AD+5D 7S:7C 2B:- 8S:- 10B:2B+8S 3B:- 9S:- 10S:- 6S:- 9D:9S 4C:- 7D:3B+4C 7B:- 9B:- 4S:- 10D:10S",
+   "d": 2,
+   "final_digest": "c7bbe9851a43a755dab77bc2bc6b8e50dd46ad2a6e091db4fa23def0a0ba8bfc",
+   "forfeit": null,
+   "log_sha256": "7240ad083a70bb8080bc3fb7fc3af1cf317e1c1ee585d3c35f5c00ea9cddfb5a",
+   "points": [
+    9,
+    4
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2S:- AD:- 3D:AD+2S 8S:- 8C:8S 3C:- AC:- 5B:- 6D:AC+5B 3B:3C 2B:- 2D:2B 3S:- 9B:- 9S:9B 10S:- 10B:10S AB:- 4D:AB+3S 5S:- 5C:5S 4B:- 4C:4B 9C:- 6B:- 7S:- 2C:- 7D:7S 8D:2C+6B 9D:9C 4S:- 6C:- 6S:6C AS:- 5D:AS+4S 10D:- 7B:- 10C:10D 8B:- 7C:7B",
+   "d": 2,
+   "final_digest": "006d9730dce76e53050f6ad2ee869c06e081156c9db7e493ed7a88ec857e8704",
+   "forfeit": null,
+   "log_sha256": "06354f6d6497be1a00dd6533dbe65033f58cddac52c8140150945676c49f3906",
+   "points": [
+    5,
+    8
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2S:- AD:- 3D:AD+2S 8S:- 8C:8S 3C:- AC:- 5B:- 6D:AC+5B 3B:3C 2B:- 2D:2B 3S:- 9B:- 9S:9B 10S:- 10B:10S AB:- 4D:AB+3S 5S:- 5C:5S 4B:- 4C:4B 9C:- 6B:- 7S:- 2C:- 7D:7S 8D:2C+6B 9D:9C 4S:- 6C:- 6S:6C AS:- 5D:AS+4S 10D:- 7B:- 10C:10D 8B:- 7C:7B",
+   "d": 2,
+   "final_digest": "8d2157e9fb1a133cfe9f8747e2c69dcfa61a714cab5695bfae2be9b3309cf416",
+   "forfeit": null,
+   "log_sha256": "06354f6d6497be1a00dd6533dbe65033f58cddac52c8140150945676c49f3906",
+   "points": [
+    8,
+    5
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2S:- AB:- 3D:AB+2S 2D:- 8D:- 10C:2D+8D 4D:- 5B:- 5C:5B 4B:4D AC:- 5S:- 6B:AC+5S AS:- 8B:- 9C:AS+8B 3S:- 3C:3S 2C:- 6C:- 8C:2C+6C AD:- 5D:- 7C:- 6D:AD+5D 7S:7C 2B:- 8S:- 10B:2B+8S 3B:- 9S:- 10S:- 6S:- 9D:9S 4C:- 7D:3B+4C 7B:- 9B:- 4S:- 10D:10S",
+   "d": 2,
+   "final_digest": "ea08e5428f313ac83cc3e490ed993efa5201044b92020d01fca37c545cd4f33f",
+   "forfeit": null,
+   "log_sha256": "7240ad083a70bb8080bc3fb7fc3af1cf317e1c1ee585d3c35f5c00ea9cddfb5a",
+   "points": [
+    4,
+    9
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2S:- AB:- 3D:AB+2S 2D:- 8D:- 10C:2D+8D 4D:- 5B:- 5C:5B 4B:4D AC:- 5S:- 6B:AC+5S AS:- 8B:- 9C:AS+8B 3S:- 3C:3S 2C:- 6C:- 8C:2C+6C AD:- 5D:- 7C:- 6D:AD+5D 7S:7C 2B:- 8S:- 10B:2B+8S 3B:- 9S:- 10S:- 6S:- 9D:9S 4C:- 7D:3B+4C 7B:- 9B:- 4S:- 10D:10S",
+   "d": 2,
+   "final_digest": "fe0e0fd31f9c0af34a07b5e13d86809bd76e8d6112318c0ddc9e0aebe7b59795",
+   "forfeit": null,
+   "log_sha256": "7240ad083a70bb8080bc3fb7fc3af1cf317e1c1ee585d3c35f5c00ea9cddfb5a",
+   "points": [
+    9,
+    4
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2S:- AD:- 3D:AD+2S 8S:- 8C:8S 3C:- AC:- 5B:- 6D:AC+5B 3B:3C 2B:- 2D:2B 3S:- 9B:- 9S:9B 10S:- 10B:10S AB:- 4D:AB+3S 5S:- 5C:5S 4B:- 4C:4B 9C:- 6B:- 7S:- 2C:- 7D:7S 8D:2C+6B 9D:9C 4S:- 6C:- 6S:6C AS:- 5D:AS+4S 10D:- 7B:- 10C:10D 8B:- 7C:7B",
+   "d": 2,
+   "final_digest": "0af744e7375ba4cb8b689c37d071ec685a94d5779ae5dc9088b69a585498f912",
+   "forfeit": null,
+   "log_sha256": "06354f6d6497be1a00dd6533dbe65033f58cddac52c8140150945676c49f3906",
+   "points": [
+    5,
+    8
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AS:- AC:AS 2C:- 2B:2C 2S:- 2D:2S AD:- 6B:- 7D:AD+6B 8D:- 8B:8D 3C:- 4B:- 4S:4B 5B:- 5D:5B 5C:- 3D:3C 5S:5C 3S:- 7B:- 10S:3S+7B 6S:- 6C:6S 7C:- 7S:7C 9S:- 3B:- 9B:9S 8C:- 6D:- 10C:- 10B:10C 9C:3B+6D 9D:- 4D:- 8S:8C AB:- 10D:AB+9D 4C:4D",
+   "d": 3,
+   "final_digest": "9861ed45f5de639e6223c8cb2683a0ec44ac99aa0783816e56b06b48eee14bca",
+   "forfeit": null,
+   "log_sha256": "670cfa9dea6add5839f17083e4dc167b61e4b2b4136e0d67976e97f7a2c7968e",
+   "points": [
+    4,
+    8
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2S:- 2D:2S 6S:- 6B:6S 9B:- 9C:9B 5B:- 5D:5B 8S:- 8D:8S AD:- 2B:- 10B:- 3D:AD+2B 9D:- 10C:10B 7B:- 7S:7B 9S:9D 3B:- 5C:- 8C:3B+5C 5S:- 3C:- 4B:- 4S:4B 10D:- 3S:3C AS:- 10S:10D 6D:AS+5S 4C:- 7C:- AB:- 8B:AB+7C 4D:4C 7D:- AC:- 2C:- 6C:-",
+   "d": 3,
+   "final_digest": "d1d7887fe89ce221b113ec7149c60115276872d3f469b6f87f6bb08bbf4f19ae",
+   "forfeit": null,
+   "log_sha256": "d2ce7a8762d83256c3c21c5d103515a6df049eef7794020e813bf9193ceba296",
+   "points": [
+    2,
+    11
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2S:- 2D:2S 6S:- 6B:6S 9B:- 9C:9B 5B:- 5D:5B 8S:- 8D:8S AD:- 2B:- 10B:- 3D:AD+2B 9D:- 10C:10B 7B:- 7S:7B 9S:9D 3B:- 5C:- 8C:3B+5C 5S:- 3C:- 4B:- 4S:4B 10D:- 3S:3C AS:- 10S:10D 6D:AS+5S 4C:- 7C:- AB:- 8B:AB+7C 4D:4C 7D:- AC:- 2C:- 6C:-",
+   "d": 3,
+   "final_digest": "7c39b3d016921ec827ba89ac868ce3b217a5f445f8c707dc8bddab1e0f50439f",
+   "forfeit": null,
+   "log_sha256": "d2ce7a8762d83256c3c21c5d103515a6df049eef7794020e813bf9193ceba296",
+   "points": [
+    11,
+    2
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AS:- AC:AS 2C:- 2B:2C 2S:- 2D:2S AD:- 6B:- 7D:AD+6B 8D:- 8B:8D 3C:- 4B:- 4S:4B 5B:- 5D:5B 5C:- 3D:3C 5S:5C 3S:- 7B:- 10S:3S+7B 6S:- 6C:6S 7C:- 7S:7C 9S:- 3B:- 9B:9S 8C:- 6D:- 10C:- 10B:10C 9C:3B+6D 9D:- 4D:- 8S:8C AB:- 10D:AB+9D 4C:4D",
+   "d": 3,
+   "final_digest": "de2d514f0452f1bc818b566b2ea51b9065f3750fee1e420cde0b7227bb3f3b37",
+   "forfeit": null,
+   "log_sha256": "670cfa9dea6add5839f17083e4dc167b61e4b2b4136e0d67976e97f7a2c7968e",
+   "points": [
+    8,
+    4
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AS:- AC:AS 2C:- 2B:2C 2S:- 2D:2S AD:- 6B:- 7D:AD+6B 8D:- 8B:8D 3C:- 4B:- 4S:4B 5B:- 5D:5B 5C:- 3D:3C 5S:5C 3S:- 7B:- 10S:3S+7B 6S:- 6C:6S 7C:- 7S:7C 9S:- 3B:- 9B:9S 8C:- 6D:- 10C:- 10B:10C 9C:3B+6D 9D:- 4D:- 8S:8C AB:- 10D:AB+9D 4C:4D",
+   "d": 3,
+   "final_digest": "4ca7112d1cba90c7259e35a184715022a7de702a77dc0cdca00a070a49d32993",
+   "forfeit": null,
+   "log_sha256": "670cfa9dea6add5839f17083e4dc167b61e4b2b4136e0d67976e97f7a2c7968e",
+   "points": [
+    4,
+    8
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2S:- 2D:2S 6S:- 6B:6S 9B:- 9C:9B 5B:- 5D:5B 8S:- 8D:8S AD:- 2B:- 10B:- 3D:AD+2B 9D:- 10C:10B 7B:- 7S:7B 9S:9D 3B:- 5C:- 8C:3B+5C 5S:- 3C:- 4B:- 4S:4B 10D:- 3S:3C AS:- 10S:10D 6D:AS+5S 4C:- 7C:- AB:- 8B:AB+7C 4D:4C 7D:- AC:- 2C:- 6C:-",
+   "d": 3,
+   "final_digest": "e841b02ca696840cf47ae7bb9894258a939a49c3ef97c193c2edeefad623373c",
+   "forfeit": null,
+   "log_sha256": "d2ce7a8762d83256c3c21c5d103515a6df049eef7794020e813bf9193ceba296",
+   "points": [
+    2,
+    11
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2S:- 2D:2S 6S:- 6B:6S 9B:- 9C:9B 5B:- 5D:5B 8S:- 8D:8S AD:- 2B:- 10B:- 3D:AD+2B 9D:- 10C:10B 7B:- 7S:7B 9S:9D 3B:- 5C:- 8C:3B+5C 5S:- 3C:- 4B:- 4S:4B 10D:- 3S:3C AS:- 10S:10D 6D:AS+5S 4C:- 7C:- AB:- 8B:AB+7C 4D:4C 7D:- AC:- 2C:- 6C:-",
+   "d": 3,
+   "final_digest": "db2157f696c172e42effa4775cd84f275bc4f600b9efcb3a083bc19a8f378ada",
+   "forfeit": null,
+   "log_sha256": "d2ce7a8762d83256c3c21c5d103515a6df049eef7794020e813bf9193ceba296",
+   "points": [
+    11,
+    2
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AS:- AC:AS 2C:- 2B:2C 2S:- 2D:2S AD:- 6B:- 7D:AD+6B 8D:- 8B:8D 3C:- 4B:- 4S:4B 5B:- 5D:5B 5C:- 3D:3C 5S:5C 3S:- 7B:- 10S:3S+7B 6S:- 6C:6S 7C:- 7S:7C 9S:- 3B:- 9B:9S 8C:- 6D:- 10C:- 10B:10C 9C:3B+6D 9D:- 4D:- 8S:8C AB:- 10D:AB+9D 4C:4D",
+   "d": 3,
+   "final_digest": "8facfd49b7f48a2e395f3235e36d0c21d20a4440d89128c6376bc5a1784f3327",
+   "forfeit": null,
+   "log_sha256": "670cfa9dea6add5839f17083e4dc167b61e4b2b4136e0d67976e97f7a2c7968e",
+   "points": [
+    8,
+    4
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AC:- AS:AC AD:- AB:AD 4B:- 4S:4B 3B:- 3C:3B 4C:- 10D:- 4D:4C 6B:- 10C:10D 2S:- 8D:2S+6B 8S:- 8B:8S 2C:- 3S:- 2B:2C 5B:- 10B:- 5S:5B 3D:3S 7B:- 7S:7B 10S:10B 9C:- 9D:9C 9S:- 5C:- 8C:- 5D:5C 2D:- 6C:- 6S:6C 9B:9S 6D:- 7C:- 7D:7C",
+   "d": 4,
+   "final_digest": "16e57913ec752def127d43127f1ec3f2e1b503830fbb77e2542d43695115e4b7",
+   "forfeit": null,
+   "log_sha256": "dbf75aca5da2e2301e8e50312929dbb2464059ad96d81f6ba16c2edf326944da",
+   "points": [
+    4,
+    7
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "5B:- AS:- 6C:AS+5B AB:- AC:AB 2C:- 8D:- 8C:8D 8B:- 10D:2C+8B AD:- 2B:- 4B:- 7S:AD+2B+4B 10S:- 3C:- 7B:- 10B:10S 7C:7B 3D:3C 5D:- 2S:- 3B:- 7D:2S+5D 9D:- 9S:9D 3S:3B 6B:- 4C:- 6D:6B 4D:4C 6S:- 10C:- 2D:- 5S:- 8S:2D+6S 9B:- 4S:- 5C:5S 9C:9B",
+   "d": 4,
+   "final_digest": "53da6debae46b6c52e1b50e0186bd2c64fe61b3ff54ca1b90377636d6a8544f3",
+   "forfeit": null,
+   "log_sha256": "de5961648a2a6c0c4b71d8877c9151cc453fb10dcf01a62773455f5a69d12d6e",
+   "points": [
+    4,
+    7
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "5B:- AS:- 6C:AS+5B AB:- AC:AB 2C:- 8D:- 8C:8D 8B:- 10D:2C+8B AD:- 2B:- 4B:- 7S:AD+2B+4B 10S:- 3C:- 7B:- 10B:10S 7C:7B 3D:3C 5D:- 2S:- 3B:- 7D:2S+5D 9D:- 9S:9D 3S:3B 6B:- 4C:- 6D:6B 4D:4C 6S:- 10C:- 2D:- 5S:- 8S:2D+6S 9B:- 4S:- 5C:5S 9C:9B",
+   "d": 4,
+   "final_digest": "4a8ed51451cf5c4a98613958ee0510e0eb828b4bab4e05922e157fac3140a543",
+   "forfeit": null,
+   "log_sha256": "de5961648a2a6c0c4b71d8877c9151cc453fb10dcf01a62773455f5a69d12d6e",
+   "points": [
+    7,
+    4
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AC:- AS:AC AD:- AB:AD 4B:- 4S:4B 3B:- 3C:3B 4C:- 10D:- 4D:4C 6B:- 10C:10D 2S:- 8D:2S+6B 8S:- 8B:8S 2C:- 3S:- 2B:2C 5B:- 10B:- 5S:5B 3D:3S 7B:- 7S:7B 10S:10B 9C:- 9D:9C 9S:- 5C:- 8C:- 5D:5C 2D:- 6C:- 6S:6C 9B:9S 6D:- 7C:- 7D:7C",
+   "d": 4,
+   "final_digest": "6634168d5311c1241dcc74d0a38884638e5fe7cf313be03e0d4bdf0fe49836c0",
+   "forfeit": null,
+   "log_sha256": "dbf75aca5da2e2301e8e50312929dbb2464059ad96d81f6ba16c2edf326944da",
+   "points": [
+    7,
+    4
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AC:- AS:AC AD:- AB:AD 4B:- 4S:4B 3B:- 3C:3B 4C:- 10D:- 4D:4C 6B:- 10C:10D 2S:- 8D:2S+6B 8S:- 8B:8S 2C:- 3S:- 2B:2C 5B:- 10B:- 5S:5B 3D:3S 7B:- 7S:7B 10S:10B 9C:- 9D:9C 9S:- 5C:- 8C:- 5D:5C 2D:- 6C:- 6S:6C 9B:9S 6D:- 7C:- 7D:7C",
+   "d": 4,
+   "final_digest": "809c25a2913bf6eee7c455fd6970755d8e15a621dc902623488dba3d7a1a1f69",
+   "forfeit": null,
+   "log_sha256": "dbf75aca5da2e2301e8e50312929dbb2464059ad96d81f6ba16c2edf326944da",
+   "points": [
+    4,
+    7
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "5B:- AS:- 6C:AS+5B AB:- AC:AB 2C:- 8D:- 8C:8D 8B:- 10D:2C+8B AD:- 2B:- 4B:- 7S:AD+2B+4B 10S:- 3C:- 7B:- 10B:10S 7C:7B 3D:3C 5D:- 2S:- 3B:- 7D:2S+5D 9D:- 9S:9D 3S:3B 6B:- 4C:- 6D:6B 4D:4C 6S:- 10C:- 2D:- 5S:- 8S:2D+6S 9B:- 4S:- 5C:5S 9C:9B",
+   "d": 4,
+   "final_digest": "2ed65cae4f8aed6589d6c8e7fcd8ecd90e865c567120353a36693bb2ee5dfd1a",
+   "forfeit": null,
+   "log_sha256": "de5961648a2a6c0c4b71d8877c9151cc453fb10dcf01a62773455f5a69d12d6e",
+   "points": [
+    4,
+    7
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "5B:- AS:- 6C:AS+5B AB:- AC:AB 2C:- 8D:- 8C:8D 8B:- 10D:2C+8B AD:- 2B:- 4B:- 7S:AD+2B+4B 10S:- 3C:- 7B:- 10B:10S 7C:7B 3D:3C 5D:- 2S:- 3B:- 7D:2S+5D 9D:- 9S:9D 3S:3B 6B:- 4C:- 6D:6B 4D:4C 6S:- 10C:- 2D:- 5S:- 8S:2D+6S 9B:- 4S:- 5C:5S 9C:9B",
+   "d": 4,
+   "final_digest": "4e1eb3b754ebdc74bc14e12df3f9177c243c562e2b22f9e16735d14a58c0f722",
+   "forfeit": null,
+   "log_sha256": "de5961648a2a6c0c4b71d8877c9151cc453fb10dcf01a62773455f5a69d12d6e",
+   "points": [
+    7,
+    4
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AC:- AS:AC AD:- AB:AD 4B:- 4S:4B 3B:- 3C:3B 4C:- 10D:- 4D:4C 6B:- 10C:10D 2S:- 8D:2S+6B 8S:- 8B:8S 2C:- 3S:- 2B:2C 5B:- 10B:- 5S:5B 3D:3S 7B:- 7S:7B 10S:10B 9C:- 9D:9C 9S:- 5C:- 8C:- 5D:5C 2D:- 6C:- 6S:6C 9B:9S 6D:- 7C:- 7D:7C",
+   "d": 4,
+   "final_digest": "6c323e7dcba68942b10d0af8fada0acba772548bff9fb674d9e91da097c9fa2b",
+   "forfeit": null,
+   "log_sha256": "dbf75aca5da2e2301e8e50312929dbb2464059ad96d81f6ba16c2edf326944da",
+   "points": [
+    7,
+    4
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AC:- 6C:- 7C:AC+6C 8B:- AD:- 8C:8B AS:AD 8S:- 3C:- 5C:- 3B:3C 4B:- 9B:4B+5C 5B:- 5D:5B 8D:8S 4S:- 2D:- 6B:2D+4S 9C:- 9S:9C 3S:- 3D:3S AB:- 5S:- 10S:- 10D:10S 6D:AB+5S 6S:- 2B:- 2S:2B 7B:- 7S:7B 10C:- 4C:- 2C:- 10B:10C 9D:- 4D:4C 7D:-",
+   "d": 5,
+   "final_digest": "423b0af4fbe0b81387ad0cca0e77a7d76314adde92cd21c14ab3ed9e406051e7",
+   "forfeit": null,
+   "log_sha256": "abfe9e0dd867f888f7cc7690696f7b2ed2db9a38a1ce07e0d8aa29fb6c8ef484",
+   "points": [
+    9,
+    2
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- 2B:- 3B:AD+2B AB:- AC:AB 3S:- 3D:3S 2C:- 9B:- 2D:2C 2S:- 9C:9B 6S:- 8C:2S+6S 4D:- 4B:4D 10B:- 10C:10B 10D:- 7B:- 3C:- 10S:10D 7C:7B 8B:- 5S:- 5C:5S 6B:- 6D:6B 9S:- 9D:9S 5D:- 8D:8B 4S:- 5B:5D 4C:4S 8S:- 7S:- 6C:- AS:- 7D:7S",
+   "d": 5,
+   "final_digest": "d2da42e0911398710cb620320d2ae4487a9f45bc81643c62a39402138cb2d8fd",
+   "forfeit": null,
+   "log_sha256": "c16fa86adf57cd5bf05e12a06d139a9d12ff2644fa84fa42605661847997e8bf",
+   "points": [
+    3,
+    7
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- 2B:- 3B:AD+2B AB:- AC:AB 3S:- 3D:3S 2C:- 9B:- 2D:2C 2S:- 9C:9B 6S:- 8C:2S+6S 4D:- 4B:4D 10B:- 10C:10B 10D:- 7B:- 3C:- 10S:10D 7C:7B 8B:- 5S:- 5C:5S 6B:- 6D:6B 9S:- 9D:9S 5D:- 8D:8B 4S:- 5B:5D 4C:4S 8S:- 7S:- 6C:- AS:- 7D:7S",
+   "d": 5,
+   "final_digest": "648b833bc2f7dc8c368699bea5596d30278447a1268cd1db327fa849052517e3",
+   "forfeit": null,
+   "log_sha256": "c16fa86adf57cd5bf05e12a06d139a9d12ff2644fa84fa42605661847997e8bf",
+   "points": [
+    7,
+    3
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AC:- 6C:- 7C:AC+6C 8B:- AD:- 8C:8B AS:AD 8S:- 3C:- 5C:- 3B:3C 4B:- 9B:4B+5C 5B:- 5D:5B 8D:8S 4S:- 2D:- 6B:2D+4S 9C:- 9S:9C 3S:- 3D:3S AB:- 5S:- 10S:- 10D:10S 6D:AB+5S 6S:- 2B:- 2S:2B 7B:- 7S:7B 10C:- 4C:- 2C:- 10B:10C 9D:- 4D:4C 7D:-",
+   "d": 5,
+   "final_digest": "0b27dd9e58bfc16973f64f4ebe6e5719acaf9126d9c92397a7b8ded310513099",
+   "forfeit": null,
+   "log_sha256": "abfe9e0dd867f888f7cc7690696f7b2ed2db9a38a1ce07e0d8aa29fb6c8ef484",
+   "points": [
+    2,
+    9
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AC:- 6C:- 7C:AC+6C 8B:- AD:- 8C:8B AS:AD 8S:- 3C:- 5C:- 3B:3C 4B:- 9B:4B+5C 5B:- 5D:5B 8D:8S 4S:- 2D:- 6B:2D+4S 9C:- 9S:9C 3S:- 3D:3S AB:- 5S:- 10S:- 10D:10S 6D:AB+5S 6S:- 2B:- 2S:2B 7B:- 7S:7B 10C:- 4C:- 2C:- 10B:10C 9D:- 4D:4C 7D:-",
+   "d": 5,
+   "final_digest": "57aad11c446ffc995afb498a3207d50bca1d98794137724916be9964a488863b",
+   "forfeit": null,
+   "log_sha256": "abfe9e0dd867f888f7cc7690696f7b2ed2db9a38a1ce07e0d8aa29fb6c8ef484",
+   "points": [
+    9,
+    2
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- 2B:- 3B:AD+2B AB:- AC:AB 3S:- 3D:3S 2C:- 9B:- 2D:2C 2S:- 9C:9B 6S:- 8C:2S+6S 4D:- 4B:4D 10B:- 10C:10B 10D:- 7B:- 3C:- 10S:10D 7C:7B 8B:- 5S:- 5C:5S 6B:- 6D:6B 9S:- 9D:9S 5D:- 8D:8B 4S:- 5B:5D 4C:4S 8S:- 7S:- 6C:- AS:- 7D:7S",
+   "d": 5,
+   "final_digest": "391a7d7734ff46be3e05dc4ff62596baadc41b5514179c29c98d78c63ef8f590",
+   "forfeit": null,
+   "log_sha256": "c16fa86adf57cd5bf05e12a06d139a9d12ff2644fa84fa42605661847997e8bf",
+   "points": [
+    3,
+    7
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- 2B:- 3B:AD+2B AB:- AC:AB 3S:- 3D:3S 2C:- 9B:- 2D:2C 2S:- 9C:9B 6S:- 8C:2S+6S 4D:- 4B:4D 10B:- 10C:10B 10D:- 7B:- 3C:- 10S:10D 7C:7B 8B:- 5S:- 5C:5S 6B:- 6D:6B 9S:- 9D:9S 5D:- 8D:8B 4S:- 5B:5D 4C:4S 8S:- 7S:- 6C:- AS:- 7D:7S",
+   "d": 5,
+   "final_digest": "e25839b8459a79474d6287cd1b279649c8c4d3f73e03de7fe797bdffdaf4dd9c",
+   "forfeit": null,
+   "log_sha256": "c16fa86adf57cd5bf05e12a06d139a9d12ff2644fa84fa42605661847997e8bf",
+   "points": [
+    7,
+    3
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AC:- 6C:- 7C:AC+6C 8B:- AD:- 8C:8B AS:AD 8S:- 3C:- 5C:- 3B:3C 4B:- 9B:4B+5C 5B:- 5D:5B 8D:8S 4S:- 2D:- 6B:2D+4S 9C:- 9S:9C 3S:- 3D:3S AB:- 5S:- 10S:- 10D:10S 6D:AB+5S 6S:- 2B:- 2S:2B 7B:- 7S:7B 10C:- 4C:- 2C:- 10B:10C 9D:- 4D:4C 7D:-",
+   "d": 5,
+   "final_digest": "d4b27b69db7c5cd379ffc188deeb5b73cc9f51ef5baea77e2ba6d24389414693",
+   "forfeit": null,
+   "log_sha256": "abfe9e0dd867f888f7cc7690696f7b2ed2db9a38a1ce07e0d8aa29fb6c8ef484",
+   "points": [
+    2,
+    9
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AB:- AD:AB AC:- 2S:- 3C:AC+2S 4D:- 3B:- 3D:3B 4S:4D 5C:- 5B:5C 8B:- 8D:8B 8S:- 6S:- 10B:- 10D:10B 5S:- 6D:6S 4B:- 9B:4B+5S 3S:- 7C:- 2B:- 9C:2B+7C 10S:- 10C:10S 2D:- 8C:8S 2C:2D 7S:- 4C:- 6B:- 7B:7S 7D:3S+4C AS:- 6C:6B 9D:- 5D:- 9S:9D",
+   "d": 6,
+   "final_digest": "f15228eeb691064d24ced1fef8e88b339e2addaa34606d3ae359ea080171f439",
+   "forfeit": null,
+   "log_sha256": "3b305a08f189a8afbf6bced019d0bc4ea5b970269ba6355d787fed09cf2bc961",
+   "points": [
+    7,
+    1
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "10D:- 10S:10D 5B:- AS:- 6B:AS+5B 2C:- AC:- 3D:AC+2C 3C:- 3S:3C 6D:- 2B:- 8C:2B+6D AD:- 3B:- 4B:AD+3B 4S:- 4D:4S 5D:- 2S:- 8D:- 7B:2S+5D 6S:- 8B:8D 6C:6S 5C:- 10C:- 10B:10C 9C:- 9D:9C 7D:- 2D:- 9B:2D+7D 5S:5C 7S:- 4C:- AB:- 8S:AB+7S 7C:- 9S:-",
+   "d": 6,
+   "final_digest": "8894f2639e9b2ecf36dbff592085a090f3ff45bc48a122e817f9d164b09f3c1e",
+   "forfeit": null,
+   "log_sha256": "cd89dccefd22a2b226850029d6aacf59a9145fea09ec19e0f241ac8e86b00026",
+   "points": [
+    4,
+    9
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "10D:- 10S:10D 5B:- AS:- 6B:AS+5B 2C:- AC:- 3D:AC+2C 3C:- 3S:3C 6D:- 2B:- 8C:2B+6D AD:- 3B:- 4B:AD+3B 4S:- 4D:4S 5D:- 2S:- 8D:- 7B:2S+5D 6S:- 8B:8D 6C:6S 5C:- 10C:- 10B:10C 9C:- 9D:9C 7D:- 2D:- 9B:2D+7D 5S:5C 7S:- 4C:- AB:- 8S:AB+7S 7C:- 9S:-",
+   "d": 6,
+   "final_digest": "96644263cdbee3efc517ebebf92b331c0ab461853a75664398571c126d18e107",
+   "forfeit": null,
+   "log_sha256": "cd89dccefd22a2b226850029d6aacf59a9145fea09ec19e0f241ac8e86b00026",
+   "points": [
+    9,
+    4
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AB:- AD:AB AC:- 2S:- 3C:AC+2S 4D:- 3B:- 3D:3B 4S:4D 5C:- 5B:5C 8B:- 8D:8B 8S:- 6S:- 10B:- 10D:10B 5S:- 6D:6S 4B:- 9B:4B+5S 3S:- 7C:- 2B:- 9C:2B+7C 10S:- 10C:10S 2D:- 8C:8S 2C:2D 7S:- 4C:- 6B:- 7B:7S 7D:3S+4C AS:- 6C:6B 9D:- 5D:- 9S:9D",
+   "d": 6,
+   "final_digest": "08acf8f81f9116aac7deb19c99ee1fba62b4b780072322f28e30662fedbb396d",
+   "forfeit": null,
+   "log_sha256": "3b305a08f189a8afbf6bced019d0bc4ea5b970269ba6355d787fed09cf2bc961",
+   "points": [
+    1,
+    7
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AB:- AD:AB AC:- 2S:- 3C:AC+2S 4D:- 3B:- 3D:3B 4S:4D 5C:- 5B:5C 8B:- 8D:8B 8S:- 6S:- 10B:- 10D:10B 5S:- 6D:6S 4B:- 9B:4B+5S 3S:- 7C:- 2B:- 9C:2B+7C 10S:- 10C:10S 2D:- 8C:8S 2C:2D 7S:- 4C:- 6B:- 7B:7S 7D:3S+4C AS:- 6C:6B 9D:- 5D:- 9S:9D",
+   "d": 6,
+   "final_digest": "bc2480744ecfbe59c197752f2e90660ec0f89889743f696801243ab99703d054",
+   "forfeit": null,
+   "log_sha256": "3b305a08f189a8afbf6bced019d0bc4ea5b970269ba6355d787fed09cf2bc961",
+   "points": [
+    7,
+    1
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "10D:- 10S:10D 5B:- AS:- 6B:AS+5B 2C:- AC:- 3D:AC+2C 3C:- 3S:3C 6D:- 2B:- 8C:2B+6D AD:- 3B:- 4B:AD+3B 4S:- 4D:4S 5D:- 2S:- 8D:- 7B:2S+5D 6S:- 8B:8D 6C:6S 5C:- 10C:- 10B:10C 9C:- 9D:9C 7D:- 2D:- 9B:2D+7D 5S:5C 7S:- 4C:- AB:- 8S:AB+7S 7C:- 9S:-",
+   "d": 6,
+   "final_digest": "24165c9c19cba3675def37c9010f879af61510b23e0acd80b80f1f033dec6a9d",
+   "forfeit": null,
+   "log_sha256": "cd89dccefd22a2b226850029d6aacf59a9145fea09ec19e0f241ac8e86b00026",
+   "points": [
+    4,
+    9
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "10D:- 10S:10D 5B:- AS:- 6B:AS+5B 2C:- AC:- 3D:AC+2C 3C:- 3S:3C 6D:- 2B:- 8C:2B+6D AD:- 3B:- 4B:AD+3B 4S:- 4D:4S 5D:- 2S:- 8D:- 7B:2S+5D 6S:- 8B:8D 6C:6S 5C:- 10C:- 10B:10C 9C:- 9D:9C 7D:- 2D:- 9B:2D+7D 5S:5C 7S:- 4C:- AB:- 8S:AB+7S 7C:- 9S:-",
+   "d": 6,
+   "final_digest": "7705c9855c320d704f83e7054c1e4d3e17d1be8fbb61f8f36791c13e77f7cefa",
+   "forfeit": null,
+   "log_sha256": "cd89dccefd22a2b226850029d6aacf59a9145fea09ec19e0f241ac8e86b00026",
+   "points": [
+    9,
+    4
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AB:- AD:AB AC:- 2S:- 3C:AC+2S 4D:- 3B:- 3D:3B 4S:4D 5C:- 5B:5C 8B:- 8D:8B 8S:- 6S:- 10B:- 10D:10B 5S:- 6D:6S 4B:- 9B:4B+5S 3S:- 7C:- 2B:- 9C:2B+7C 10S:- 10C:10S 2D:- 8C:8S 2C:2D 7S:- 4C:- 6B:- 7B:7S 7D:3S+4C AS:- 6C:6B 9D:- 5D:- 9S:9D",
+   "d": 6,
+   "final_digest": "48a1860159f76f409b972ec0ef814763fde13d444aea0192c7bcd2635335fa86",
+   "forfeit": null,
+   "log_sha256": "3b305a08f189a8afbf6bced019d0bc4ea5b970269ba6355d787fed09cf2bc961",
+   "points": [
+    1,
+    7
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2C:- 10D:- 2D:2C 8S:- 10S:10D 8D:8S AB:- AS:AB AD:- AC:AD 2B:- 4D:- 6B:2B+4D 10B:- 2S:- 3D:- 5D:2S+3D 5C:- 5S:5C 8B:- 3S:- 3B:3S 3C:- 8C:8B 5B:- 4B:- 7D:3C+4B 6C:- 7C:- 7B:7C 4S:- 6S:6C 9D:4S+5B 6D:- 7S:- 9S:- 9C:9S 4C:- 9B:- 10C:10B",
+   "d": 7,
+   "final_digest": "88f5b3b956616371ac73ed08d421f472ebc47e7afb96c57c61638fe3131a0395",
+   "forfeit": null,
+   "log_sha256": "e9abb7c6382a4972b08c4ecbc266b807723b6af7255112ce5ae96bbf7c7602df",
+   "points": [
+    3,
+    4
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- AC:AD 3C:- 3D:3C 9C:- 3B:- 2S:- 9S:9C 5B:2S+3B 4B:- 4S:4B AS:- 5D:- 6D:AS+5D AB:- 6C:- 6B:6C 4C:- 5S:AB+4C 6S:- 2C:- 8D:2C+6S 2D:- 4D:- 10S:- 10B:10S 2B:2D 8B:- 7C:- 7B:7C 7S:- 8C:8B 3S:- 10D:3S+7S 9B:- 8S:- 9D:9B 5C:- 7D:- 10C:-",
+   "d": 7,
+   "final_digest": "350e57a49913d5549d33a042aa8bed2b6a4dbed4b77bb9e45c0e61cc0a1cc1a5",
+   "forfeit": null,
+   "log_sha256": "af0c8068334f058b658ca223546225e3ef6b943bc6ac246cb0f4e214816915ae",
+   "points": [
+    4,
+    7
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- AC:AD 3C:- 3D:3C 9C:- 3B:- 2S:- 9S:9C 5B:2S+3B 4B:- 4S:4B AS:- 5D:- 6D:AS+5D AB:- 6C:- 6B:6C 4C:- 5S:AB+4C 6S:- 2C:- 8D:2C+6S 2D:- 4D:- 10S:- 10B:10S 2B:2D 8B:- 7C:- 7B:7C 7S:- 8C:8B 3S:- 10D:3S+7S 9B:- 8S:- 9D:9B 5C:- 7D:- 10C:-",
+   "d": 7,
+   "final_digest": "ef5b3018941352126fe462c040d7f8377c1d85c6c5ae31fb8ae6d5542083132a",
+   "forfeit": null,
+   "log_sha256": "af0c8068334f058b658ca223546225e3ef6b943bc6ac246cb0f4e214816915ae",
+   "points": [
+    7,
+    4
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2C:- 10D:- 2D:2C 8S:- 10S:10D 8D:8S AB:- AS:AB AD:- AC:AD 2B:- 4D:- 6B:2B+4D 10B:- 2S:- 3D:- 5D:2S+3D 5C:- 5S:5C 8B:- 3S:- 3B:3S 3C:- 8C:8B 5B:- 4B:- 7D:3C+4B 6C:- 7C:- 7B:7C 4S:- 6S:6C 9D:4S+5B 6D:- 7S:- 9S:- 9C:9S 4C:- 9B:- 10C:10B",
+   "d": 7,
+   "final_digest": "95bf39fb42e5bf24ee7beb3ab46a2c2d07122bea9aa0b814b1f71c7a18eee707",
+   "forfeit": null,
+   "log_sha256": "e9abb7c6382a4972b08c4ecbc266b807723b6af7255112ce5ae96bbf7c7602df",
+   "points": [
+    4,
+    3
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2C:- 10D:- 2D:2C 8S:- 10S:10D 8D:8S AB:- AS:AB AD:- AC:AD 2B:- 4D:- 6B:2B+4D 10B:- 2S:- 3D:- 5D:2S+3D 5C:- 5S:5C 8B:- 3S:- 3B:3S 3C:- 8C:8B 5B:- 4B:- 7D:3C+4B 6C:- 7C:- 7B:7C 4S:- 6S:6C 9D:4S+5B 6D:- 7S:- 9S:- 9C:9S 4C:- 9B:- 10C:10B",
+   "d": 7,
+   "final_digest": "ecea822db82b724ad0fab61ca5b3a83a31cfa7fc0df8e6741952efc71fb1eec6",
+   "forfeit": null,
+   "log_sha256": "e9abb7c6382a4972b08c4ecbc266b807723b6af7255112ce5ae96bbf7c7602df",
+   "points": [
+    3,
+    4
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- AC:AD 3C:- 3D:3C 9C:- 3B:- 2S:- 9S:9C 5B:2S+3B 4B:- 4S:4B AS:- 5D:- 6D:AS+5D AB:- 6C:- 6B:6C 4C:- 5S:AB+4C 6S:- 2C:- 8D:2C+6S 2D:- 4D:- 10S:- 10B:10S 2B:2D 8B:- 7C:- 7B:7C 7S:- 8C:8B 3S:- 10D:3S+7S 9B:- 8S:- 9D:9B 5C:- 7D:- 10C:-",
+   "d": 7,
+   "final_digest": "79d641d7b615678434ab6ac084583201420f7ff847a8102f54e9a6bf0118462d",
+   "forfeit": null,
+   "log_sha256": "af0c8068334f058b658ca223546225e3ef6b943bc6ac246cb0f4e214816915ae",
+   "points": [
+    4,
+    7
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- AC:AD 3C:- 3D:3C 9C:- 3B:- 2S:- 9S:9C 5B:2S+3B 4B:- 4S:4B AS:- 5D:- 6D:AS+5D AB:- 6C:- 6B:6C 4C:- 5S:AB+4C 6S:- 2C:- 8D:2C+6S 2D:- 4D:- 10S:- 10B:10S 2B:2D 8B:- 7C:- 7B:7C 7S:- 8C:8B 3S:- 10D:3S+7S 9B:- 8S:- 9D:9B 5C:- 7D:- 10C:-",
+   "d": 7,
+   "final_digest": "a7825c491082b01799dca09ea26e684b00fd80c719f551bdfb81bdeeb83bde0f",
+   "forfeit": null,
+   "log_sha256": "af0c8068334f058b658ca223546225e3ef6b943bc6ac246cb0f4e214816915ae",
+   "points": [
+    7,
+    4
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2C:- 10D:- 2D:2C 8S:- 10S:10D 8D:8S AB:- AS:AB AD:- AC:AD 2B:- 4D:- 6B:2B+4D 10B:- 2S:- 3D:- 5D:2S+3D 5C:- 5S:5C 8B:- 3S:- 3B:3S 3C:- 8C:8B 5B:- 4B:- 7D:3C+4B 6C:- 7C:- 7B:7C 4S:- 6S:6C 9D:4S+5B 6D:- 7S:- 9S:- 9C:9S 4C:- 9B:- 10C:10B",
+   "d": 7,
+   "final_digest": "df208de2c425a2b3957c0d095ab96d7000a0377a8d41805b7e60b39bc7828728",
+   "forfeit": null,
+   "log_sha256": "e9abb7c6382a4972b08c4ecbc266b807723b6af7255112ce5ae96bbf7c7602df",
+   "points": [
+    4,
+    3
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2C:- 2S:2C AB:- AD:AB 3B:- 8S:- 3D:3B 8C:8S 3S:- 8B:- 2B:- 3C:3S 8D:8B 4D:- 4C:4D 6C:- 6D:6C AC:- 2D:2B AS:AC 5B:- 5S:5B 4B:- 9C:- 5C:- 9S:9C 7C:- 5D:5C 7D:7C 4S:4B 10B:- 6S:- 6B:6S 7S:- 10D:10B 9B:- 7B:7S 10C:- 10S:10C 9D:9B",
+   "d": 8,
+   "final_digest": "dd8b865be0922bcbbb83ab3657b4540e03c4bc76be254c5d31cbcb1809064d21",
+   "forfeit": null,
+   "log_sha256": "b7bbeda8be8a1820ffa21f6d48ad12d08ce1f3532ab1c41424d0c50775050e03",
+   "points": [
+    3,
+    6
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "5B:- 5S:5B 2B:- AS:- 3B:AS+2B AC:- AB:AC AD:- 7D:- 8B:AD+7D 10D:- 3C:- 8D:- 10C:10D 3D:3C 8C:8D 6B:- 2S:- 2D:2S 6C:6B 5C:- 4S:- 10S:- 9D:4S+5C 2C:- 7S:- 7C:7S 6S:- 3S:- 8S:2C+6S 10B:10S 9B:- 6D:- 9S:9B 4B:- 9C:3S+6D 7B:- 4D:4B 4C:- 5D:-",
+   "d": 8,
+   "final_digest": "8a12aa023adabf0da5c5271f42fa1c9dab9eed6daf0ab4313bc3f7577880f155",
+   "forfeit": null,
+   "log_sha256": "943728fe63bc0e6252303ed8a048f409da1bbb75fc5524fda084583112289aa5",
+   "points": [
+    2,
+    8
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "5B:- 5S:5B 2B:- AS:- 3B:AS+2B AC:- AB:AC AD:- 7D:- 8B:AD+7D 10D:- 3C:- 8D:- 10C:10D 3D:3C 8C:8D 6B:- 2S:- 2D:2S 6C:6B 5C:- 4S:- 10S:- 9D:4S+5C 2C:- 7S:- 7C:7S 6S:- 3S:- 8S:2C+6S 10B:10S 9B:- 6D:- 9S:9B 4B:- 9C:3S+6D 7B:- 4D:4B 4C:- 5D:-",
+   "d": 8,
+   "final_digest": "e947812c772873e91b62d2e49b40f1afecf5acc3607a9ea448da553957b36fb9",
+   "forfeit": null,
+   "log_sha256": "943728fe63bc0e6252303ed8a048f409da1bbb75fc5524fda084583112289aa5",
+   "points": [
+    8,
+    2
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2C:- 2S:2C AB:- AD:AB 3B:- 8S:- 3D:3B 8C:8S 3S:- 8B:- 2B:- 3C:3S 8D:8B 4D:- 4C:4D 6C:- 6D:6C AC:- 2D:2B AS:AC 5B:- 5S:5B 4B:- 9C:- 5C:- 9S:9C 7C:- 5D:5C 7D:7C 4S:4B 10B:- 6S:- 6B:6S 7S:- 10D:10B 9B:- 7B:7S 10C:- 10S:10C 9D:9B",
+   "d": 8,
+   "final_digest": "dbb127cbd605c4acdc8ea848974c27fc16a340f341073a72d2a7423c68858164",
+   "forfeit": null,
+   "log_sha256": "b7bbeda8be8a1820ffa21f6d48ad12d08ce1f3532ab1c41424d0c50775050e03",
+   "points": [
+    6,
+    3
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2C:- 2S:2C AB:- AD:AB 3B:- 8S:- 3D:3B 8C:8S 3S:- 8B:- 2B:- 3C:3S 8D:8B 4D:- 4C:4D 6C:- 6D:6C AC:- 2D:2B AS:AC 5B:- 5S:5B 4B:- 9C:- 5C:- 9S:9C 7C:- 5D:5C 7D:7C 4S:4B 10B:- 6S:- 6B:6S 7S:- 10D:10B 9B:- 7B:7S 10C:- 10S:10C 9D:9B",
+   "d": 8,
+   "final_digest": "b1d350b64301cf0ad939576cc5bea326eb2a82f804ff407ebd4550f007b15409",
+   "forfeit": null,
+   "log_sha256": "b7bbeda8be8a1820ffa21f6d48ad12d08ce1f3532ab1c41424d0c50775050e03",
+   "points": [
+    3,
+    6
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "5B:- 5S:5B 2B:- AS:- 3B:AS+2B AC:- AB:AC AD:- 7D:- 8B:AD+7D 10D:- 3C:- 8D:- 10C:10D 3D:3C 8C:8D 6B:- 2S:- 2D:2S 6C:6B 5C:- 4S:- 10S:- 9D:4S+5C 2C:- 7S:- 7C:7S 6S:- 3S:- 8S:2C+6S 10B:10S 9B:- 6D:- 9S:9B 4B:- 9C:3S+6D 7B:- 4D:4B 4C:- 5D:-",
+   "d": 8,
+   "final_digest": "cfc970890c26a63bcb37ab290cfe19a500238edd15e455b2d12a97ca8412be07",
+   "forfeit": null,
+   "log_sha256": "943728fe63bc0e6252303ed8a048f409da1bbb75fc5524fda084583112289aa5",
+   "points": [
+    2,
+    8
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "5B:- 5S:5B 2B:- AS:- 3B:AS+2B AC:- AB:AC AD:- 7D:- 8B:AD+7D 10D:- 3C:- 8D:- 10C:10D 3D:3C 8C:8D 6B:- 2S:- 2D:2S 6C:6B 5C:- 4S:- 10S:- 9D:4S+5C 2C:- 7S:- 7C:7S 6S:- 3S:- 8S:2C+6S 10B:10S 9B:- 6D:- 9S:9B 4B:- 9C:3S+6D 7B:- 4D:4B 4C:- 5D:-",
+   "d": 8,
+   "final_digest": "1a78ac119925ee0794a16bc3f1a1b89957ab2da79461dcc4d1df3b61ef295f6b",
+   "forfeit": null,
+   "log_sha256": "943728fe63bc0e6252303ed8a048f409da1bbb75fc5524fda084583112289aa5",
+   "points": [
+    8,
+    2
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2C:- 2S:2C AB:- AD:AB 3B:- 8S:- 3D:3B 8C:8S 3S:- 8B:- 2B:- 3C:3S 8D:8B 4D:- 4C:4D 6C:- 6D:6C AC:- 2D:2B AS:AC 5B:- 5S:5B 4B:- 9C:- 5C:- 9S:9C 7C:- 5D:5C 7D:7C 4S:4B 10B:- 6S:- 6B:6S 7S:- 10D:10B 9B:- 7B:7S 10C:- 10S:10C 9D:9B",
+   "d": 8,
+   "final_digest": "20086a79e781e0bb3053b4c838c2c713f48754f36b16f18f863ea3498f549b56",
+   "forfeit": null,
+   "log_sha256": "b7bbeda8be8a1820ffa21f6d48ad12d08ce1f3532ab1c41424d0c50775050e03",
+   "points": [
+    6,
+    3
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2C:- 5B:- 7D:2C+5B 2S:- 2D:2S 8S:- 8B:8S 2B:- AD:- AS:AD AB:- 6S:- 9B:AB+2B+6S 8D:- AC:- 8C:8D 3B:- 4C:AC+3B 3S:- 6B:- 3D:3S 7B:- 5C:- 5S:5C 6C:6B 5D:- 9C:- 7S:7B 3C:- 9D:9C 9S:- 4S:- 4D:4S 10C:- 10B:10C 10D:- 4B:- 6D:- 10S:10D 7C:3C+4B",
+   "d": 9,
+   "final_digest": "4abb25055f26f543cf58b0afeb2cb74e7fc91a1b906cc728422f0c44df2111f7",
+   "forfeit": null,
+   "log_sha256": "2165aa16b6bd1a4fcfb51ef5b46aff0d0f14517d48f40f0158cb3a0d93106ee3",
+   "points": [
+    6,
+    2
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- AS:AD 8B:- 8C:8B 3C:- 4C:- 7D:3C+4C 2B:- 2C:2B 5B:- 5C:5B 2S:- 2D:2S 7B:- 10S:- 7C:7B 4B:- 10C:10S 10B:- 10D:10B 4D:4B 8S:- AC:- 4S:- 9B:AC+8S 5D:- 9S:4S+5D 5S:- 6C:- 6D:6C AB:- 6S:AB+5S 3D:- 8D:- 3S:3D 6B:- 3B:- 9D:3B+6B 9C:- 7S:-",
+   "d": 9,
+   "final_digest": "62d3f0d03b288153892c73a33dceddf801ff5f859fe074517c39249e3173710e",
+   "forfeit": null,
+   "log_sha256": "0023da1c689f6ce89f11867209d79757515bd24385ab425348c0e5e4bd951940",
+   "points": [
+    7,
+    5
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- AS:AD 8B:- 8C:8B 3C:- 4C:- 7D:3C+4C 2B:- 2C:2B 5B:- 5C:5B 2S:- 2D:2S 7B:- 10S:- 7C:7B 4B:- 10C:10S 10B:- 10D:10B 4D:4B 8S:- AC:- 4S:- 9B:AC+8S 5D:- 9S:4S+5D 5S:- 6C:- 6D:6C AB:- 6S:AB+5S 3D:- 8D:- 3S:3D 6B:- 3B:- 9D:3B+6B 9C:- 7S:-",
+   "d": 9,
+   "final_digest": "32aae657e9fc0963f7c673470cc89b0f36211427affdf7c9932606e3b8cc9354",
+   "forfeit": null,
+   "log_sha256": "0023da1c689f6ce89f11867209d79757515bd24385ab425348c0e5e4bd951940",
+   "points": [
+    5,
+    7
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2C:- 5B:- 7D:2C+5B 2S:- 2D:2S 8S:- 8B:8S 2B:- AD:- AS:AD AB:- 6S:- 9B:AB+2B+6S 8D:- AC:- 8C:8D 3B:- 4C:AC+3B 3S:- 6B:- 3D:3S 7B:- 5C:- 5S:5C 6C:6B 5D:- 9C:- 7S:7B 3C:- 9D:9C 9S:- 4S:- 4D:4S 10C:- 10B:10C 10D:- 4B:- 6D:- 10S:10D 7C:3C+4B",
+   "d": 9,
+   "final_digest": "2be7625a937bfc2237b930055cdb00a7151e260359dc96aecc250eee1144f825",
+   "forfeit": null,
+   "log_sha256": "2165aa16b6bd1a4fcfb51ef5b46aff0d0f14517d48f40f0158cb3a0d93106ee3",
+   "points": [
+    2,
+    6
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2C:- 5B:- 7D:2C+5B 2S:- 2D:2S 8S:- 8B:8S 2B:- AD:- AS:AD AB:- 6S:- 9B:AB+2B+6S 8D:- AC:- 8C:8D 3B:- 4C:AC+3B 3S:- 6B:- 3D:3S 7B:- 5C:- 5S:5C 6C:6B 5D:- 9C:- 7S:7B 3C:- 9D:9C 9S:- 4S:- 4D:4S 10C:- 10B:10C 10D:- 4B:- 6D:- 10S:10D 7C:3C+4B",
+   "d": 9,
+   "final_digest": "73a0842d0b89495e00fa2cd1d57866c7c17d6cb66e0fefff65959d027e82446c",
+   "forfeit": null,
+   "log_sha256": "2165aa16b6bd1a4fcfb51ef5b46aff0d0f14517d48f40f0158cb3a0d93106ee3",
+   "points": [
+    6,
+    2
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- AS:AD 8B:- 8C:8B 3C:- 4C:- 7D:3C+4C 2B:- 2C:2B 5B:- 5C:5B 2S:- 2D:2S 7B:- 10S:- 7C:7B 4B:- 10C:10S 10B:- 10D:10B 4D:4B 8S:- AC:- 4S:- 9B:AC+8S 5D:- 9S:4S+5D 5S:- 6C:- 6D:6C AB:- 6S:AB+5S 3D:- 8D:- 3S:3D 6B:- 3B:- 9D:3B+6B 9C:- 7S:-",
+   "d": 9,
+   "final_digest": "8a0f02af6021c27ffe544518b6816c742f0111635b5d92c899479b6a8ab6499a",
+   "forfeit": null,
+   "log_sha256": "0023da1c689f6ce89f11867209d79757515bd24385ab425348c0e5e4bd951940",
+   "points": [
+    7,
+    5
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- AS:AD 8B:- 8C:8B 3C:- 4C:- 7D:3C+4C 2B:- 2C:2B 5B:- 5C:5B 2S:- 2D:2S 7B:- 10S:- 7C:7B 4B:- 10C:10S 10B:- 10D:10B 4D:4B 8S:- AC:- 4S:- 9B:AC+8S 5D:- 9S:4S+5D 5S:- 6C:- 6D:6C AB:- 6S:AB+5S 3D:- 8D:- 3S:3D 6B:- 3B:- 9D:3B+6B 9C:- 7S:-",
+   "d": 9,
+   "final_digest": "cd57e92be2aa481d88406edf971efceb093fccc52af9d78d6f20b302674c73c8",
+   "forfeit": null,
+   "log_sha256": "0023da1c689f6ce89f11867209d79757515bd24385ab425348c0e5e4bd951940",
+   "points": [
+    5,
+    7
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2C:- 5B:- 7D:2C+5B 2S:- 2D:2S 8S:- 8B:8S 2B:- AD:- AS:AD AB:- 6S:- 9B:AB+2B+6S 8D:- AC:- 8C:8D 3B:- 4C:AC+3B 3S:- 6B:- 3D:3S 7B:- 5C:- 5S:5C 6C:6B 5D:- 9C:- 7S:7B 3C:- 9D:9C 9S:- 4S:- 4D:4S 10C:- 10B:10C 10D:- 4B:- 6D:- 10S:10D 7C:3C+4B",
+   "d": 9,
+   "final_digest": "6f4fd33906c3e1d5978d8cdd36abbf0d4de7cfd918f6ebb5996d2d57ecaa4dcd",
+   "forfeit": null,
+   "log_sha256": "2165aa16b6bd1a4fcfb51ef5b46aff0d0f14517d48f40f0158cb3a0d93106ee3",
+   "points": [
+    2,
+    6
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AB:- 5C:- AD:AB 5B:5C 3S:- 3B:3S AC:- AS:AC 4C:- 6B:- 4D:4C 6C:6B 6S:- 2S:- 8D:2S+6S 9C:- 7C:- 8S:- 7B:7C 4B:- 8C:8S 5S:- 2B:- 4S:4B 7D:2B+5S 9S:9C 2C:- 2D:2C 10S:- 10D:10S 3D:- 3C:3D 5D:- 9D:- 7S:- 9B:9D 6D:- 10C:- 8B:- 10B:10C",
+   "d": 10,
+   "final_digest": "338a5f2a04b348d6deb470cdc6bb36d3fc6a8165e770212a23862a6e659cd24b",
+   "forfeit": null,
+   "log_sha256": "a256e40b28e60b452adde05c51af7237baea9ab9e78065a89631e86fb846afe8",
+   "points": [
+    3,
+    10
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "6D:- 6B:6D 8B:- AS:- AB:AS 8S:8B AD:- 3C:- 8C:- 9D:AD+8C 8D:- 2D:- 10S:2D+8D 3B:3C 2B:- 4B:- 6S:2B+4B 2S:- 2C:2S 4S:- 4C:4S 5C:- 7B:- 5B:5C 7C:7B 5S:- AC:- 6C:AC+5S 3S:- 9S:- 3D:3S 9B:9S 5D:- 10C:- 7S:- 10B:10C 7D:7S 10D:- 4D:- 9C:4D+5D",
+   "d": 10,
+   "final_digest": "4ac71a0681e510dc2301b4d0078405b263705bcf0d0bbab0ed4c82cf9216a1c0",
+   "forfeit": null,
+   "log_sha256": "42367c55c3f95975b89aa38aac877c0f7c07e3bdacedc36cbb8fdf2949a78509",
+   "points": [
+    6,
+    7
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "6D:- 6B:6D 8B:- AS:- AB:AS 8S:8B AD:- 3C:- 8C:- 9D:AD+8C 8D:- 2D:- 10S:2D+8D 3B:3C 2B:- 4B:- 6S:2B+4B 2S:- 2C:2S 4S:- 4C:4S 5C:- 7B:- 5B:5C 7C:7B 5S:- AC:- 6C:AC+5S 3S:- 9S:- 3D:3S 9B:9S 5D:- 10C:- 7S:- 10B:10C 7D:7S 10D:- 4D:- 9C:4D+5D",
+   "d": 10,
+   "final_digest": "c4adb1d0ee1b00d912fe68a8ee69d9c53757afe1baf8c7313060e32a884535a9",
+   "forfeit": null,
+   "log_sha256": "42367c55c3f95975b89aa38aac877c0f7c07e3bdacedc36cbb8fdf2949a78509",
+   "points": [
+    7,
+    6
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AB:- 5C:- AD:AB 5B:5C 3S:- 3B:3S AC:- AS:AC 4C:- 6B:- 4D:4C 6C:6B 6S:- 2S:- 8D:2S+6S 9C:- 7C:- 8S:- 7B:7C 4B:- 8C:8S 5S:- 2B:- 4S:4B 7D:2B+5S 9S:9C 2C:- 2D:2C 10S:- 10D:10S 3D:- 3C:3D 5D:- 9D:- 7S:- 9B:9D 6D:- 10C:- 8B:- 10B:10C",
+   "d": 10,
+   "final_digest": "8c5e9b25f6b891896c4e2f255d11f2dccb27baa49fe4f54c8538dfc5e1a33131",
+   "forfeit": null,
+   "log_sha256": "a256e40b28e60b452adde05c51af7237baea9ab9e78065a89631e86fb846afe8",
+   "points": [
+    10,
+    3
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AB:- 5C:- AD:AB 5B:5C 3S:- 3B:3S AC:- AS:AC 4C:- 6B:- 4D:4C 6C:6B 6S:- 2S:- 8D:2S+6S 9C:- 7C:- 8S:- 7B:7C 4B:- 8C:8S 5S:- 2B:- 4S:4B 7D:2B+5S 9S:9C 2C:- 2D:2C 10S:- 10D:10S 3D:- 3C:3D 5D:- 9D:- 7S:- 9B:9D 6D:- 10C:- 8B:- 10B:10C",
+   "d": 10,
+   "final_digest": "209a58b1e1acc3d9eff599a3be138b418f93312bc697901799164cc2276a74b1",
+   "forfeit": null,
+   "log_sha256": "a256e40b28e60b452adde05c51af7237baea9ab9e78065a89631e86fb846afe8",
+   "points": [
+    3,
+    10
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "6D:- 6B:6D 8B:- AS:- AB:AS 8S:8B AD:- 3C:- 8C:- 9D:AD+8C 8D:- 2D:- 10S:2D+8D 3B:3C 2B:- 4B:- 6S:2B+4B 2S:- 2C:2S 4S:- 4C:4S 5C:- 7B:- 5B:5C 7C:7B 5S:- AC:- 6C:AC+5S 3S:- 9S:- 3D:3S 9B:9S 5D:- 10C:- 7S:- 10B:10C 7D:7S 10D:- 4D:- 9C:4D+5D",
+   "d": 10,
+   "final_digest": "4f1f689fc054d29dedc40143c59596060a67601c540123bccbab521d91641e82",
+   "forfeit": null,
+   "log_sha256": "42367c55c3f95975b89aa38aac877c0f7c07e3bdacedc36cbb8fdf2949a78509",
+   "points": [
+    6,
+    7
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "6D:- 6B:6D 8B:- AS:- AB:AS 8S:8B AD:- 3C:- 8C:- 9D:AD+8C 8D:- 2D:- 10S:2D+8D 3B:3C 2B:- 4B:- 6S:2B+4B 2S:- 2C:2S 4S:- 4C:4S 5C:- 7B:- 5B:5C 7C:7B 5S:- AC:- 6C:AC+5S 3S:- 9S:- 3D:3S 9B:9S 5D:- 10C:- 7S:- 10B:10C 7D:7S 10D:- 4D:- 9C:4D+5D",
+   "d": 10,
+   "final_digest": "f9934361485cd27a151c752aee608fdfabb8411607c9f036445c1abd3b6337b9",
+   "forfeit": null,
+   "log_sha256": "42367c55c3f95975b89aa38aac877c0f7c07e3bdacedc36cbb8fdf2949a78509",
+   "points": [
+    7,
+    6
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AB:- 5C:- AD:AB 5B:5C 3S:- 3B:3S AC:- AS:AC 4C:- 6B:- 4D:4C 6C:6B 6S:- 2S:- 8D:2S+6S 9C:- 7C:- 8S:- 7B:7C 4B:- 8C:8S 5S:- 2B:- 4S:4B 7D:2B+5S 9S:9C 2C:- 2D:2C 10S:- 10D:10S 3D:- 3C:3D 5D:- 9D:- 7S:- 9B:9D 6D:- 10C:- 8B:- 10B:10C",
+   "d": 10,
+   "final_digest": "af8161c990a8db84adcf020ddc6af2240a56992780ffecabb79407770a8368dd",
+   "forfeit": null,
+   "log_sha256": "a256e40b28e60b452adde05c51af7237baea9ab9e78065a89631e86fb846afe8",
+   "points": [
+    10,
+    3
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AB:- 2S:- AC:AB 2D:2S AD:- 6B:- 7D:AD+6B 3C:- 3D:3C 8C:- 8D:8C 6S:- 6D:6S 10S:- 10B:10S 3S:- 5B:- 3B:3S 5D:5B 2C:- 7B:- 9D:2C+7B AS:- 8B:- 9C:AS+8B 9S:- 9B:9S 5S:- 7C:- 4C:- 4D:4C 5C:5S 7S:7C 10C:- 4S:- 4B:4S 10D:10C 2B:- 6C:- 8S:2B+6C",
+   "d": 11,
+   "final_digest": "671530873dbe0f36c5c20c5e55f6fe680a7eb8f821e325be5b4692c3f60d2fd3",
+   "forfeit": null,
+   "log_sha256": "c6180573219e74c87e10f146c74bdcb401842b1cb73d5a1faacf627980b67ab7",
+   "points": [
+    14,
+    2
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- 2B:- AC:AD 2D:2B 10D:- 10C:10D 8D:- 8S:8D 5B:- 2S:- 7D:2S+5B 2C:- 6D:- 8C:2C+6D 4D:- 4B:4D 3D:- 3B:3D 6C:- 6S:6C 7S:- 4C:- 4S:4C 3C:- 7C:7S 6B:- 9B:3C+6B 3S:- 9C:- 9D:9C 10B:- 5C:- AB:- 9S:AB+3S+5C 5D:- 5S:5D 7B:- 10S:10B AS:- 8B:AS+7B",
+   "d": 11,
+   "final_digest": "7e6f4af27d16d646b78a65ee98d94a70a199036dfe9abeb04d0065e6a3372e82",
+   "forfeit": null,
+   "log_sha256": "019ab98d081ccd56d0cb37755debfbadc0f72262fb9f59f6ee3f79640fba2c28",
+   "points": [
+    4,
+    9
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- 2B:- AC:AD 2D:2B 10D:- 10C:10D 8D:- 8S:8D 5B:- 2S:- 7D:2S+5B 2C:- 6D:- 8C:2C+6D 4D:- 4B:4D 3D:- 3B:3D 6C:- 6S:6C 7S:- 4C:- 4S:4C 3C:- 7C:7S 6B:- 9B:3C+6B 3S:- 9C:- 9D:9C 10B:- 5C:- AB:- 9S:AB+3S+5C 5D:- 5S:5D 7B:- 10S:10B AS:- 8B:AS+7B",
+   "d": 11,
+   "final_digest": "151cd6c23f0347a955f2026598f8cf5672ea7447701ba9fd99a4d2b1aea55fff",
+   "forfeit": null,
+   "log_sha256": "019ab98d081ccd56d0cb37755debfbadc0f72262fb9f59f6ee3f79640fba2c28",
+   "points": [
+    9,
+    4
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AB:- 2S:- AC:AB 2D:2S AD:- 6B:- 7D:AD+6B 3C:- 3D:3C 8C:- 8D:8C 6S:- 6D:6S 10S:- 10B:10S 3S:- 5B:- 3B:3S 5D:5B 2C:- 7B:- 9D:2C+7B AS:- 8B:- 9C:AS+8B 9S:- 9B:9S 5S:- 7C:- 4C:- 4D:4C 5C:5S 7S:7C 10C:- 4S:- 4B:4S 10D:10C 2B:- 6C:- 8S:2B+6C",
+   "d": 11,
+   "final_digest": "25f355ae11e98b523b6dc55886ce0a87ea544e36346092f03bf1e932a1331c28",
+   "forfeit": null,
+   "log_sha256": "c6180573219e74c87e10f146c74bdcb401842b1cb73d5a1faacf627980b67ab7",
+   "points": [
+    2,
+    14
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AB:- 2S:- AC:AB 2D:2S AD:- 6B:- 7D:AD+6B 3C:- 3D:3C 8C:- 8D:8C 6S:- 6D:6S 10S:- 10B:10S 3S:- 5B:- 3B:3S 5D:5B 2C:- 7B:- 9D:2C+7B AS:- 8B:- 9C:AS+8B 9S:- 9B:9S 5S:- 7C:- 4C:- 4D:4C 5C:5S 7S:7C 10C:- 4S:- 4B:4S 10D:10C 2B:- 6C:- 8S:2B+6C",
+   "d": 11,
+   "final_digest": "9eee0baf86882fcb5b41fdb5b1ac56d6afd8572e69340ffd2f984065c3d17652",
+   "forfeit": null,
+   "log_sha256": "c6180573219e74c87e10f146c74bdcb401842b1cb73d5a1faacf627980b67ab7",
+   "points": [
+    14,
+    2
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- 2B:- AC:AD 2D:2B 10D:- 10C:10D 8D:- 8S:8D 5B:- 2S:- 7D:2S+5B 2C:- 6D:- 8C:2C+6D 4D:- 4B:4D 3D:- 3B:3D 6C:- 6S:6C 7S:- 4C:- 4S:4C 3C:- 7C:7S 6B:- 9B:3C+6B 3S:- 9C:- 9D:9C 10B:- 5C:- AB:- 9S:AB+3S+5C 5D:- 5S:5D 7B:- 10S:10B AS:- 8B:AS+7B",
+   "d": 11,
+   "final_digest": "cb3975956579fd306e6d99a23bfd5cbf495260175b4ffee77112248253de19fc",
+   "forfeit": null,
+   "log_sha256": "019ab98d081ccd56d0cb37755debfbadc0f72262fb9f59f6ee3f79640fba2c28",
+   "points": [
+    4,
+    9
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- 2B:- AC:AD 2D:2B 10D:- 10C:10D 8D:- 8S:8D 5B:- 2S:- 7D:2S+5B 2C:- 6D:- 8C:2C+6D 4D:- 4B:4D 3D:- 3B:3D 6C:- 6S:6C 7S:- 4C:- 4S:4C 3C:- 7C:7S 6B:- 9B:3C+6B 3S:- 9C:- 9D:9C 10B:- 5C:- AB:- 9S:AB+3S+5C 5D:- 5S:5D 7B:- 10S:10B AS:- 8B:AS+7B",
+   "d": 11,
+   "final_digest": "342e592ea85066e0be826ddfb0aa7d6dbecc58930a9c9768c2a37e28a9edd66d",
+   "forfeit": null,
+   "log_sha256": "019ab98d081ccd56d0cb37755debfbadc0f72262fb9f59f6ee3f79640fba2c28",
+   "points": [
+    9,
+    4
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AB:- 2S:- AC:AB 2D:2S AD:- 6B:- 7D:AD+6B 3C:- 3D:3C 8C:- 8D:8C 6S:- 6D:6S 10S:- 10B:10S 3S:- 5B:- 3B:3S 5D:5B 2C:- 7B:- 9D:2C+7B AS:- 8B:- 9C:AS+8B 9S:- 9B:9S 5S:- 7C:- 4C:- 4D:4C 5C:5S 7S:7C 10C:- 4S:- 4B:4S 10D:10C 2B:- 6C:- 8S:2B+6C",
+   "d": 11,
+   "final_digest": "b0acbeb30b5ad8d179254b2120d8cf9ac9851e306137f0b5ce88043cddb65a9f",
+   "forfeit": null,
+   "log_sha256": "c6180573219e74c87e10f146c74bdcb401842b1cb73d5a1faacf627980b67ab7",
+   "points": [
+    2,
+    14
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AC:- AD:AC 2B:- 2C:2B AS:- 9B:- 10S:AS+9B 8S:- 8D:8S 8C:- 8B:8C 2S:- 3S:- 5D:2S+3S 3B:- 3C:3B 4B:- 4S:4B 2D:- AB:- 5B:- 7C:2D+5B 4C:- 4D:4C 6B:- 6D:6B 5S:- 6C:AB+5S 7S:- 5C:- 3D:- 10D:3D+7S 9S:- 9C:9S 6S:- 7B:- 10B:- 10C:10B 9D:- 7D:7B",
+   "d": 12,
+   "final_digest": "1fc506a81226abe8dfbdf93b0de93f1b45aeb9011ddcb49656f6ccafc3a2605c",
+   "forfeit": null,
+   "log_sha256": "d30c411e9eb3843999e718af4fb127bcf440aa2d296cdc0370dcdab5b2452046",
+   "points": [
+    3,
+    10
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "8D:- 8C:8D 2B:- 2S:2B 5B:- 5D:5B 10S:- 10D:10S 10B:- 10C:10B 3D:- 3C:3D 6B:- 6D:6B 4C:- 4D:4C 3S:- AD:- 3B:3S AB:AD AC:- 4S:- 5S:AC+4S 2C:- 4B:- 5C:- 6S:2C+4B 6C:- AS:- 7C:AS+6C 8B:- 8S:8B 9S:- 9B:9S 2D:- 7D:2D+5C 7S:- 9C:- 9D:9C 7B:7S",
+   "d": 12,
+   "final_digest": "157f368c0df0dd2d952ffa82d5c61d757bb0132b22fb50735254d8ec0e01b50e",
+   "forfeit": null,
+   "log_sha256": "a8a902963a71279010343fa70c15614c749e3534c6e0c1e95f702dac1067f9ea",
+   "points": [
+    1,
+    14
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "8D:- 8C:8D 2B:- 2S:2B 5B:- 5D:5B 10S:- 10D:10S 10B:- 10C:10B 3D:- 3C:3D 6B:- 6D:6B 4C:- 4D:4C 3S:- AD:- 3B:3S AB:AD AC:- 4S:- 5S:AC+4S 2C:- 4B:- 5C:- 6S:2C+4B 6C:- AS:- 7C:AS+6C 8B:- 8S:8B 9S:- 9B:9S 2D:- 7D:2D+5C 7S:- 9C:- 9D:9C 7B:7S",
+   "d": 12,
+   "final_digest": "90910563ad85e2bf870c6532b1c33a78bd1d67effc1d187e8d24c170584913f7",
+   "forfeit": null,
+   "log_sha256": "a8a902963a71279010343fa70c15614c749e3534c6e0c1e95f702dac1067f9ea",
+   "points": [
+    14,
+    1
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AC:- AD:AC 2B:- 2C:2B AS:- 9B:- 10S:AS+9B 8S:- 8D:8S 8C:- 8B:8C 2S:- 3S:- 5D:2S+3S 3B:- 3C:3B 4B:- 4S:4B 2D:- AB:- 5B:- 7C:2D+5B 4C:- 4D:4C 6B:- 6D:6B 5S:- 6C:AB+5S 7S:- 5C:- 3D:- 10D:3D+7S 9S:- 9C:9S 6S:- 7B:- 10B:- 10C:10B 9D:- 7D:7B",
+   "d": 12,
+   "final_digest": "893e469ca0d23ac01b64e4bffc2b00b504856495beff9b2765c345fc4ccf2273",
+   "forfeit": null,
+   "log_sha256": "d30c411e9eb3843999e718af4fb127bcf440aa2d296cdc0370dcdab5b2452046",
+   "points": [
+    10,
+    3
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AC:- AD:AC 2B:- 2C:2B AS:- 9B:- 10S:AS+9B 8S:- 8D:8S 8C:- 8B:8C 2S:- 3S:- 5D:2S+3S 3B:- 3C:3B 4B:- 4S:4B 2D:- AB:- 5B:- 7C:2D+5B 4C:- 4D:4C 6B:- 6D:6B 5S:- 6C:AB+5S 7S:- 5C:- 3D:- 10D:3D+7S 9S:- 9C:9S 6S:- 7B:- 10B:- 10C:10B 9D:- 7D:7B",
+   "d": 12,
+   "final_digest": "82b65c4e18b81fd4263cad77c77fe91ffe432979d7740950a26a2719a16055d4",
+   "forfeit": null,
+   "log_sha256": "d30c411e9eb3843999e718af4fb127bcf440aa2d296cdc0370dcdab5b2452046",
+   "points": [
+    3,
+    10
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "8D:- 8C:8D 2B:- 2S:2B 5B:- 5D:5B 10S:- 10D:10S 10B:- 10C:10B 3D:- 3C:3D 6B:- 6D:6B 4C:- 4D:4C 3S:- AD:- 3B:3S AB:AD AC:- 4S:- 5S:AC+4S 2C:- 4B:- 5C:- 6S:2C+4B 6C:- AS:- 7C:AS+6C 8B:- 8S:8B 9S:- 9B:9S 2D:- 7D:2D+5C 7S:- 9C:- 9D:9C 7B:7S",
+   "d": 12,
+   "final_digest": "b1a8c6775bc7564dba9ec2c4d71cf06994a4638279d6e198abff6859ca2a9cd2",
+   "forfeit": null,
+   "log_sha256": "a8a902963a71279010343fa70c15614c749e3534c6e0c1e95f702dac1067f9ea",
+   "points": [
+    1,
+    14
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "8D:- 8C:8D 2B:- 2S:2B 5B:- 5D:5B 10S:- 10D:10S 10B:- 10C:10B 3D:- 3C:3D 6B:- 6D:6B 4C:- 4D:4C 3S:- AD:- 3B:3S AB:AD AC:- 4S:- 5S:AC+4S 2C:- 4B:- 5C:- 6S:2C+4B 6C:- AS:- 7C:AS+6C 8B:- 8S:8B 9S:- 9B:9S 2D:- 7D:2D+5C 7S:- 9C:- 9D:9C 7B:7S",
+   "d": 12,
+   "final_digest": "8f410c931f2670fdc7a6802766f4702dad3942e764541c4b98fee28b24558fe3",
+   "forfeit": null,
+   "log_sha256": "a8a902963a71279010343fa70c15614c749e3534c6e0c1e95f702dac1067f9ea",
+   "points": [
+    14,
+    1
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AC:- AD:AC 2B:- 2C:2B AS:- 9B:- 10S:AS+9B 8S:- 8D:8S 8C:- 8B:8C 2S:- 3S:- 5D:2S+3S 3B:- 3C:3B 4B:- 4S:4B 2D:- AB:- 5B:- 7C:2D+5B 4C:- 4D:4C 6B:- 6D:6B 5S:- 6C:AB+5S 7S:- 5C:- 3D:- 10D:3D+7S 9S:- 9C:9S 6S:- 7B:- 10B:- 10C:10B 9D:- 7D:7B",
+   "d": 12,
+   "final_digest": "312241dc487222bfe92185c7df96c8106cbb7488388934e57a0a4e4696f31bb3",
+   "forfeit": null,
+   "log_sha256": "d30c411e9eb3843999e718af4fb127bcf440aa2d296cdc0370dcdab5b2452046",
+   "points": [
+    10,
+    3
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AB:- 5B:- 6C:AB+5B AD:- 3S:- 3C:3S AC:AD 8D:- 8S:8D 6S:- 6B:6S 10B:- 2D:- 2B:2D 10D:10B 7B:- 7C:7B 4D:- 2S:- 2C:2S 4C:4D 4B:- 5C:- 9D:4B+5C 4S:- 9S:- 9B:9S 10S:- 8B:- 6D:- 5S:- 3B:- 5D:5S 9C:3B+6D 3D:- AS:- 8C:8B 7S:3D+4S 7D:- 10C:10S",
+   "d": 13,
+   "final_digest": "660b573f19f579891940f9453f75efe695edbefd754d2505018188b1b3ca4c68",
+   "forfeit": null,
+   "log_sha256": "0d679c13923db9ec1d9234243ce026e2f4b2d69cc8cfe2c38b106f1f43b05aae",
+   "points": [
+    9,
+    2
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "8B:- 2B:- 2S:2B 8D:8B 8S:- 3C:- 6B:- 9D:3C+6B 8C:8S 4B:- 6C:- 10S:4B+6C AB:- 5B:- AC:AB AS:- 5D:5B 6S:- 7D:AS+6S 2C:- 2D:2C 7S:- 10D:- 7B:7S 7C:- 4D:- 9B:- 10B:10D 4C:4D 9C:9B 5S:- AD:- 3S:- 6D:AD+5S 3D:3S 3B:- 4S:- 9S:- 5C:- 10C:3B+7C",
+   "d": 13,
+   "final_digest": "8d627415a7fb7fd0ba0d2746a1b43e7e6c466328adc608052669c707d61b3a53",
+   "forfeit": null,
+   "log_sha256": "0643df83e23a481b0c4f2084c44d5355cf668c0a119d55b2d80e5a00c2cd11b8",
+   "points": [
+    4,
+    4
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "8B:- 2B:- 2S:2B 8D:8B 8S:- 3C:- 6B:- 9D:3C+6B 8C:8S 4B:- 6C:- 10S:4B+6C AB:- 5B:- AC:AB AS:- 5D:5B 6S:- 7D:AS+6S 2C:- 2D:2C 7S:- 10D:- 7B:7S 7C:- 4D:- 9B:- 10B:10D 4C:4D 9C:9B 5S:- AD:- 3S:- 6D:AD+5S 3D:3S 3B:- 4S:- 9S:- 5C:- 10C:3B+7C",
+   "d": 13,
+   "final_digest": "213eef8b6eaa9e3e9a7906726bc96b7f62814364ea958642d34a36099138a262",
+   "forfeit": null,
+   "log_sha256": "0643df83e23a481b0c4f2084c44d5355cf668c0a119d55b2d80e5a00c2cd11b8",
+   "points": [
+    4,
+    4
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AB:- 5B:- 6C:AB+5B AD:- 3S:- 3C:3S AC:AD 8D:- 8S:8D 6S:- 6B:6S 10B:- 2D:- 2B:2D 10D:10B 7B:- 7C:7B 4D:- 2S:- 2C:2S 4C:4D 4B:- 5C:- 9D:4B+5C 4S:- 9S:- 9B:9S 10S:- 8B:- 6D:- 5S:- 3B:- 5D:5S 9C:3B+6D 3D:- AS:- 8C:8B 7S:3D+4S 7D:- 10C:10S",
+   "d": 13,
+   "final_digest": "579d66086f1ee6bc285a960c9245faae66b27af78fa6c10ba56759e8af237ec0",
+   "forfeit": null,
+   "log_sha256": "0d679c13923db9ec1d9234243ce026e2f4b2d69cc8cfe2c38b106f1f43b05aae",
+   "points": [
+    2,
+    9
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AB:- 5B:- 6C:AB+5B AD:- 3S:- 3C:3S AC:AD 8D:- 8S:8D 6S:- 6B:6S 10B:- 2D:- 2B:2D 10D:10B 7B:- 7C:7B 4D:- 2S:- 2C:2S 4C:4D 4B:- 5C:- 9D:4B+5C 4S:- 9S:- 9B:9S 10S:- 8B:- 6D:- 5S:- 3B:- 5D:5S 9C:3B+6D 3D:- AS:- 8C:8B 7S:3D+4S 7D:- 10C:10S",
+   "d": 13,
+   "final_digest": "84b4517b547fab8449735a37ea150b1c9c8b545d8c9aa2807e00752021f9763a",
+   "forfeit": null,
+   "log_sha256": "0d679c13923db9ec1d9234243ce026e2f4b2d69cc8cfe2c38b106f1f43b05aae",
+   "points": [
+    9,
+    2
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "8B:- 2B:- 2S:2B 8D:8B 8S:- 3C:- 6B:- 9D:3C+6B 8C:8S 4B:- 6C:- 10S:4B+6C AB:- 5B:- AC:AB AS:- 5D:5B 6S:- 7D:AS+6S 2C:- 2D:2C 7S:- 10D:- 7B:7S 7C:- 4D:- 9B:- 10B:10D 4C:4D 9C:9B 5S:- AD:- 3S:- 6D:AD+5S 3D:3S 3B:- 4S:- 9S:- 5C:- 10C:3B+7C",
+   "d": 13,
+   "final_digest": "1e519f882906bd7cdf5fa0b07a7cf867661682f671cfccaa46da25f564a6c34a",
+   "forfeit": null,
+   "log_sha256": "0643df83e23a481b0c4f2084c44d5355cf668c0a119d55b2d80e5a00c2cd11b8",
+   "points": [
+    4,
+    4
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "8B:- 2B:- 2S:2B 8D:8B 8S:- 3C:- 6B:- 9D:3C+6B 8C:8S 4B:- 6C:- 10S:4B+6C AB:- 5B:- AC:AB AS:- 5D:5B 6S:- 7D:AS+6S 2C:- 2D:2C 7S:- 10D:- 7B:7S 7C:- 4D:- 9B:- 10B:10D 4C:4D 9C:9B 5S:- AD:- 3S:- 6D:AD+5S 3D:3S 3B:- 4S:- 9S:- 5C:- 10C:3B+7C",
+   "d": 13,
+   "final_digest": "9b390d0e11032762e1236c67c1c35a73004776bd6b66d2796767348841e96e39",
+   "forfeit": null,
+   "log_sha256": "0643df83e23a481b0c4f2084c44d5355cf668c0a119d55b2d80e5a00c2cd11b8",
+   "points": [
+    4,
+    4
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AB:- 5B:- 6C:AB+5B AD:- 3S:- 3C:3S AC:AD 8D:- 8S:8D 6S:- 6B:6S 10B:- 2D:- 2B:2D 10D:10B 7B:- 7C:7B 4D:- 2S:- 2C:2S 4C:4D 4B:- 5C:- 9D:4B+5C 4S:- 9S:- 9B:9S 10S:- 8B:- 6D:- 5S:- 3B:- 5D:5S 9C:3B+6D 3D:- AS:- 8C:8B 7S:3D+4S 7D:- 10C:10S",
+   "d": 13,
+   "final_digest": "4b113250eaea0e21a592a52dcfff6fcf428a7b04c1648c6b0d2a6fbae6cc259b",
+   "forfeit": null,
+   "log_sha256": "0d679c13923db9ec1d9234243ce026e2f4b2d69cc8cfe2c38b106f1f43b05aae",
+   "points": [
+    2,
+    9
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2B:- AD:- 3D:AD+2B 6S:- 6D:6S 8S:- 8D:8S 2C:- 2D:2C AC:- 2S:- 3B:AC+2S 3C:- 10S:- 10C:10S 5S:- 8C:3C+5S 5B:- 4B:- 5C:5B 3S:- 7B:3S+4B 4C:- 4S:4C 7C:- 7D:7C 6B:- 6C:6B 9C:- 9S:9C 4D:- 7S:- 10B:- AB:- 9B:- AS:AB 5D:- 8B:- 9D:9B 10D:10B",
+   "d": 14,
+   "final_digest": "80a2cce4ae648f77d68aa3784a1f1ec685e6eb125e3cd06f2e4194a924d32c72",
+   "forfeit": null,
+   "log_sha256": "358e7d70b62a60c74a464901f044f36914284f844479f25317fea680eaed1757",
+   "points": [
+    6,
+    9
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2B:- AB:- 3D:AB+2B AS:- 6D:- 7D:AS+6D 2S:- 2C:2S 2D:- AC:- 9B:- 3B:AC+2D 9C:9B AD:- 6B:- 7S:AD+6B 3C:- 5B:- 8D:3C+5B 4S:- 10B:- 10S:10B 4B:4S 5C:- 5D:5C 7B:- 4C:- 5S:- 7C:7B 9S:4C+5S 4D:- 6C:- 3S:- 8B:- 9D:3S+6C 6S:- 8C:8B 8S:- 10C:4D+6S 10D:-",
+   "d": 14,
+   "final_digest": "a11137337d3c82bb2b0215f6a91f31767df0d445bac5dbf75eda13296c3eb0a1",
+   "forfeit": null,
+   "log_sha256": "19e047db7ad9237a2559f7f0345938a25e2dcdc9c8b0ddafa4f0612da7570570",
+   "points": [
+    7,
+    6
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2B:- AB:- 3D:AB+2B AS:- 6D:- 7D:AS+6D 2S:- 2C:2S 2D:- AC:- 9B:- 3B:AC+2D 9C:9B AD:- 6B:- 7S:AD+6B 3C:- 5B:- 8D:3C+5B 4S:- 10B:- 10S:10B 4B:4S 5C:- 5D:5C 7B:- 4C:- 5S:- 7C:7B 9S:4C+5S 4D:- 6C:- 3S:- 8B:- 9D:3S+6C 6S:- 8C:8B 8S:- 10C:4D+6S 10D:-",
+   "d": 14,
+   "final_digest": "e043c0d8a664a9fa7ced3355174c748b06fe9d7f1746dc20e1f8def475fcae4e",
+   "forfeit": null,
+   "log_sha256": "19e047db7ad9237a2559f7f0345938a25e2dcdc9c8b0ddafa4f0612da7570570",
+   "points": [
+    6,
+    7
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2B:- AD:- 3D:AD+2B 6S:- 6D:6S 8S:- 8D:8S 2C:- 2D:2C AC:- 2S:- 3B:AC+2S 3C:- 10S:- 10C:10S 5S:- 8C:3C+5S 5B:- 4B:- 5C:5B 3S:- 7B:3S+4B 4C:- 4S:4C 7C:- 7D:7C 6B:- 6C:6B 9C:- 9S:9C 4D:- 7S:- 10B:- AB:- 9B:- AS:AB 5D:- 8B:- 9D:9B 10D:10B",
+   "d": 14,
+   "final_digest": "1a74ce200065f0f36f23f2c78895e8bb3b992e43cd6d2718f331738f7d9850f3",
+   "forfeit": null,
+   "log_sha256": "358e7d70b62a60c74a464901f044f36914284f844479f25317fea680eaed1757",
+   "points": [
+    9,
+    6
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2B:- AD:- 3D:AD+2B 6S:- 6D:6S 8S:- 8D:8S 2C:- 2D:2C AC:- 2S:- 3B:AC+2S 3C:- 10S:- 10C:10S 5S:- 8C:3C+5S 5B:- 4B:- 5C:5B 3S:- 7B:3S+4B 4C:- 4S:4C 7C:- 7D:7C 6B:- 6C:6B 9C:- 9S:9C 4D:- 7S:- 10B:- AB:- 9B:- AS:AB 5D:- 8B:- 9D:9B 10D:10B",
+   "d": 14,
+   "final_digest": "a92220656c72cf7f9b6dc3e61ebe4f59fa931119f2ccb3dc76020fc6641ff70a",
+   "forfeit": null,
+   "log_sha256": "358e7d70b62a60c74a464901f044f36914284f844479f25317fea680eaed1757",
+   "points": [
+    6,
+    9
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2B:- AB:- 3D:AB+2B AS:- 6D:- 7D:AS+6D 2S:- 2C:2S 2D:- AC:- 9B:- 3B:AC+2D 9C:9B AD:- 6B:- 7S:AD+6B 3C:- 5B:- 8D:3C+5B 4S:- 10B:- 10S:10B 4B:4S 5C:- 5D:5C 7B:- 4C:- 5S:- 7C:7B 9S:4C+5S 4D:- 6C:- 3S:- 8B:- 9D:3S+6C 6S:- 8C:8B 8S:- 10C:4D+6S 10D:-",
+   "d": 14,
+   "final_digest": "066e023874030c42f95d9479af62449acdbf6a8bbda73979b1b04a65e9eb69f0",
+   "forfeit": null,
+   "log_sha256": "19e047db7ad9237a2559f7f0345938a25e2dcdc9c8b0ddafa4f0612da7570570",
+   "points": [
+    7,
+    6
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2B:- AB:- 3D:AB+2B AS:- 6D:- 7D:AS+6D 2S:- 2C:2S 2D:- AC:- 9B:- 3B:AC+2D 9C:9B AD:- 6B:- 7S:AD+6B 3C:- 5B:- 8D:3C+5B 4S:- 10B:- 10S:10B 4B:4S 5C:- 5D:5C 7B:- 4C:- 5S:- 7C:7B 9S:4C+5S 4D:- 6C:- 3S:- 8B:- 9D:3S+6C 6S:- 8C:8B 8S:- 10C:4D+6S 10D:-",
+   "d": 14,
+   "final_digest": "de4c73ae5d0145f94005f5ff1c4618800102486337233dc31e71083e7f0a59ad",
+   "forfeit": null,
+   "log_sha256": "19e047db7ad9237a2559f7f0345938a25e2dcdc9c8b0ddafa4f0612da7570570",
+   "points": [
+    6,
+    7
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2B:- AD:- 3D:AD+2B 6S:- 6D:6S 8S:- 8D:8S 2C:- 2D:2C AC:- 2S:- 3B:AC+2S 3C:- 10S:- 10C:10S 5S:- 8C:3C+5S 5B:- 4B:- 5C:5B 3S:- 7B:3S+4B 4C:- 4S:4C 7C:- 7D:7C 6B:- 6C:6B 9C:- 9S:9C 4D:- 7S:- 10B:- AB:- 9B:- AS:AB 5D:- 8B:- 9D:9B 10D:10B",
+   "d": 14,
+   "final_digest": "5a92e3178505bc599768cc58cab1d624b987a321739f86c19825a9d60f317717",
+   "forfeit": null,
+   "log_sha256": "358e7d70b62a60c74a464901f044f36914284f844479f25317fea680eaed1757",
+   "points": [
+    9,
+    6
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2D:- 8D:- 10B:2D+8D 2S:- 5B:- 7S:2S+5B AC:- 10D:- 3D:- 3C:3D AD:AC 6S:- 6C:6S 3S:- 2B:- 2C:2B 7B:- 3B:3S 4B:- 7D:7B 4D:4B 10C:10D 4C:- 4S:4C 8C:- 8B:8C 5C:- 6B:- 5D:5C 9S:- 9B:9S 6D:6B 9C:- AB:- 5S:- 10S:AB+9C 9D:- AS:- 8S:- 7C:-",
+   "d": 15,
+   "final_digest": "8839792f78eaf3df1f178d0fd0af90054b39f5266fb852124c4d5d154d0996d6",
+   "forfeit": null,
+   "log_sha256": "0e09c724ee305df9a6b8ee9cabde636ba57e98cd05b799bc2bf90b96861502ad",
+   "points": [
+    1,
+    8
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "5B:- AB:- AD:AB 2C:- 7B:2C+5B AS:- AC:AS 2S:- 2D:2S 3B:- 8S:- 4S:- 8C:8S 7S:3B+4S 10B:- 10D:10B 6C:- 3C:- 9B:3C+6C 6B:- 5D:- 3S:- 5C:5D 6D:6B 3D:3S 8B:- 4B:- 6S:- 4D:4B 8D:8B 2B:- 7C:- 9C:2B+7C 9S:- 4C:- 10S:4C+6S 9D:9S 10C:- 5S:- 7D:-",
+   "d": 15,
+   "final_digest": "c04270641f139e34caf05b52408a00774d1b2a7eb5ba8e58b4652521d2a5fa02",
+   "forfeit": null,
+   "log_sha256": "c8e120ca5add93fa26a3253d9ba0d4b6f1f4abe02c9c8d95cc6e747282b64531",
+   "points": [
+    10,
+    2
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "5B:- AB:- AD:AB 2C:- 7B:2C+5B AS:- AC:AS 2S:- 2D:2S 3B:- 8S:- 4S:- 8C:8S 7S:3B+4S 10B:- 10D:10B 6C:- 3C:- 9B:3C+6C 6B:- 5D:- 3S:- 5C:5D 6D:6B 3D:3S 8B:- 4B:- 6S:- 4D:4B 8D:8B 2B:- 7C:- 9C:2B+7C 9S:- 4C:- 10S:4C+6S 9D:9S 10C:- 5S:- 7D:-",
+   "d": 15,
+   "final_digest": "83f26f16c884c272665a1f158c105f0f3045d2c32bbf33fcbf1a448570b167f8",
+   "forfeit": null,
+   "log_sha256": "c8e120ca5add93fa26a3253d9ba0d4b6f1f4abe02c9c8d95cc6e747282b64531",
+   "points": [
+    2,
+    10
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2D:- 8D:- 10B:2D+8D 2S:- 5B:- 7S:2S+5B AC:- 10D:- 3D:- 3C:3D AD:AC 6S:- 6C:6S 3S:- 2B:- 2C:2B 7B:- 3B:3S 4B:- 7D:7B 4D:4B 10C:10D 4C:- 4S:4C 8C:- 8B:8C 5C:- 6B:- 5D:5C 9S:- 9B:9S 6D:6B 9C:- AB:- 5S:- 10S:AB+9C 9D:- AS:- 8S:- 7C:-",
+   "d": 15,
+   "final_digest": "d64d73fa5bcda1711ce15307680d5b2b5a95fe52b7d8205b0629c4e8b1fbdd97",
+   "forfeit": null,
+   "log_sha256": "0e09c724ee305df9a6b8ee9cabde636ba57e98cd05b799bc2bf90b96861502ad",
+   "points": [
+    8,
+    1
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2D:- 8D:- 10B:2D+8D 2S:- 5B:- 7S:2S+5B AC:- 10D:- 3D:- 3C:3D AD:AC 6S:- 6C:6S 3S:- 2B:- 2C:2B 7B:- 3B:3S 4B:- 7D:7B 4D:4B 10C:10D 4C:- 4S:4C 8C:- 8B:8C 5C:- 6B:- 5D:5C 9S:- 9B:9S 6D:6B 9C:- AB:- 5S:- 10S:AB+9C 9D:- AS:- 8S:- 7C:-",
+   "d": 15,
+   "final_digest": "3153ad334df0d8ba55ab83673a593e62171a1145e08498646eed23603debe822",
+   "forfeit": null,
+   "log_sha256": "0e09c724ee305df9a6b8ee9cabde636ba57e98cd05b799bc2bf90b96861502ad",
+   "points": [
+    1,
+    8
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "5B:- AB:- AD:AB 2C:- 7B:2C+5B AS:- AC:AS 2S:- 2D:2S 3B:- 8S:- 4S:- 8C:8S 7S:3B+4S 10B:- 10D:10B 6C:- 3C:- 9B:3C+6C 6B:- 5D:- 3S:- 5C:5D 6D:6B 3D:3S 8B:- 4B:- 6S:- 4D:4B 8D:8B 2B:- 7C:- 9C:2B+7C 9S:- 4C:- 10S:4C+6S 9D:9S 10C:- 5S:- 7D:-",
+   "d": 15,
+   "final_digest": "2d61a5ca5c9a93d8931c98a0f473a50e72a01fa296721e099b7d58a1e6118767",
+   "forfeit": null,
+   "log_sha256": "c8e120ca5add93fa26a3253d9ba0d4b6f1f4abe02c9c8d95cc6e747282b64531",
+   "points": [
+    10,
+    2
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "5B:- AB:- AD:AB 2C:- 7B:2C+5B AS:- AC:AS 2S:- 2D:2S 3B:- 8S:- 4S:- 8C:8S 7S:3B+4S 10B:- 10D:10B 6C:- 3C:- 9B:3C+6C 6B:- 5D:- 3S:- 5C:5D 6D:6B 3D:3S 8B:- 4B:- 6S:- 4D:4B 8D:8B 2B:- 7C:- 9C:2B+7C 9S:- 4C:- 10S:4C+6S 9D:9S 10C:- 5S:- 7D:-",
+   "d": 15,
+   "final_digest": "a9aab645b1cc57a7c53d5108b53f79486f42ab47716ff45be652720390fca6df",
+   "forfeit": null,
+   "log_sha256": "c8e120ca5add93fa26a3253d9ba0d4b6f1f4abe02c9c8d95cc6e747282b64531",
+   "points": [
+    2,
+    10
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2D:- 8D:- 10B:2D+8D 2S:- 5B:- 7S:2S+5B AC:- 10D:- 3D:- 3C:3D AD:AC 6S:- 6C:6S 3S:- 2B:- 2C:2B 7B:- 3B:3S 4B:- 7D:7B 4D:4B 10C:10D 4C:- 4S:4C 8C:- 8B:8C 5C:- 6B:- 5D:5C 9S:- 9B:9S 6D:6B 9C:- AB:- 5S:- 10S:AB+9C 9D:- AS:- 8S:- 7C:-",
+   "d": 15,
+   "final_digest": "ab1b5f7575f1a156092d2b7ecb69ac0144d696540cb0c68b16d1c2e57b686569",
+   "forfeit": null,
+   "log_sha256": "0e09c724ee305df9a6b8ee9cabde636ba57e98cd05b799bc2bf90b96861502ad",
+   "points": [
+    8,
+    1
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AS:- AD:AS 3S:- 6B:- 6S:6B 3C:3S 3D:- 5C:- 8D:3D+5C 4D:- 6C:- 10D:4D+6C 2C:- 10S:- 10B:10S 2S:2C 3B:- AC:- 7B:- 4C:AC+3B 7D:7B 9C:- 7S:- 9S:9C 2D:- 9B:2D+7S 8B:- 5S:- 8S:8B 7C:- 5D:5S 5B:- 4B:- 9D:4B+5B 8C:- 2B:- 4S:- 10C:2B+8C 6D:- AB:-",
+   "d": 16,
+   "final_digest": "24ab624a0af3cbc57ef3c315fc15eac73a912a37fcf075987f1ed0c4c7f55266",
+   "forfeit": null,
+   "log_sha256": "78dd3539dbea77a0526412786e4169c2db579ba5f2194bcf77297fe1bc45b9bb",
+   "points": [
+    3,
+    8
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "8D:- AC:- 8B:8D AB:AC 6S:- AD:- 7S:AD+6S 2B:- 2C:2B 3C:- 3D:3C 2S:- 2D:2S 7C:- 7B:7C 4C:- 4B:4C 4D:- 3S:- 5B:- 8S:3S+5B 9B:- 10B:- 10D:10B 4S:4D 9D:9B 6C:- 6B:6C 3B:- 9C:- 6D:- 9S:9C AS:- 10C:AS+3B+6D 5D:- 5C:5D 7D:- 10S:- 8C:- 5S:-",
+   "d": 16,
+   "final_digest": "4170c4c23b17e1c659ba74f0a883fb0751706b56001e1f0b3014fa867161c421",
+   "forfeit": null,
+   "log_sha256": "28ae93a721cd240f01436dd393fbdfd16b9f86ba2780ac1c40f74ad382067868",
+   "points": [
+    7,
+    6
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "8D:- AC:- 8B:8D AB:AC 6S:- AD:- 7S:AD+6S 2B:- 2C:2B 3C:- 3D:3C 2S:- 2D:2S 7C:- 7B:7C 4C:- 4B:4C 4D:- 3S:- 5B:- 8S:3S+5B 9B:- 10B:- 10D:10B 4S:4D 9D:9B 6C:- 6B:6C 3B:- 9C:- 6D:- 9S:9C AS:- 10C:AS+3B+6D 5D:- 5C:5D 7D:- 10S:- 8C:- 5S:-",
+   "d": 16,
+   "final_digest": "900421a6e86b5f5b7f60869ae1625a967c7414282d83516e699f2685fc07d567",
+   "forfeit": null,
+   "log_sha256": "28ae93a721cd240f01436dd393fbdfd16b9f86ba2780ac1c40f74ad382067868",
+   "points": [
+    6,
+    7
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AS:- AD:AS 3S:- 6B:- 6S:6B 3C:3S 3D:- 5C:- 8D:3D+5C 4D:- 6C:- 10D:4D+6C 2C:- 10S:- 10B:10S 2S:2C 3B:- AC:- 7B:- 4C:AC+3B 7D:7B 9C:- 7S:- 9S:9C 2D:- 9B:2D+7S 8B:- 5S:- 8S:8B 7C:- 5D:5S 5B:- 4B:- 9D:4B+5B 8C:- 2B:- 4S:- 10C:2B+8C 6D:- AB:-",
+   "d": 16,
+   "final_digest": "43f7e799275bde750ec7493acf103f212af52ecaab2cf64f685b64d80da0814b",
+   "forfeit": null,
+   "log_sha256": "78dd3539dbea77a0526412786e4169c2db579ba5f2194bcf77297fe1bc45b9bb",
+   "points": [
+    8,
+    3
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AS:- AD:AS 3S:- 6B:- 6S:6B 3C:3S 3D:- 5C:- 8D:3D+5C 4D:- 6C:- 10D:4D+6C 2C:- 10S:- 10B:10S 2S:2C 3B:- AC:- 7B:- 4C:AC+3B 7D:7B 9C:- 7S:- 9S:9C 2D:- 9B:2D+7S 8B:- 5S:- 8S:8B 7C:- 5D:5S 5B:- 4B:- 9D:4B+5B 8C:- 2B:- 4S:- 10C:2B+8C 6D:- AB:-",
+   "d": 16,
+   "final_digest": "6769ef11259a4525d9b02d10d427789d3f1e3ece4bdf810a3618e2382957e0ad",
+   "forfeit": null,
+   "log_sha256": "78dd3539dbea77a0526412786e4169c2db579ba5f2194bcf77297fe1bc45b9bb",
+   "points": [
+    3,
+    8
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "8D:- AC:- 8B:8D AB:AC 6S:- AD:- 7S:AD+6S 2B:- 2C:2B 3C:- 3D:3C 2S:- 2D:2S 7C:- 7B:7C 4C:- 4B:4C 4D:- 3S:- 5B:- 8S:3S+5B 9B:- 10B:- 10D:10B 4S:4D 9D:9B 6C:- 6B:6C 3B:- 9C:- 6D:- 9S:9C AS:- 10C:AS+3B+6D 5D:- 5C:5D 7D:- 10S:- 8C:- 5S:-",
+   "d": 16,
+   "final_digest": "07b66e23972c74fbc76962ef17dc06be08b3aa016e43b9a3bfcc7db2b54b1cf8",
+   "forfeit": null,
+   "log_sha256": "28ae93a721cd240f01436dd393fbdfd16b9f86ba2780ac1c40f74ad382067868",
+   "points": [
+    7,
+    6
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "8D:- AC:- 8B:8D AB:AC 6S:- AD:- 7S:AD+6S 2B:- 2C:2B 3C:- 3D:3C 2S:- 2D:2S 7C:- 7B:7C 4C:- 4B:4C 4D:- 3S:- 5B:- 8S:3S+5B 9B:- 10B:- 10D:10B 4S:4D 9D:9B 6C:- 6B:6C 3B:- 9C:- 6D:- 9S:9C AS:- 10C:AS+3B+6D 5D:- 5C:5D 7D:- 10S:- 8C:- 5S:-",
+   "d": 16,
+   "final_digest": "99c6053ca859bbc9185987f7f06f766baa6f215a4a15cb95842965885416a8e7",
+   "forfeit": null,
+   "log_sha256": "28ae93a721cd240f01436dd393fbdfd16b9f86ba2780ac1c40f74ad382067868",
+   "points": [
+    6,
+    7
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AS:- AD:AS 3S:- 6B:- 6S:6B 3C:3S 3D:- 5C:- 8D:3D+5C 4D:- 6C:- 10D:4D+6C 2C:- 10S:- 10B:10S 2S:2C 3B:- AC:- 7B:- 4C:AC+3B 7D:7B 9C:- 7S:- 9S:9C 2D:- 9B:2D+7S 8B:- 5S:- 8S:8B 7C:- 5D:5S 5B:- 4B:- 9D:4B+5B 8C:- 2B:- 4S:- 10C:2B+8C 6D:- AB:-",
+   "d": 16,
+   "final_digest": "48363a0981159c2436c4e3f416804abc37226fd2ad2c624b4ade3f122911f696",
+   "forfeit": null,
+   "log_sha256": "78dd3539dbea77a0526412786e4169c2db579ba5f2194bcf77297fe1bc45b9bb",
+   "points": [
+    8,
+    3
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AS:- 8S:- 9B:AS+8S 3C:- 2B:- 3S:3C AC:- 3B:AC+2B 2S:- 2C:2S 4C:- 4D:4C 2D:- 4B:- 3D:- 9S:2D+3D+4B 5B:- 5S:5B 7B:- 7C:7B 5C:- 10B:- 5D:5C 10D:10B 6B:- 6S:6B 7S:- 10S:- 8B:- 7D:7S 10C:10S 6C:- 6D:6C 9D:- 9C:9D AD:- 8D:8B 4S:- 8C:- AB:AD",
+   "d": 17,
+   "final_digest": "f51a7d8801eb32d0841afadc10450b487d25b995e5648f5647386b104d7d4fcd",
+   "forfeit": null,
+   "log_sha256": "f0aa229659eebcc350c6359e52d4bdc059f1dbdd093acaf1409c88c1ea529086",
+   "points": [
+    1,
+    12
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2S:- 2C:2S 8C:- AB:- AS:AB 8S:8C 9C:- 9S:9C 5B:- 5S:5B 3D:- 3C:3D 2B:- 3S:- 5D:2B+3S AD:- 8B:- 9D:AD+8B AC:- 3B:- 2D:- 6S:AC+2D+3B 7S:- 7C:7S 6B:- 4B:- 10C:4B+6B 6C:- 6D:6C 4S:- 4C:4S 4D:- 5C:- 10B:- 7B:- 10D:10B 8D:- 7D:7B 9B:4D+5C 10S:-",
+   "d": 17,
+   "final_digest": "eb4c71a40599000c9804ee22d248fd9f13659504fddf9f8be7186d18f4b70a89",
+   "forfeit": null,
+   "log_sha256": "ac2f99e7fd9db1362b3418e4bee611a2359dece61c9c25a803351bef4fae1b04",
+   "points": [
+    4,
+    12
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2S:- 2C:2S 8C:- AB:- AS:AB 8S:8C 9C:- 9S:9C 5B:- 5S:5B 3D:- 3C:3D 2B:- 3S:- 5D:2B+3S AD:- 8B:- 9D:AD+8B AC:- 3B:- 2D:- 6S:AC+2D+3B 7S:- 7C:7S 6B:- 4B:- 10C:4B+6B 6C:- 6D:6C 4S:- 4C:4S 4D:- 5C:- 10B:- 7B:- 10D:10B 8D:- 7D:7B 9B:4D+5C 10S:-",
+   "d": 17,
+   "final_digest": "be36f2ae5e2a6e95e34e359cbaeeee3f0f8954de45738db20059b7566d2247aa",
+   "forfeit": null,
+   "log_sha256": "ac2f99e7fd9db1362b3418e4bee611a2359dece61c9c25a803351bef4fae1b04",
+   "points": [
+    12,
+    4
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AS:- 8S:- 9B:AS+8S 3C:- 2B:- 3S:3C AC:- 3B:AC+2B 2S:- 2C:2S 4C:- 4D:4C 2D:- 4B:- 3D:- 9S:2D+3D+4B 5B:- 5S:5B 7B:- 7C:7B 5C:- 10B:- 5D:5C 10D:10B 6B:- 6S:6B 7S:- 10S:- 8B:- 7D:7S 10C:10S 6C:- 6D:6C 9D:- 9C:9D AD:- 8D:8B 4S:- 8C:- AB:AD",
+   "d": 17,
+   "final_digest": "adb386cc313eeae9243d38038dbd37e2b338e98aa80f16764a9396689739ffbe",
+   "forfeit": null,
+   "log_sha256": "f0aa229659eebcc350c6359e52d4bdc059f1dbdd093acaf1409c88c1ea529086",
+   "points": [
+    12,
+    1
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AS:- 8S:- 9B:AS+8S 3C:- 2B:- 3S:3C AC:- 3B:AC+2B 2S:- 2C:2S 4C:- 4D:4C 2D:- 4B:- 3D:- 9S:2D+3D+4B 5B:- 5S:5B 7B:- 7C:7B 5C:- 10B:- 5D:5C 10D:10B 6B:- 6S:6B 7S:- 10S:- 8B:- 7D:7S 10C:10S 6C:- 6D:6C 9D:- 9C:9D AD:- 8D:8B 4S:- 8C:- AB:AD",
+   "d": 17,
+   "final_digest": "2ee7c6e19fa7274299396912b4eb4d6b777e6660c6180931ad0bac362eb65fb8",
+   "forfeit": null,
+   "log_sha256": "f0aa229659eebcc350c6359e52d4bdc059f1dbdd093acaf1409c88c1ea529086",
+   "points": [
+    1,
+    12
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2S:- 2C:2S 8C:- AB:- AS:AB 8S:8C 9C:- 9S:9C 5B:- 5S:5B 3D:- 3C:3D 2B:- 3S:- 5D:2B+3S AD:- 8B:- 9D:AD+8B AC:- 3B:- 2D:- 6S:AC+2D+3B 7S:- 7C:7S 6B:- 4B:- 10C:4B+6B 6C:- 6D:6C 4S:- 4C:4S 4D:- 5C:- 10B:- 7B:- 10D:10B 8D:- 7D:7B 9B:4D+5C 10S:-",
+   "d": 17,
+   "final_digest": "5ab638be6040850dd754f2e2b4f8df1d443df7cc2712fbae18ec6cd07162c4ff",
+   "forfeit": null,
+   "log_sha256": "ac2f99e7fd9db1362b3418e4bee611a2359dece61c9c25a803351bef4fae1b04",
+   "points": [
+    4,
+    12
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2S:- 2C:2S 8C:- AB:- AS:AB 8S:8C 9C:- 9S:9C 5B:- 5S:5B 3D:- 3C:3D 2B:- 3S:- 5D:2B+3S AD:- 8B:- 9D:AD+8B AC:- 3B:- 2D:- 6S:AC+2D+3B 7S:- 7C:7S 6B:- 4B:- 10C:4B+6B 6C:- 6D:6C 4S:- 4C:4S 4D:- 5C:- 10B:- 7B:- 10D:10B 8D:- 7D:7B 9B:4D+5C 10S:-",
+   "d": 17,
+   "final_digest": "76b81c53b2bb678088ea45efb0fdb65949d0c5d33ea21419995d0f96f42e5012",
+   "forfeit": null,
+   "log_sha256": "ac2f99e7fd9db1362b3418e4bee611a2359dece61c9c25a803351bef4fae1b04",
+   "points": [
+    12,
+    4
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AS:- 8S:- 9B:AS+8S 3C:- 2B:- 3S:3C AC:- 3B:AC+2B 2S:- 2C:2S 4C:- 4D:4C 2D:- 4B:- 3D:- 9S:2D+3D+4B 5B:- 5S:5B 7B:- 7C:7B 5C:- 10B:- 5D:5C 10D:10B 6B:- 6S:6B 7S:- 10S:- 8B:- 7D:7S 10C:10S 6C:- 6D:6C 9D:- 9C:9D AD:- 8D:8B 4S:- 8C:- AB:AD",
+   "d": 17,
+   "final_digest": "b8b9914cf0b7e00751d4808bd6ffd6c394eb0548736e8e927013b597b6b63c62",
+   "forfeit": null,
+   "log_sha256": "f0aa229659eebcc350c6359e52d4bdc059f1dbdd093acaf1409c88c1ea529086",
+   "points": [
+    12,
+    1
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AC:- AD:AC AS:- AB:AS 2B:- 2S:2B 3S:- 3C:3S 2C:- 6B:- 8S:2C+6B 5S:- 5B:5S 7D:- 7B:7D 4B:- 4C:4B 4D:- 5C:- 8C:- 9S:4D+5C 3D:- 6S:- 4S:- 3B:3D 10B:4S+6S 9B:- 2D:- 8D:8C 5D:- 10C:- 7S:2D+5D 6C:- 9C:9B 10D:10C 6D:6C 8B:- 7C:- 10S:- 9D:-",
+   "d": 18,
+   "final_digest": "ba1d02a97204ddf1cd22649fad91a9ddcb2ce8b30c5aa938a3105f5c698af391",
+   "forfeit": null,
+   "log_sha256": "0c9b6c669ac7dc746da6e4b6e6c0fe86c8b7e133c982f196910874cc4e1b2cd1",
+   "points": [
+    5,
+    7
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "8D:- 2S:- 10D:2S+8D AB:- AC:AB AD:- AS:AD 3C:- 3B:3C 3D:- 3S:3D 2D:- 2C:2D 6B:- 6S:6B 4B:- 4C:4B 7C:- 7B:7C 4S:- 9S:- 4D:4S 9B:9S 5S:- 5B:5S 9C:- 5C:- 9D:9C 8B:- 5D:5C 8S:8B 7S:- 2B:- 7D:7S 10S:- 8C:- 6C:- 10B:10S 10C:2B+8C 6D:6C",
+   "d": 18,
+   "final_digest": "c3c45c698b9081e868eddad56237c87113c8b526494d98b534d8321ca2453011",
+   "forfeit": null,
+   "log_sha256": "93488d54609656f3b0923e003f46fd85db3753ac777a82a37f563ac30cb86fa9",
+   "points": [
+    14,
+    1
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "8D:- 2S:- 10D:2S+8D AB:- AC:AB AD:- AS:AD 3C:- 3B:3C 3D:- 3S:3D 2D:- 2C:2D 6B:- 6S:6B 4B:- 4C:4B 7C:- 7B:7C 4S:- 9S:- 4D:4S 9B:9S 5S:- 5B:5S 9C:- 5C:- 9D:9C 8B:- 5D:5C 8S:8B 7S:- 2B:- 7D:7S 10S:- 8C:- 6C:- 10B:10S 10C:2B+8C 6D:6C",
+   "d": 18,
+   "final_digest": "dec6dc39be84a6dc6569cc6c99501a0a22318b11704cb6952fc118ae4263a933",
+   "forfeit": null,
+   "log_sha256": "93488d54609656f3b0923e003f46fd85db3753ac777a82a37f563ac30cb86fa9",
+   "points": [
+    1,
+    14
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AC:- AD:AC AS:- AB:AS 2B:- 2S:2B 3S:- 3C:3S 2C:- 6B:- 8S:2C+6B 5S:- 5B:5S 7D:- 7B:7D 4B:- 4C:4B 4D:- 5C:- 8C:- 9S:4D+5C 3D:- 6S:- 4S:- 3B:3D 10B:4S+6S 9B:- 2D:- 8D:8C 5D:- 10C:- 7S:2D+5D 6C:- 9C:9B 10D:10C 6D:6C 8B:- 7C:- 10S:- 9D:-",
+   "d": 18,
+   "final_digest": "ee7d2a84bafca13cf60c2821a32c9d7307add4177444a003623ee1cc3434278b",
+   "forfeit": null,
+   "log_sha256": "0c9b6c669ac7dc746da6e4b6e6c0fe86c8b7e133c982f196910874cc4e1b2cd1",
+   "points": [
+    7,
+    5
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AC:- AD:AC AS:- AB:AS 2B:- 2S:2B 3S:- 3C:3S 2C:- 6B:- 8S:2C+6B 5S:- 5B:5S 7D:- 7B:7D 4B:- 4C:4B 4D:- 5C:- 8C:- 9S:4D+5C 3D:- 6S:- 4S:- 3B:3D 10B:4S+6S 9B:- 2D:- 8D:8C 5D:- 10C:- 7S:2D+5D 6C:- 9C:9B 10D:10C 6D:6C 8B:- 7C:- 10S:- 9D:-",
+   "d": 18,
+   "final_digest": "87adeabfa1d44377d8095ac7cb108d3e09199228e84f15586da674ccef50bfce",
+   "forfeit": null,
+   "log_sha256": "0c9b6c669ac7dc746da6e4b6e6c0fe86c8b7e133c982f196910874cc4e1b2cd1",
+   "points": [
+    5,
+    7
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "8D:- 2S:- 10D:2S+8D AB:- AC:AB AD:- AS:AD 3C:- 3B:3C 3D:- 3S:3D 2D:- 2C:2D 6B:- 6S:6B 4B:- 4C:4B 7C:- 7B:7C 4S:- 9S:- 4D:4S 9B:9S 5S:- 5B:5S 9C:- 5C:- 9D:9C 8B:- 5D:5C 8S:8B 7S:- 2B:- 7D:7S 10S:- 8C:- 6C:- 10B:10S 10C:2B+8C 6D:6C",
+   "d": 18,
+   "final_digest": "80c9d9dae97a915fced3b8d64d0f6802161653a9b2dc23dad8828efa683bf97e",
+   "forfeit": null,
+   "log_sha256": "93488d54609656f3b0923e003f46fd85db3753ac777a82a37f563ac30cb86fa9",
+   "points": [
+    14,
+    1
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "8D:- 2S:- 10D:2S+8D AB:- AC:AB AD:- AS:AD 3C:- 3B:3C 3D:- 3S:3D 2D:- 2C:2D 6B:- 6S:6B 4B:- 4C:4B 7C:- 7B:7C 4S:- 9S:- 4D:4S 9B:9S 5S:- 5B:5S 9C:- 5C:- 9D:9C 8B:- 5D:5C 8S:8B 7S:- 2B:- 7D:7S 10S:- 8C:- 6C:- 10B:10S 10C:2B+8C 6D:6C",
+   "d": 18,
+   "final_digest": "9c2ee6599066a0cc43bdaa11cc4443e51bfc6528eee1595b9842cd11df3b8cce",
+   "forfeit": null,
+   "log_sha256": "93488d54609656f3b0923e003f46fd85db3753ac777a82a37f563ac30cb86fa9",
+   "points": [
+    1,
+    14
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AC:- AD:AC AS:- AB:AS 2B:- 2S:2B 3S:- 3C:3S 2C:- 6B:- 8S:2C+6B 5S:- 5B:5S 7D:- 7B:7D 4B:- 4C:4B 4D:- 5C:- 8C:- 9S:4D+5C 3D:- 6S:- 4S:- 3B:3D 10B:4S+6S 9B:- 2D:- 8D:8C 5D:- 10C:- 7S:2D+5D 6C:- 9C:9B 10D:10C 6D:6C 8B:- 7C:- 10S:- 9D:-",
+   "d": 18,
+   "final_digest": "db0677c7e1ebb245d7295e8d437dddcfe94a6c8fd0957f6e00a71b881d160dc9",
+   "forfeit": null,
+   "log_sha256": "0c9b6c669ac7dc746da6e4b6e6c0fe86c8b7e133c982f196910874cc4e1b2cd1",
+   "points": [
+    7,
+    5
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2C:- 8S:- 10D:2C+8S 2S:- 2D:2S 6S:- 6C:6S 2B:- 3S:- 3D:3S AB:- AC:AB 4S:- 4B:4S 3C:- 5C:2B+3C 6B:- 5S:- 5B:5S 6D:6B 7B:- 7S:7B 8B:- 7D:- 8D:8B 7C:7D 8C:- AD:- 9B:AD+8C 9C:- 9D:9C 4C:- 4D:4C 3B:- 10C:- AS:- 10B:10C 9S:- 10S:AS+9S 5D:-",
+   "d": 19,
+   "final_digest": "b5603eaf4065a455aba5c39ea55425f4ef97a70bf224ff3119afc242f67f226b",
+   "forfeit": null,
+   "log_sha256": "65a07e2168cf298b8e9520e6aa50318f684ff55dfabc293b81efa4bef54361ec",
+   "points": [
+    8,
+    6
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "8D:- 8S:8D 3C:- AC:- 4D:AC+3C 3B:- 5B:- 5C:5B 3S:3B 4B:- AB:- 5D:AB+4B 9B:- 9C:9B 8C:- AS:- 6B:- 7C:AS+6B 8B:8C 2B:- 2C:2B 5S:- 6C:- 6D:6C 2D:- 7S:2D+5S 10S:- 2S:- 10B:10S 3D:- 10D:- AD:- 4S:AD+3D 6S:- 9D:- 4C:- 7B:- 9S:9D 10C:10D 7D:7B",
+   "d": 19,
+   "final_digest": "2f802abaedde95c091f4dfd793dd4901a324edfb834672ea9ca73bd990a12c2d",
+   "forfeit": null,
+   "log_sha256": "66ab42ee5b759adc0bfc0af5f0508d4577b8a52eaa75f3827dc61c79c6bcc33a",
+   "points": [
+    4,
+    8
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "8D:- 8S:8D 3C:- AC:- 4D:AC+3C 3B:- 5B:- 5C:5B 3S:3B 4B:- AB:- 5D:AB+4B 9B:- 9C:9B 8C:- AS:- 6B:- 7C:AS+6B 8B:8C 2B:- 2C:2B 5S:- 6C:- 6D:6C 2D:- 7S:2D+5S 10S:- 2S:- 10B:10S 3D:- 10D:- AD:- 4S:AD+3D 6S:- 9D:- 4C:- 7B:- 9S:9D 10C:10D 7D:7B",
+   "d": 19,
+   "final_digest": "e7449db8a8a631db816133de32f9349fb8474f1d3580601ce047a9d4338250ac",
+   "forfeit": null,
+   "log_sha256": "66ab42ee5b759adc0bfc0af5f0508d4577b8a52eaa75f3827dc61c79c6bcc33a",
+   "points": [
+    8,
+    4
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2C:- 8S:- 10D:2C+8S 2S:- 2D:2S 6S:- 6C:6S 2B:- 3S:- 3D:3S AB:- AC:AB 4S:- 4B:4S 3C:- 5C:2B+3C 6B:- 5S:- 5B:5S 6D:6B 7B:- 7S:7B 8B:- 7D:- 8D:8B 7C:7D 8C:- AD:- 9B:AD+8C 9C:- 9D:9C 4C:- 4D:4C 3B:- 10C:- AS:- 10B:10C 9S:- 10S:AS+9S 5D:-",
+   "d": 19,
+   "final_digest": "33c6036fdd6dc5520ee491d62e2ef35d95298f2feb2b678358519fe5d28b0e53",
+   "forfeit": null,
+   "log_sha256": "65a07e2168cf298b8e9520e6aa50318f684ff55dfabc293b81efa4bef54361ec",
+   "points": [
+    6,
+    8
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2C:- 8S:- 10D:2C+8S 2S:- 2D:2S 6S:- 6C:6S 2B:- 3S:- 3D:3S AB:- AC:AB 4S:- 4B:4S 3C:- 5C:2B+3C 6B:- 5S:- 5B:5S 6D:6B 7B:- 7S:7B 8B:- 7D:- 8D:8B 7C:7D 8C:- AD:- 9B:AD+8C 9C:- 9D:9C 4C:- 4D:4C 3B:- 10C:- AS:- 10B:10C 9S:- 10S:AS+9S 5D:-",
+   "d": 19,
+   "final_digest": "b3ee07e4ffb1c1a2b209f53dda65b27706e3e89b4d5320e1f231923cd6608653",
+   "forfeit": null,
+   "log_sha256": "65a07e2168cf298b8e9520e6aa50318f684ff55dfabc293b81efa4bef54361ec",
+   "points": [
+    8,
+    6
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "8D:- 8S:8D 3C:- AC:- 4D:AC+3C 3B:- 5B:- 5C:5B 3S:3B 4B:- AB:- 5D:AB+4B 9B:- 9C:9B 8C:- AS:- 6B:- 7C:AS+6B 8B:8C 2B:- 2C:2B 5S:- 6C:- 6D:6C 2D:- 7S:2D+5S 10S:- 2S:- 10B:10S 3D:- 10D:- AD:- 4S:AD+3D 6S:- 9D:- 4C:- 7B:- 9S:9D 10C:10D 7D:7B",
+   "d": 19,
+   "final_digest": "1afa2ea3a6cf38eaeec185fbf772f4bf931cb7be24c2d1db7301898cb666ce2d",
+   "forfeit": null,
+   "log_sha256": "66ab42ee5b759adc0bfc0af5f0508d4577b8a52eaa75f3827dc61c79c6bcc33a",
+   "points": [
+    4,
+    8
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "8D:- 8S:8D 3C:- AC:- 4D:AC+3C 3B:- 5B:- 5C:5B 3S:3B 4B:- AB:- 5D:AB+4B 9B:- 9C:9B 8C:- AS:- 6B:- 7C:AS+6B 8B:8C 2B:- 2C:2B 5S:- 6C:- 6D:6C 2D:- 7S:2D+5S 10S:- 2S:- 10B:10S 3D:- 10D:- AD:- 4S:AD+3D 6S:- 9D:- 4C:- 7B:- 9S:9D 10C:10D 7D:7B",
+   "d": 19,
+   "final_digest": "85f8ac7bc6c96ab72a871efb1684e25ec7ad13fa63b66425d09d408498e4650b",
+   "forfeit": null,
+   "log_sha256": "66ab42ee5b759adc0bfc0af5f0508d4577b8a52eaa75f3827dc61c79c6bcc33a",
+   "points": [
+    8,
+    4
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2C:- 8S:- 10D:2C+8S 2S:- 2D:2S 6S:- 6C:6S 2B:- 3S:- 3D:3S AB:- AC:AB 4S:- 4B:4S 3C:- 5C:2B+3C 6B:- 5S:- 5B:5S 6D:6B 7B:- 7S:7B 8B:- 7D:- 8D:8B 7C:7D 8C:- AD:- 9B:AD+8C 9C:- 9D:9C 4C:- 4D:4C 3B:- 10C:- AS:- 10B:10C 9S:- 10S:AS+9S 5D:-",
+   "d": 19,
+   "final_digest": "08252175e5a59aa678aa6f093d10d30a05933d55748900690cdfb59086f70791",
+   "forfeit": null,
+   "log_sha256": "65a07e2168cf298b8e9520e6aa50318f684ff55dfabc293b81efa4bef54361ec",
+   "points": [
+    6,
+    8
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2C:- 2D:2C AB:- AC:AB 2S:- 8D:- 4C:- 10D:2S+8D 4S:4C 3B:- 5B:- 8S:3B+5B AD:- 3C:- 4D:AD+3C 10B:- 3S:- 3D:3S 5S:- 4B:- 9S:4B+5S 5C:- 5D:5C 10S:10B 6B:- 6C:6B 7B:- 7D:7B 6S:- 6D:6S 7C:- 2B:- 8B:- 9B:2B+7C 7S:- 10C:- 8C:8B 9D:- 9C:9D AS:-",
+   "d": 20,
+   "final_digest": "e7185ed098f58cc9efa36b82ce366ed135d2283d6473de19a73e5574f3a81ece",
+   "forfeit": null,
+   "log_sha256": "5f6552371106261f7e5e30019b68fe4c78f38fb7e87a2b5077ce8316d7122e11",
+   "points": [
+    2,
+    11
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- 3B:- 4D:AD+3B AC:- 2S:- 3D:AC+2S 5B:- AS:- 6S:AS+5B 3C:- 7B:- 10D:3C+7B 8C:- 8D:8C 5D:- 2B:- 2C:2B 5C:5D 4C:- 4B:4C 4S:- 2D:- 9C:- 8S:- 6B:2D+4S 9D:9C 5S:- 10B:- 8B:8S 6C:- 7S:- 7D:7S 3S:- 6D:6C 7C:- 10C:10B 9S:- 9B:9S AB:- 10S:3S+7C",
+   "d": 20,
+   "final_digest": "d6bc33a936a7187e7372ecc625ec60a48bbb45f35c57fce4b7bf40a25dd0ebc9",
+   "forfeit": null,
+   "log_sha256": "c169aeee634867a4197637dfa80a332e5d9f8d0e165a7c0268fecf2ffe729625",
+   "points": [
+    2,
+    9
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- 3B:- 4D:AD+3B AC:- 2S:- 3D:AC+2S 5B:- AS:- 6S:AS+5B 3C:- 7B:- 10D:3C+7B 8C:- 8D:8C 5D:- 2B:- 2C:2B 5C:5D 4C:- 4B:4C 4S:- 2D:- 9C:- 8S:- 6B:2D+4S 9D:9C 5S:- 10B:- 8B:8S 6C:- 7S:- 7D:7S 3S:- 6D:6C 7C:- 10C:10B 9S:- 9B:9S AB:- 10S:3S+7C",
+   "d": 20,
+   "final_digest": "499167955ea95a1e6b60c8ac3ae4a8d9067825ef58e209dd016faffe1389435c",
+   "forfeit": null,
+   "log_sha256": "c169aeee634867a4197637dfa80a332e5d9f8d0e165a7c0268fecf2ffe729625",
+   "points": [
+    9,
+    2
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2C:- 2D:2C AB:- AC:AB 2S:- 8D:- 4C:- 10D:2S+8D 4S:4C 3B:- 5B:- 8S:3B+5B AD:- 3C:- 4D:AD+3C 10B:- 3S:- 3D:3S 5S:- 4B:- 9S:4B+5S 5C:- 5D:5C 10S:10B 6B:- 6C:6B 7B:- 7D:7B 6S:- 6D:6S 7C:- 2B:- 8B:- 9B:2B+7C 7S:- 10C:- 8C:8B 9D:- 9C:9D AS:-",
+   "d": 20,
+   "final_digest": "9e218d19e8e68898a82bdcd244730d2fdf0ddd317e773e8c9b5ff72a35311966",
+   "forfeit": null,
+   "log_sha256": "5f6552371106261f7e5e30019b68fe4c78f38fb7e87a2b5077ce8316d7122e11",
+   "points": [
+    11,
+    2
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2C:- 2D:2C AB:- AC:AB 2S:- 8D:- 4C:- 10D:2S+8D 4S:4C 3B:- 5B:- 8S:3B+5B AD:- 3C:- 4D:AD+3C 10B:- 3S:- 3D:3S 5S:- 4B:- 9S:4B+5S 5C:- 5D:5C 10S:10B 6B:- 6C:6B 7B:- 7D:7B 6S:- 6D:6S 7C:- 2B:- 8B:- 9B:2B+7C 7S:- 10C:- 8C:8B 9D:- 9C:9D AS:-",
+   "d": 20,
+   "final_digest": "e41429deb8d0a509e649f95ce94dbd6ea85bc8277877b08faa4eb51fc872c926",
+   "forfeit": null,
+   "log_sha256": "5f6552371106261f7e5e30019b68fe4c78f38fb7e87a2b5077ce8316d7122e11",
+   "points": [
+    2,
+    11
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- 3B:- 4D:AD+3B AC:- 2S:- 3D:AC+2S 5B:- AS:- 6S:AS+5B 3C:- 7B:- 10D:3C+7B 8C:- 8D:8C 5D:- 2B:- 2C:2B 5C:5D 4C:- 4B:4C 4S:- 2D:- 9C:- 8S:- 6B:2D+4S 9D:9C 5S:- 10B:- 8B:8S 6C:- 7S:- 7D:7S 3S:- 6D:6C 7C:- 10C:10B 9S:- 9B:9S AB:- 10S:3S+7C",
+   "d": 20,
+   "final_digest": "3c2cc1eef7c4aef1d6f3d4b99b1c17afd31f591cc30bc9dffc69d886caeb61ab",
+   "forfeit": null,
+   "log_sha256": "c169aeee634867a4197637dfa80a332e5d9f8d0e165a7c0268fecf2ffe729625",
+   "points": [
+    2,
+    9
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- 3B:- 4D:AD+3B AC:- 2S:- 3D:AC+2S 5B:- AS:- 6S:AS+5B 3C:- 7B:- 10D:3C+7B 8C:- 8D:8C 5D:- 2B:- 2C:2B 5C:5D 4C:- 4B:4C 4S:- 2D:- 9C:- 8S:- 6B:2D+4S 9D:9C 5S:- 10B:- 8B:8S 6C:- 7S:- 7D:7S 3S:- 6D:6C 7C:- 10C:10B 9S:- 9B:9S AB:- 10S:3S+7C",
+   "d": 20,
+   "final_digest": "ff395cb7d9413cd9bb36ca4e45358fb408ae130bccbffa99a4853705e9061ce1",
+   "forfeit": null,
+   "log_sha256": "c169aeee634867a4197637dfa80a332e5d9f8d0e165a7c0268fecf2ffe729625",
+   "points": [
+    9,
+    2
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2C:- 2D:2C AB:- AC:AB 2S:- 8D:- 4C:- 10D:2S+8D 4S:4C 3B:- 5B:- 8S:3B+5B AD:- 3C:- 4D:AD+3C 10B:- 3S:- 3D:3S 5S:- 4B:- 9S:4B+5S 5C:- 5D:5C 10S:10B 6B:- 6C:6B 7B:- 7D:7B 6S:- 6D:6S 7C:- 2B:- 8B:- 9B:2B+7C 7S:- 10C:- 8C:8B 9D:- 9C:9D AS:-",
+   "d": 20,
+   "final_digest": "1bec53a00428e675f205d2e707c6fe1b24f63b9ae92a3072532293939a8b9fe1",
+   "forfeit": null,
+   "log_sha256": "5f6552371106261f7e5e30019b68fe4c78f38fb7e87a2b5077ce8316d7122e11",
+   "points": [
+    11,
+    2
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2B:- 2S:2B AB:- AS:AB AD:- AC:AD 2C:- 3D:- 2D:2C 3B:3D 3C:- 3S:3C 4C:- 5C:- 5S:5C 4S:4C 6B:- 6C:6B 4B:- 10S:- 10C:10S 10D:- 4D:4B 10B:10D 7C:- 7S:7C 7B:- 8B:- 8D:8B 8C:- 7D:7B 9S:- 9B:9S 5B:- 8S:8C 5D:5B 9C:- 6S:- 6D:6S 9D:9C",
+   "d": 21,
+   "final_digest": "796059bb90a01996abfca7133d167c3919c4a37f64b02c452a7e5b798246ecb7",
+   "forfeit": null,
+   "log_sha256": "6d1eafce037a0c589347d481cb643420e23a63b88c027ebd95e17cc46f0a6079",
+   "points": [
+    1,
+    12
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- AC:AD 8S:- 8B:8S 9C:- 2S:- 2C:2S 9D:9C 8D:- 8C:8D 3C:- 3D:3C 2B:- 3B:- 5S:2B+3B AS:- 2D:- 5B:- 7B:2D+5B 3S:- 4C:AS+3S 5C:- AB:- 5D:5C 6B:- 7S:AB+6B 4B:- 4S:4B 10C:- 10D:10C 4D:- 9S:- 9B:9S 6C:- 6D:6C 10B:- 7C:- 6S:- 7D:7C 10S:10B",
+   "d": 21,
+   "final_digest": "bcf9602b43dccbdd2686151c7d9bc49d4f6a3146067a2c8554570f64bce256d3",
+   "forfeit": null,
+   "log_sha256": "9e21650527b9095a16202d52cf3e88e223021aca4545139230e6897dee4769c2",
+   "points": [
+    4,
+    10
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- AC:AD 8S:- 8B:8S 9C:- 2S:- 2C:2S 9D:9C 8D:- 8C:8D 3C:- 3D:3C 2B:- 3B:- 5S:2B+3B AS:- 2D:- 5B:- 7B:2D+5B 3S:- 4C:AS+3S 5C:- AB:- 5D:5C 6B:- 7S:AB+6B 4B:- 4S:4B 10C:- 10D:10C 4D:- 9S:- 9B:9S 6C:- 6D:6C 10B:- 7C:- 6S:- 7D:7C 10S:10B",
+   "d": 21,
+   "final_digest": "83290f687f0d221cd046013598d2fbfa857dafa3e1b0d7db195e88e7f956b3f8",
+   "forfeit": null,
+   "log_sha256": "9e21650527b9095a16202d52cf3e88e223021aca4545139230e6897dee4769c2",
+   "points": [
+    10,
+    4
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2B:- 2S:2B AB:- AS:AB AD:- AC:AD 2C:- 3D:- 2D:2C 3B:3D 3C:- 3S:3C 4C:- 5C:- 5S:5C 4S:4C 6B:- 6C:6B 4B:- 10S:- 10C:10S 10D:- 4D:4B 10B:10D 7C:- 7S:7C 7B:- 8B:- 8D:8B 8C:- 7D:7B 9S:- 9B:9S 5B:- 8S:8C 5D:5B 9C:- 6S:- 6D:6S 9D:9C",
+   "d": 21,
+   "final_digest": "30a49d7c53007ad9ef7a6b9d3d77c55e145393c8faefcd27cc68aafef7c77f73",
+   "forfeit": null,
+   "log_sha256": "6d1eafce037a0c589347d481cb643420e23a63b88c027ebd95e17cc46f0a6079",
+   "points": [
+    12,
+    1
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2B:- 2S:2B AB:- AS:AB AD:- AC:AD 2C:- 3D:- 2D:2C 3B:3D 3C:- 3S:3C 4C:- 5C:- 5S:5C 4S:4C 6B:- 6C:6B 4B:- 10S:- 10C:10S 10D:- 4D:4B 10B:10D 7C:- 7S:7C 7B:- 8B:- 8D:8B 8C:- 7D:7B 9S:- 9B:9S 5B:- 8S:8C 5D:5B 9C:- 6S:- 6D:6S 9D:9C",
+   "d": 21,
+   "final_digest": "3477c645164d893a923d9a819b5baaa26cb3db28d126cdf2aa6d9b8de5526438",
+   "forfeit": null,
+   "log_sha256": "6d1eafce037a0c589347d481cb643420e23a63b88c027ebd95e17cc46f0a6079",
+   "points": [
+    1,
+    12
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- AC:AD 8S:- 8B:8S 9C:- 2S:- 2C:2S 9D:9C 8D:- 8C:8D 3C:- 3D:3C 2B:- 3B:- 5S:2B+3B AS:- 2D:- 5B:- 7B:2D+5B 3S:- 4C:AS+3S 5C:- AB:- 5D:5C 6B:- 7S:AB+6B 4B:- 4S:4B 10C:- 10D:10C 4D:- 9S:- 9B:9S 6C:- 6D:6C 10B:- 7C:- 6S:- 7D:7C 10S:10B",
+   "d": 21,
+   "final_digest": "1fc595d0ed9688ac3ad333586691aaa704b57d8493c671f0a90ff9c7cbe6ebfa",
+   "forfeit": null,
+   "log_sha256": "9e21650527b9095a16202d52cf3e88e223021aca4545139230e6897dee4769c2",
+   "points": [
+    4,
+    10
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- AC:AD 8S:- 8B:8S 9C:- 2S:- 2C:2S 9D:9C 8D:- 8C:8D 3C:- 3D:3C 2B:- 3B:- 5S:2B+3B AS:- 2D:- 5B:- 7B:2D+5B 3S:- 4C:AS+3S 5C:- AB:- 5D:5C 6B:- 7S:AB+6B 4B:- 4S:4B 10C:- 10D:10C 4D:- 9S:- 9B:9S 6C:- 6D:6C 10B:- 7C:- 6S:- 7D:7C 10S:10B",
+   "d": 21,
+   "final_digest": "125fac3dbf99d0324f9e4dd31c43b00471e0ff09fd1ced0fa32b3258c17e0498",
+   "forfeit": null,
+   "log_sha256": "9e21650527b9095a16202d52cf3e88e223021aca4545139230e6897dee4769c2",
+   "points": [
+    10,
+    4
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2B:- 2S:2B AB:- AS:AB AD:- AC:AD 2C:- 3D:- 2D:2C 3B:3D 3C:- 3S:3C 4C:- 5C:- 5S:5C 4S:4C 6B:- 6C:6B 4B:- 10S:- 10C:10S 10D:- 4D:4B 10B:10D 7C:- 7S:7C 7B:- 8B:- 8D:8B 8C:- 7D:7B 9S:- 9B:9S 5B:- 8S:8C 5D:5B 9C:- 6S:- 6D:6S 9D:9C",
+   "d": 21,
+   "final_digest": "7c7622a0ab51fd39184476689e308afa19eed395a7c8bf89163523137ae43f72",
+   "forfeit": null,
+   "log_sha256": "6d1eafce037a0c589347d481cb643420e23a63b88c027ebd95e17cc46f0a6079",
+   "points": [
+    12,
+    1
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AS:- AD:AS AC:- 10D:- 10S:10D AB:AC 2B:- 2C:2B 4C:- 4S:4C 2D:- 8D:- 8B:8D 2S:2D 4B:- 6S:- 6D:6S 10B:- 4D:4B 5C:- 5S:5C 3C:- 3D:3C 9C:- 9D:9C 9S:- 9B:9S 6C:- 6B:6C 7S:- 5B:- 7B:7S 8S:- 3B:- 5D:5B 3S:3B 7D:- 7C:7D 8C:8S 10C:10B",
+   "d": 22,
+   "final_digest": "6eb0d775c85acff06f8f626b61d7e37140cb1f7c6cb0afacd1ba482595f99230",
+   "forfeit": null,
+   "log_sha256": "68ee597fc17d3f4fcb427bade946f3791216c5aef67570f364b235374defe075",
+   "points": [
+    2,
+    7
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "8S:- AB:- 9B:AB+8S 2C:- 10S:- 2S:2C 5B:- 10D:10S 5S:5B AD:- AC:AD 3S:- 6B:- 9S:3S+6B 4B:- 5C:- 4C:4B 3B:- 8C:3B+5C 6C:- AS:- 7S:AS+6C 5D:- 6S:- 7D:- 7C:7D 2D:- 7B:2D+5D 6D:6S 3C:- 3D:3C 9C:- 9D:9C 4S:- 4D:4S 10C:- 8B:- 10B:10C 2B:- 8D:8B",
+   "d": 22,
+   "final_digest": "4ce5c665181e15b84429f6dba40678b4da27df4bbfdd51d94115ce6ff97f0124",
+   "forfeit": null,
+   "log_sha256": "432feccd8ea9eb42c276e463c9f4f99a77481d30af702f070763cd936686dd89",
+   "points": [
+    8,
+    4
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "8S:- AB:- 9B:AB+8S 2C:- 10S:- 2S:2C 5B:- 10D:10S 5S:5B AD:- AC:AD 3S:- 6B:- 9S:3S+6B 4B:- 5C:- 4C:4B 3B:- 8C:3B+5C 6C:- AS:- 7S:AS+6C 5D:- 6S:- 7D:- 7C:7D 2D:- 7B:2D+5D 6D:6S 3C:- 3D:3C 9C:- 9D:9C 4S:- 4D:4S 10C:- 8B:- 10B:10C 2B:- 8D:8B",
+   "d": 22,
+   "final_digest": "ae54bbc1f32f662ace0f374c82ef23117f07a124e268f19657a03d6c9cf9882a",
+   "forfeit": null,
+   "log_sha256": "432feccd8ea9eb42c276e463c9f4f99a77481d30af702f070763cd936686dd89",
+   "points": [
+    4,
+    8
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AS:- AD:AS AC:- 10D:- 10S:10D AB:AC 2B:- 2C:2B 4C:- 4S:4C 2D:- 8D:- 8B:8D 2S:2D 4B:- 6S:- 6D:6S 10B:- 4D:4B 5C:- 5S:5C 3C:- 3D:3C 9C:- 9D:9C 9S:- 9B:9S 6C:- 6B:6C 7S:- 5B:- 7B:7S 8S:- 3B:- 5D:5B 3S:3B 7D:- 7C:7D 8C:8S 10C:10B",
+   "d": 22,
+   "final_digest": "e868a4c4ea5b93f9d7961fb2b6fa2bd4ba2d015b9ffdc48c5e0d639bd2ed29b5",
+   "forfeit": null,
+   "log_sha256": "68ee597fc17d3f4fcb427bade946f3791216c5aef67570f364b235374defe075",
+   "points": [
+    7,
+    2
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AS:- AD:AS AC:- 10D:- 10S:10D AB:AC 2B:- 2C:2B 4C:- 4S:4C 2D:- 8D:- 8B:8D 2S:2D 4B:- 6S:- 6D:6S 10B:- 4D:4B 5C:- 5S:5C 3C:- 3D:3C 9C:- 9D:9C 9S:- 9B:9S 6C:- 6B:6C 7S:- 5B:- 7B:7S 8S:- 3B:- 5D:5B 3S:3B 7D:- 7C:7D 8C:8S 10C:10B",
+   "d": 22,
+   "final_digest": "06ed9f2f1de193d8c8a672ac5b5a47432b606f2d8b63d66080dd4b896dc30baa",
+   "forfeit": null,
+   "log_sha256": "68ee597fc17d3f4fcb427bade946f3791216c5aef67570f364b235374defe075",
+   "points": [
+    2,
+    7
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "8S:- AB:- 9B:AB+8S 2C:- 10S:- 2S:2C 5B:- 10D:10S 5S:5B AD:- AC:AD 3S:- 6B:- 9S:3S+6B 4B:- 5C:- 4C:4B 3B:- 8C:3B+5C 6C:- AS:- 7S:AS+6C 5D:- 6S:- 7D:- 7C:7D 2D:- 7B:2D+5D 6D:6S 3C:- 3D:3C 9C:- 9D:9C 4S:- 4D:4S 10C:- 8B:- 10B:10C 2B:- 8D:8B",
+   "d": 22,
+   "final_digest": "bdf94ef7b2251a81842673ca8e7a8d7ccee084f2c976386621dd5483f3344d92",
+   "forfeit": null,
+   "log_sha256": "432feccd8ea9eb42c276e463c9f4f99a77481d30af702f070763cd936686dd89",
+   "points": [
+    8,
+    4
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "8S:- AB:- 9B:AB+8S 2C:- 10S:- 2S:2C 5B:- 10D:10S 5S:5B AD:- AC:AD 3S:- 6B:- 9S:3S+6B 4B:- 5C:- 4C:4B 3B:- 8C:3B+5C 6C:- AS:- 7S:AS+6C 5D:- 6S:- 7D:- 7C:7D 2D:- 7B:2D+5D 6D:6S 3C:- 3D:3C 9C:- 9D:9C 4S:- 4D:4S 10C:- 8B:- 10B:10C 2B:- 8D:8B",
+   "d": 22,
+   "final_digest": "1bb0e8d4679a41ad448b917c00f1d981b31175a46d8c845381a26d144f4ec469",
+   "forfeit": null,
+   "log_sha256": "432feccd8ea9eb42c276e463c9f4f99a77481d30af702f070763cd936686dd89",
+   "points": [
+    4,
+    8
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AS:- AD:AS AC:- 10D:- 10S:10D AB:AC 2B:- 2C:2B 4C:- 4S:4C 2D:- 8D:- 8B:8D 2S:2D 4B:- 6S:- 6D:6S 10B:- 4D:4B 5C:- 5S:5C 3C:- 3D:3C 9C:- 9D:9C 9S:- 9B:9S 6C:- 6B:6C 7S:- 5B:- 7B:7S 8S:- 3B:- 5D:5B 3S:3B 7D:- 7C:7D 8C:8S 10C:10B",
+   "d": 22,
+   "final_digest": "c72462e7f1657f2be677bc7851066f979f8ba12ff61e4bcf87090c9cb55769c1",
+   "forfeit": null,
+   "log_sha256": "68ee597fc17d3f4fcb427bade946f3791216c5aef67570f364b235374defe075",
+   "points": [
+    7,
+    2
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2B:- AD:- AC:AD 9C:- 2D:2B 3C:- 9D:9C 3B:3C 2C:- 10D:- 2S:2C 5S:- 5C:5S 10B:10D AS:- 8B:- 9B:AS+8B AB:- 4B:- 5D:AB+4B 4S:- 4C:4S 5B:- 6D:- 6S:6D 10S:- 6B:- 6C:6B 3D:- 7S:- 7D:7S 3S:3D 8S:- 7B:- 8C:8S 10C:10S 8D:- 7C:7B 4D:- 9S:4D+5B",
+   "d": 23,
+   "final_digest": "3fd2947a132ac6909bc001003f704b2d8508fdcf4a13ae3c475e4a9ae04088bf",
+   "forfeit": null,
+   "log_sha256": "9140da190fbeb0e4dbbeee24202f6b3e9ed416148cf496474dbb07300f5cf8ca",
+   "points": [
+    2,
+    6
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "8D:- AB:- AC:AB 8B:8D 6S:- AD:- 6B:6S 3B:- 4S:AD+3B 3C:- 5B:- 3S:3C 5C:5B 4C:- 4B:4C 5S:- 8S:- 7B:- 7D:7B 5D:5S 2C:- 10D:2C+8S 2S:- 6C:- 2B:2S 7C:- 8C:- 6D:6C 3D:- 10B:3D+7C 4D:- 9C:- 9B:9C 7S:- AS:- 9S:AS+8C 2D:- 10S:- 9D:2D+7S 10C:10S",
+   "d": 23,
+   "final_digest": "2231ba16b84805a5c691a5ecd7f2d30b0f418308b1e98f97952cd13c9778acc8",
+   "forfeit": null,
+   "log_sha256": "674aca6925962d32f38977f4380c0a252debcc75927628fdbf6ccf60e4b7267c",
+   "points": [
+    5,
+    3
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "8D:- AB:- AC:AB 8B:8D 6S:- AD:- 6B:6S 3B:- 4S:AD+3B 3C:- 5B:- 3S:3C 5C:5B 4C:- 4B:4C 5S:- 8S:- 7B:- 7D:7B 5D:5S 2C:- 10D:2C+8S 2S:- 6C:- 2B:2S 7C:- 8C:- 6D:6C 3D:- 10B:3D+7C 4D:- 9C:- 9B:9C 7S:- AS:- 9S:AS+8C 2D:- 10S:- 9D:2D+7S 10C:10S",
+   "d": 23,
+   "final_digest": "c30000b76039403a900bf8dbb6b72192cf1d56e1271647f7eb0dccace8b9d757",
+   "forfeit": null,
+   "log_sha256": "674aca6925962d32f38977f4380c0a252debcc75927628fdbf6ccf60e4b7267c",
+   "points": [
+    3,
+    5
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2B:- AD:- AC:AD 9C:- 2D:2B 3C:- 9D:9C 3B:3C 2C:- 10D:- 2S:2C 5S:- 5C:5S 10B:10D AS:- 8B:- 9B:AS+8B AB:- 4B:- 5D:AB+4B 4S:- 4C:4S 5B:- 6D:- 6S:6D 10S:- 6B:- 6C:6B 3D:- 7S:- 7D:7S 3S:3D 8S:- 7B:- 8C:8S 10C:10S 8D:- 7C:7B 4D:- 9S:4D+5B",
+   "d": 23,
+   "final_digest": "f926ce6cdc5b8fc174b131befec8ebeb093b24d98f4d15ad9e5cf2adeef605de",
+   "forfeit": null,
+   "log_sha256": "9140da190fbeb0e4dbbeee24202f6b3e9ed416148cf496474dbb07300f5cf8ca",
+   "points": [
+    6,
+    2
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2B:- AD:- AC:AD 9C:- 2D:2B 3C:- 9D:9C 3B:3C 2C:- 10D:- 2S:2C 5S:- 5C:5S 10B:10D AS:- 8B:- 9B:AS+8B AB:- 4B:- 5D:AB+4B 4S:- 4C:4S 5B:- 6D:- 6S:6D 10S:- 6B:- 6C:6B 3D:- 7S:- 7D:7S 3S:3D 8S:- 7B:- 8C:8S 10C:10S 8D:- 7C:7B 4D:- 9S:4D+5B",
+   "d": 23,
+   "final_digest": "d0406afef0e9c032a77bce15fc1f257cb0795e55652ff4834bcf2e11b88255a1",
+   "forfeit": null,
+   "log_sha256": "9140da190fbeb0e4dbbeee24202f6b3e9ed416148cf496474dbb07300f5cf8ca",
+   "points": [
+    2,
+    6
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "8D:- AB:- AC:AB 8B:8D 6S:- AD:- 6B:6S 3B:- 4S:AD+3B 3C:- 5B:- 3S:3C 5C:5B 4C:- 4B:4C 5S:- 8S:- 7B:- 7D:7B 5D:5S 2C:- 10D:2C+8S 2S:- 6C:- 2B:2S 7C:- 8C:- 6D:6C 3D:- 10B:3D+7C 4D:- 9C:- 9B:9C 7S:- AS:- 9S:AS+8C 2D:- 10S:- 9D:2D+7S 10C:10S",
+   "d": 23,
+   "final_digest": "47e113336decc5ee22981d148a7db801c88dc06f0fdb0820aa33093c0ee9e12d",
+   "forfeit": null,
+   "log_sha256": "674aca6925962d32f38977f4380c0a252debcc75927628fdbf6ccf60e4b7267c",
+   "points": [
+    5,
+    3
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "8D:- AB:- AC:AB 8B:8D 6S:- AD:- 6B:6S 3B:- 4S:AD+3B 3C:- 5B:- 3S:3C 5C:5B 4C:- 4B:4C 5S:- 8S:- 7B:- 7D:7B 5D:5S 2C:- 10D:2C+8S 2S:- 6C:- 2B:2S 7C:- 8C:- 6D:6C 3D:- 10B:3D+7C 4D:- 9C:- 9B:9C 7S:- AS:- 9S:AS+8C 2D:- 10S:- 9D:2D+7S 10C:10S",
+   "d": 23,
+   "final_digest": "7da38c1619768fa8548bdeac9437e25c964f3004d8ef77af598c028b90087bb2",
+   "forfeit": null,
+   "log_sha256": "674aca6925962d32f38977f4380c0a252debcc75927628fdbf6ccf60e4b7267c",
+   "points": [
+    3,
+    5
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2B:- AD:- AC:AD 9C:- 2D:2B 3C:- 9D:9C 3B:3C 2C:- 10D:- 2S:2C 5S:- 5C:5S 10B:10D AS:- 8B:- 9B:AS+8B AB:- 4B:- 5D:AB+4B 4S:- 4C:4S 5B:- 6D:- 6S:6D 10S:- 6B:- 6C:6B 3D:- 7S:- 7D:7S 3S:3D 8S:- 7B:- 8C:8S 10C:10S 8D:- 7C:7B 4D:- 9S:4D+5B",
+   "d": 23,
+   "final_digest": "ce1e8df7b3e8eee3d53622d42b162b4ec80bee191e8038ddf47dd1d0a0ff1611",
+   "forfeit": null,
+   "log_sha256": "9140da190fbeb0e4dbbeee24202f6b3e9ed416148cf496474dbb07300f5cf8ca",
+   "points": [
+    6,
+    2
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AS:- AB:AS AD:- AC:AD 2B:- 2C:2B 2D:- 5C:- 7D:2D+5C 2S:- 4S:- 6S:2S+4S 3C:- 3B:3C 6C:- 6D:6C 5S:- 4B:- 9D:4B+5S 8B:- 6B:- 8S:8B 7B:- 7S:7B 9S:- 9B:9S 8C:- 8D:8C 10B:- 3D:- 9C:3D+6B 5B:- 5D:5B 3S:- 10D:10B 4C:- 10C:- 7C:3S+4C 10S:10C 4D:-",
+   "d": 24,
+   "final_digest": "87ee40cf80a956484e7534a40e1e66feb719469b3b5a75401025b85957719264",
+   "forfeit": null,
+   "log_sha256": "6846670f62c62edbcb5886a4e12d9dfc810616afbb9cd03fc3793001853233ff",
+   "points": [
+    5,
+    8
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "3C:- 3D:3C AD:- AC:AD 6B:- AB:- 7B:AB+6B 4C:- 9S:- 9B:9S 4S:4C 5B:- 5D:5B 2C:- 2D:2C 5C:- 5S:5C 2S:- 10D:- 6S:- 2B:2S 3B:- 9C:3B+6S 7S:- 10C:10D 7C:7S 10S:- 4D:- 10B:10S 4B:4D 6C:- 6D:6C AS:- 3S:- 8C:- 8D:8C 7D:- 8S:AS+7D 9D:- 8B:-",
+   "d": 24,
+   "final_digest": "834f7f12ba485ab9862a663407c9523d5bc4d2454c88dcf88047cd0cf029f66d",
+   "forfeit": null,
+   "log_sha256": "ca9834c29bb9bc2606cd60654347213fe01dc8115286095d55bf4e74c6c21bb0",
+   "points": [
+    5,
+    8
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "3C:- 3D:3C AD:- AC:AD 6B:- AB:- 7B:AB+6B 4C:- 9S:- 9B:9S 4S:4C 5B:- 5D:5B 2C:- 2D:2C 5C:- 5S:5C 2S:- 10D:- 6S:- 2B:2S 3B:- 9C:3B+6S 7S:- 10C:10D 7C:7S 10S:- 4D:- 10B:10S 4B:4D 6C:- 6D:6C AS:- 3S:- 8C:- 8D:8C 7D:- 8S:AS+7D 9D:- 8B:-",
+   "d": 24,
+   "final_digest": "c2b1639f0ea3bad1ffbaa265766172a70de5127faac63019a719dce35dac7fc9",
+   "forfeit": null,
+   "log_sha256": "ca9834c29bb9bc2606cd60654347213fe01dc8115286095d55bf4e74c6c21bb0",
+   "points": [
+    8,
+    5
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AS:- AB:AS AD:- AC:AD 2B:- 2C:2B 2D:- 5C:- 7D:2D+5C 2S:- 4S:- 6S:2S+4S 3C:- 3B:3C 6C:- 6D:6C 5S:- 4B:- 9D:4B+5S 8B:- 6B:- 8S:8B 7B:- 7S:7B 9S:- 9B:9S 8C:- 8D:8C 10B:- 3D:- 9C:3D+6B 5B:- 5D:5B 3S:- 10D:10B 4C:- 10C:- 7C:3S+4C 10S:10C 4D:-",
+   "d": 24,
+   "final_digest": "a8d60c352c2b149414dc41ee23ffcceff943e44351a2296262b56bbee77e7629",
+   "forfeit": null,
+   "log_sha256": "6846670f62c62edbcb5886a4e12d9dfc810616afbb9cd03fc3793001853233ff",
+   "points": [
+    8,
+    5
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AS:- AB:AS AD:- AC:AD 2B:- 2C:2B 2D:- 5C:- 7D:2D+5C 2S:- 4S:- 6S:2S+4S 3C:- 3B:3C 6C:- 6D:6C 5S:- 4B:- 9D:4B+5S 8B:- 6B:- 8S:8B 7B:- 7S:7B 9S:- 9B:9S 8C:- 8D:8C 10B:- 3D:- 9C:3D+6B 5B:- 5D:5B 3S:- 10D:10B 4C:- 10C:- 7C:3S+4C 10S:10C 4D:-",
+   "d": 24,
+   "final_digest": "2c074928df9adc2393ff14274c99f98e0ef3a8c28b00877425e838ac3cace26a",
+   "forfeit": null,
+   "log_sha256": "6846670f62c62edbcb5886a4e12d9dfc810616afbb9cd03fc3793001853233ff",
+   "points": [
+    5,
+    8
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "3C:- 3D:3C AD:- AC:AD 6B:- AB:- 7B:AB+6B 4C:- 9S:- 9B:9S 4S:4C 5B:- 5D:5B 2C:- 2D:2C 5C:- 5S:5C 2S:- 10D:- 6S:- 2B:2S 3B:- 9C:3B+6S 7S:- 10C:10D 7C:7S 10S:- 4D:- 10B:10S 4B:4D 6C:- 6D:6C AS:- 3S:- 8C:- 8D:8C 7D:- 8S:AS+7D 9D:- 8B:-",
+   "d": 24,
+   "final_digest": "0789b441fbfaeb600aeaf4c9c71d8632ebe2ba4f4e1e6c0c348d63684294587a",
+   "forfeit": null,
+   "log_sha256": "ca9834c29bb9bc2606cd60654347213fe01dc8115286095d55bf4e74c6c21bb0",
+   "points": [
+    5,
+    8
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "3C:- 3D:3C AD:- AC:AD 6B:- AB:- 7B:AB+6B 4C:- 9S:- 9B:9S 4S:4C 5B:- 5D:5B 2C:- 2D:2C 5C:- 5S:5C 2S:- 10D:- 6S:- 2B:2S 3B:- 9C:3B+6S 7S:- 10C:10D 7C:7S 10S:- 4D:- 10B:10S 4B:4D 6C:- 6D:6C AS:- 3S:- 8C:- 8D:8C 7D:- 8S:AS+7D 9D:- 8B:-",
+   "d": 24,
+   "final_digest": "611b940a234b7c1b3f93731023ca3b28b53dac742729c58f115849a19bd00484",
+   "forfeit": null,
+   "log_sha256": "ca9834c29bb9bc2606cd60654347213fe01dc8115286095d55bf4e74c6c21bb0",
+   "points": [
+    8,
+    5
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AS:- AB:AS AD:- AC:AD 2B:- 2C:2B 2D:- 5C:- 7D:2D+5C 2S:- 4S:- 6S:2S+4S 3C:- 3B:3C 6C:- 6D:6C 5S:- 4B:- 9D:4B+5S 8B:- 6B:- 8S:8B 7B:- 7S:7B 9S:- 9B:9S 8C:- 8D:8C 10B:- 3D:- 9C:3D+6B 5B:- 5D:5B 3S:- 10D:10B 4C:- 10C:- 7C:3S+4C 10S:10C 4D:-",
+   "d": 24,
+   "final_digest": "2a218b59c967d8b3a271d62e99f23c778775849b32b47b714f0ef91e46078391",
+   "forfeit": null,
+   "log_sha256": "6846670f62c62edbcb5886a4e12d9dfc810616afbb9cd03fc3793001853233ff",
+   "points": [
+    8,
+    5
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2C:- 2B:2C AB:- AD:AB 3B:- 3C:3B AC:- 3S:- 4D:AC+3S 9C:- 4B:- 2S:- 6C:2S+4B 9S:9C 5B:- 6D:- 5D:5B 6B:6D 5C:- 9B:- 4S:- 2D:- 6S:2D+4S 9D:9B 7S:- 7D:7S 5S:5C 4C:- 8S:- 8C:8S 3D:- 7B:3D+4C 10B:- 10S:10B 8B:- 8D:8B 10C:- AS:- 10D:10C 7C:-",
+   "d": 25,
+   "final_digest": "c0c4808f79960dc11651901e61feef0a5a3ad45a5a8d0d61ade06abb142410c7",
+   "forfeit": null,
+   "log_sha256": "8f3e42d6041d8377ce58c195d43a71ecc1de60b595d17d5e8e77928e95d7f148",
+   "points": [
+    2,
+    12
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "8S:- 8C:8S 6S:- 6D:6S 2C:- 2B:2C 5B:- 2S:- 5D:5B 2D:2S 5S:- AD:- 6C:AD+5S AS:- AC:AS 3S:- 3B:3S 3C:- 5C:- 8D:3C+5C 10B:- 10S:10B 3D:- 4C:- 7S:3D+4C 6B:- 4B:- 7B:- 4D:4B 7D:7B 8B:- 7C:- 10C:- 9C:- AB:- 9D:9C 4S:- 9S:AB+8B 10D:10C 9B:-",
+   "d": 25,
+   "final_digest": "7f59a6eabc25825e042ab38967e7a8b581935cf936de8407ab019388c5714d43",
+   "forfeit": null,
+   "log_sha256": "9e1c4889c17394eb4d7d005a23fc2e87a169d6129f8ec71b7e10e2978138d517",
+   "points": [
+    5,
+    7
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "8S:- 8C:8S 6S:- 6D:6S 2C:- 2B:2C 5B:- 2S:- 5D:5B 2D:2S 5S:- AD:- 6C:AD+5S AS:- AC:AS 3S:- 3B:3S 3C:- 5C:- 8D:3C+5C 10B:- 10S:10B 3D:- 4C:- 7S:3D+4C 6B:- 4B:- 7B:- 4D:4B 7D:7B 8B:- 7C:- 10C:- 9C:- AB:- 9D:9C 4S:- 9S:AB+8B 10D:10C 9B:-",
+   "d": 25,
+   "final_digest": "363a16a2f65371024270f5fbd9cc35ac6204ce85d4509d9a0f2bbb7fa3b3f0b6",
+   "forfeit": null,
+   "log_sha256": "9e1c4889c17394eb4d7d005a23fc2e87a169d6129f8ec71b7e10e2978138d517",
+   "points": [
+    7,
+    5
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2C:- 2B:2C AB:- AD:AB 3B:- 3C:3B AC:- 3S:- 4D:AC+3S 9C:- 4B:- 2S:- 6C:2S+4B 9S:9C 5B:- 6D:- 5D:5B 6B:6D 5C:- 9B:- 4S:- 2D:- 6S:2D+4S 9D:9B 7S:- 7D:7S 5S:5C 4C:- 8S:- 8C:8S 3D:- 7B:3D+4C 10B:- 10S:10B 8B:- 8D:8B 10C:- AS:- 10D:10C 7C:-",
+   "d": 25,
+   "final_digest": "55029dae94ca0f42548b75f9fa6e12c67473984a9ffe89ed4fa20ed9d23611cf",
+   "forfeit": null,
+   "log_sha256": "8f3e42d6041d8377ce58c195d43a71ecc1de60b595d17d5e8e77928e95d7f148",
+   "points": [
+    12,
+    2
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2C:- 2B:2C AB:- AD:AB 3B:- 3C:3B AC:- 3S:- 4D:AC+3S 9C:- 4B:- 2S:- 6C:2S+4B 9S:9C 5B:- 6D:- 5D:5B 6B:6D 5C:- 9B:- 4S:- 2D:- 6S:2D+4S 9D:9B 7S:- 7D:7S 5S:5C 4C:- 8S:- 8C:8S 3D:- 7B:3D+4C 10B:- 10S:10B 8B:- 8D:8B 10C:- AS:- 10D:10C 7C:-",
+   "d": 25,
+   "final_digest": "09afadd3281f50458590d919d75e18dba30159e7f902c0e1cef4029e232fb61f",
+   "forfeit": null,
+   "log_sha256": "8f3e42d6041d8377ce58c195d43a71ecc1de60b595d17d5e8e77928e95d7f148",
+   "points": [
+    2,
+    12
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "8S:- 8C:8S 6S:- 6D:6S 2C:- 2B:2C 5B:- 2S:- 5D:5B 2D:2S 5S:- AD:- 6C:AD+5S AS:- AC:AS 3S:- 3B:3S 3C:- 5C:- 8D:3C+5C 10B:- 10S:10B 3D:- 4C:- 7S:3D+4C 6B:- 4B:- 7B:- 4D:4B 7D:7B 8B:- 7C:- 10C:- 9C:- AB:- 9D:9C 4S:- 9S:AB+8B 10D:10C 9B:-",
+   "d": 25,
+   "final_digest": "a8c9568afd0c25c0258bfbd7710e9d2269127121d778280dea0a960d07a839c9",
+   "forfeit": null,
+   "log_sha256": "9e1c4889c17394eb4d7d005a23fc2e87a169d6129f8ec71b7e10e2978138d517",
+   "points": [
+    5,
+    7
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "8S:- 8C:8S 6S:- 6D:6S 2C:- 2B:2C 5B:- 2S:- 5D:5B 2D:2S 5S:- AD:- 6C:AD+5S AS:- AC:AS 3S:- 3B:3S 3C:- 5C:- 8D:3C+5C 10B:- 10S:10B 3D:- 4C:- 7S:3D+4C 6B:- 4B:- 7B:- 4D:4B 7D:7B 8B:- 7C:- 10C:- 9C:- AB:- 9D:9C 4S:- 9S:AB+8B 10D:10C 9B:-",
+   "d": 25,
+   "final_digest": "0c059e59b3f5564da0dfab46d9854ce255daf7d57696b0fdf259b5985adaa165",
+   "forfeit": null,
+   "log_sha256": "9e1c4889c17394eb4d7d005a23fc2e87a169d6129f8ec71b7e10e2978138d517",
+   "points": [
+    7,
+    5
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2C:- 2B:2C AB:- AD:AB 3B:- 3C:3B AC:- 3S:- 4D:AC+3S 9C:- 4B:- 2S:- 6C:2S+4B 9S:9C 5B:- 6D:- 5D:5B 6B:6D 5C:- 9B:- 4S:- 2D:- 6S:2D+4S 9D:9B 7S:- 7D:7S 5S:5C 4C:- 8S:- 8C:8S 3D:- 7B:3D+4C 10B:- 10S:10B 8B:- 8D:8B 10C:- AS:- 10D:10C 7C:-",
+   "d": 25,
+   "final_digest": "04e2cdd78db6e313a3ac377d2263854cf9be5487c07f9631330e51158d5a43ac",
+   "forfeit": null,
+   "log_sha256": "8f3e42d6041d8377ce58c195d43a71ecc1de60b595d17d5e8e77928e95d7f148",
+   "points": [
+    12,
+    2
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "3B:- 3S:3B AB:- AC:AB 5B:- 5C:5B 2D:- 2C:2D 5S:- AD:- 6B:AD+5S 8D:- 8S:8D 2S:- 4B:- 4C:4B 3D:- 2B:2S 6S:- 9B:3D+6S 6C:- 10B:- 7B:- 3C:- 6D:6C 7D:7B 4D:- 10D:10B 7C:3C+4D 7S:- 8B:- 8C:8B 9S:- AS:- 9C:9S 10S:- 10C:10S 4S:- 5D:AS+4S 9D:-",
+   "d": 26,
+   "final_digest": "88bea39bf8bb5f0c4053cb51ebf4ed3677edc33f3f3ca9e4799ebafb7081999d",
+   "forfeit": null,
+   "log_sha256": "c66b5a7a02f9ab84c24f762709a47c4f97a1dc130af7d85ad81aa49490229ab9",
+   "points": [
+    5,
+    7
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "5B:- 5C:5B 6S:- AC:- 6C:6S AD:AC 8B:- 8D:8B 8S:- AS:- 9C:AS+8S 2C:- 3B:- 3S:3B 2D:2C 3C:- 3D:3C 2B:- 6B:- 8C:2B+6B 5S:- 2S:- 7B:2S+5S 4C:- 6D:- 10B:4C+6D 5D:- 9B:- 9S:9B 4S:- 4B:4S 10S:- 10C:10S 7S:- 4D:- 9D:4D+5D 7C:7S 7D:- AB:- 10D:-",
+   "d": 26,
+   "final_digest": "4170cc23215a5b61bcf8288f94a6968acc86ff6591fbcdc1e639a76c6cad3e12",
+   "forfeit": null,
+   "log_sha256": "650e8a2a6dcbf2cb8f809528c9f22c9d5be793ced70f3f7175898a60270340c8",
+   "points": [
+    8,
+    6
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "5B:- 5C:5B 6S:- AC:- 6C:6S AD:AC 8B:- 8D:8B 8S:- AS:- 9C:AS+8S 2C:- 3B:- 3S:3B 2D:2C 3C:- 3D:3C 2B:- 6B:- 8C:2B+6B 5S:- 2S:- 7B:2S+5S 4C:- 6D:- 10B:4C+6D 5D:- 9B:- 9S:9B 4S:- 4B:4S 10S:- 10C:10S 7S:- 4D:- 9D:4D+5D 7C:7S 7D:- AB:- 10D:-",
+   "d": 26,
+   "final_digest": "3dcacdd00dc0bb89a28f28f498e8ab5f859e7c5bc16c91c3b8b9b662c0933827",
+   "forfeit": null,
+   "log_sha256": "650e8a2a6dcbf2cb8f809528c9f22c9d5be793ced70f3f7175898a60270340c8",
+   "points": [
+    6,
+    8
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "3B:- 3S:3B AB:- AC:AB 5B:- 5C:5B 2D:- 2C:2D 5S:- AD:- 6B:AD+5S 8D:- 8S:8D 2S:- 4B:- 4C:4B 3D:- 2B:2S 6S:- 9B:3D+6S 6C:- 10B:- 7B:- 3C:- 6D:6C 7D:7B 4D:- 10D:10B 7C:3C+4D 7S:- 8B:- 8C:8B 9S:- AS:- 9C:9S 10S:- 10C:10S 4S:- 5D:AS+4S 9D:-",
+   "d": 26,
+   "final_digest": "c0f697fb3e61a236463b99d8023a9d0ace0208433045cdc4de911c930962e930",
+   "forfeit": null,
+   "log_sha256": "c66b5a7a02f9ab84c24f762709a47c4f97a1dc130af7d85ad81aa49490229ab9",
+   "points": [
+    7,
+    5
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "3B:- 3S:3B AB:- AC:AB 5B:- 5C:5B 2D:- 2C:2D 5S:- AD:- 6B:AD+5S 8D:- 8S:8D 2S:- 4B:- 4C:4B 3D:- 2B:2S 6S:- 9B:3D+6S 6C:- 10B:- 7B:- 3C:- 6D:6C 7D:7B 4D:- 10D:10B 7C:3C+4D 7S:- 8B:- 8C:8B 9S:- AS:- 9C:9S 10S:- 10C:10S 4S:- 5D:AS+4S 9D:-",
+   "d": 26,
+   "final_digest": "e9e866e737d2a61aa4931863dd6e4c00a703dc64f93b7cb7f7e328309066374f",
+   "forfeit": null,
+   "log_sha256": "c66b5a7a02f9ab84c24f762709a47c4f97a1dc130af7d85ad81aa49490229ab9",
+   "points": [
+    5,
+    7
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "5B:- 5C:5B 6S:- AC:- 6C:6S AD:AC 8B:- 8D:8B 8S:- AS:- 9C:AS+8S 2C:- 3B:- 3S:3B 2D:2C 3C:- 3D:3C 2B:- 6B:- 8C:2B+6B 5S:- 2S:- 7B:2S+5S 4C:- 6D:- 10B:4C+6D 5D:- 9B:- 9S:9B 4S:- 4B:4S 10S:- 10C:10S 7S:- 4D:- 9D:4D+5D 7C:7S 7D:- AB:- 10D:-",
+   "d": 26,
+   "final_digest": "9d1319a2e2696f5a2adb63fd39724c15da7f8d3b3f19f1a85c3e107d9d577fdc",
+   "forfeit": null,
+   "log_sha256": "650e8a2a6dcbf2cb8f809528c9f22c9d5be793ced70f3f7175898a60270340c8",
+   "points": [
+    8,
+    6
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "5B:- 5C:5B 6S:- AC:- 6C:6S AD:AC 8B:- 8D:8B 8S:- AS:- 9C:AS+8S 2C:- 3B:- 3S:3B 2D:2C 3C:- 3D:3C 2B:- 6B:- 8C:2B+6B 5S:- 2S:- 7B:2S+5S 4C:- 6D:- 10B:4C+6D 5D:- 9B:- 9S:9B 4S:- 4B:4S 10S:- 10C:10S 7S:- 4D:- 9D:4D+5D 7C:7S 7D:- AB:- 10D:-",
+   "d": 26,
+   "final_digest": "f462f814cad7f28af6c4674b775ac08085692a9f39795d4e3197d2164f34071d",
+   "forfeit": null,
+   "log_sha256": "650e8a2a6dcbf2cb8f809528c9f22c9d5be793ced70f3f7175898a60270340c8",
+   "points": [
+    6,
+    8
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "3B:- 3S:3B AB:- AC:AB 5B:- 5C:5B 2D:- 2C:2D 5S:- AD:- 6B:AD+5S 8D:- 8S:8D 2S:- 4B:- 4C:4B 3D:- 2B:2S 6S:- 9B:3D+6S 6C:- 10B:- 7B:- 3C:- 6D:6C 7D:7B 4D:- 10D:10B 7C:3C+4D 7S:- 8B:- 8C:8B 9S:- AS:- 9C:9S 10S:- 10C:10S 4S:- 5D:AS+4S 9D:-",
+   "d": 26,
+   "final_digest": "b5f6b659f027f94b9d3015fd28b27d3b32b29fa7b207f171df25f52f1d657660",
+   "forfeit": null,
+   "log_sha256": "c66b5a7a02f9ab84c24f762709a47c4f97a1dc130af7d85ad81aa49490229ab9",
+   "points": [
+    7,
+    5
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- AC:AD AB:- 5C:- 6D:AB+5C 8B:- 8D:8B 8S:- 2D:- 10B:2D+8S AS:- 10D:- 10C:10D 2B:- 3S:AS+2B 3C:- 3D:3C 8C:- 2C:- 4B:- 6C:2C+4B 4D:- 2S:- 5D:- 9D:4D+5D 5S:- 7C:2S+5S 4C:- 5B:- 4S:4C 9C:- 7B:- 6B:- 7D:7B 9S:9C 9B:- 6S:6B 3B:- 10S:- 7S:-",
+   "d": 27,
+   "final_digest": "919f7e70f82be0c3f784ef81be55dcd214c20ba0dc15b3f7a842a6dc38f99c40",
+   "forfeit": null,
+   "log_sha256": "c81de71f1fc2b6229b0d8972d6435b88f3fcbf3a1fe684c411f902ffc995b11d",
+   "points": [
+    7,
+    3
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- AC:AD 2S:- 3C:- 5B:2S+3C 2B:- 2C:2B 4B:- 6D:- 10B:4B+6D 8D:- 8S:8D 6S:- 3B:- 9C:3B+6S 4C:- 6B:- 4D:4C 10S:- 10D:10S 6C:6B 4S:- 3S:- 7B:3S+4S 3D:- 5S:- AB:- 9B:AB+3D+5S 2D:- 8B:- AS:- 5C:- 10C:2D+8B 8C:- 9S:AS+8C 5D:5C 9D:- 7D:- 7C:7D 7S:-",
+   "d": 27,
+   "final_digest": "b40c4700fd5fcd8dd9971ebd0b7e1b105706002c7c9bcebbe9c4c6b84b8b2774",
+   "forfeit": null,
+   "log_sha256": "a2c3d89044a10dbec6df9fdd16d809b2fb51e50def8078651123e71e7356b96f",
+   "points": [
+    6,
+    7
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- AC:AD 2S:- 3C:- 5B:2S+3C 2B:- 2C:2B 4B:- 6D:- 10B:4B+6D 8D:- 8S:8D 6S:- 3B:- 9C:3B+6S 4C:- 6B:- 4D:4C 10S:- 10D:10S 6C:6B 4S:- 3S:- 7B:3S+4S 3D:- 5S:- AB:- 9B:AB+3D+5S 2D:- 8B:- AS:- 5C:- 10C:2D+8B 8C:- 9S:AS+8C 5D:5C 9D:- 7D:- 7C:7D 7S:-",
+   "d": 27,
+   "final_digest": "c100d77c577acf4d9111c143b0ffc0da4f325db66ade72bb9b33d1f2a08177cb",
+   "forfeit": null,
+   "log_sha256": "a2c3d89044a10dbec6df9fdd16d809b2fb51e50def8078651123e71e7356b96f",
+   "points": [
+    7,
+    6
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- AC:AD AB:- 5C:- 6D:AB+5C 8B:- 8D:8B 8S:- 2D:- 10B:2D+8S AS:- 10D:- 10C:10D 2B:- 3S:AS+2B 3C:- 3D:3C 8C:- 2C:- 4B:- 6C:2C+4B 4D:- 2S:- 5D:- 9D:4D+5D 5S:- 7C:2S+5S 4C:- 5B:- 4S:4C 9C:- 7B:- 6B:- 7D:7B 9S:9C 9B:- 6S:6B 3B:- 10S:- 7S:-",
+   "d": 27,
+   "final_digest": "61f194b3523065c850e496c54718888bd8c1297e604e4634e9567fae7070527e",
+   "forfeit": null,
+   "log_sha256": "c81de71f1fc2b6229b0d8972d6435b88f3fcbf3a1fe684c411f902ffc995b11d",
+   "points": [
+    3,
+    7
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- AC:AD AB:- 5C:- 6D:AB+5C 8B:- 8D:8B 8S:- 2D:- 10B:2D+8S AS:- 10D:- 10C:10D 2B:- 3S:AS+2B 3C:- 3D:3C 8C:- 2C:- 4B:- 6C:2C+4B 4D:- 2S:- 5D:- 9D:4D+5D 5S:- 7C:2S+5S 4C:- 5B:- 4S:4C 9C:- 7B:- 6B:- 7D:7B 9S:9C 9B:- 6S:6B 3B:- 10S:- 7S:-",
+   "d": 27,
+   "final_digest": "50bc73ad5a312e67fc7270abe9ce96e7b28903d6433a8b3105eec6c90cc68848",
+   "forfeit": null,
+   "log_sha256": "c81de71f1fc2b6229b0d8972d6435b88f3fcbf3a1fe684c411f902ffc995b11d",
+   "points": [
+    7,
+    3
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- AC:AD 2S:- 3C:- 5B:2S+3C 2B:- 2C:2B 4B:- 6D:- 10B:4B+6D 8D:- 8S:8D 6S:- 3B:- 9C:3B+6S 4C:- 6B:- 4D:4C 10S:- 10D:10S 6C:6B 4S:- 3S:- 7B:3S+4S 3D:- 5S:- AB:- 9B:AB+3D+5S 2D:- 8B:- AS:- 5C:- 10C:2D+8B 8C:- 9S:AS+8C 5D:5C 9D:- 7D:- 7C:7D 7S:-",
+   "d": 27,
+   "final_digest": "ea1b4a8544424fd2917b1fb1c683ce97b8ecee684f0a105ded0308a6aac2118b",
+   "forfeit": null,
+   "log_sha256": "a2c3d89044a10dbec6df9fdd16d809b2fb51e50def8078651123e71e7356b96f",
+   "points": [
+    6,
+    7
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- AC:AD 2S:- 3C:- 5B:2S+3C 2B:- 2C:2B 4B:- 6D:- 10B:4B+6D 8D:- 8S:8D 6S:- 3B:- 9C:3B+6S 4C:- 6B:- 4D:4C 10S:- 10D:10S 6C:6B 4S:- 3S:- 7B:3S+4S 3D:- 5S:- AB:- 9B:AB+3D+5S 2D:- 8B:- AS:- 5C:- 10C:2D+8B 8C:- 9S:AS+8C 5D:5C 9D:- 7D:- 7C:7D 7S:-",
+   "d": 27,
+   "final_digest": "18372d854ca4c200844888ed62956096f2c0cd3ab540838958c5aff89860a911",
+   "forfeit": null,
+   "log_sha256": "a2c3d89044a10dbec6df9fdd16d809b2fb51e50def8078651123e71e7356b96f",
+   "points": [
+    7,
+    6
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- AC:AD AB:- 5C:- 6D:AB+5C 8B:- 8D:8B 8S:- 2D:- 10B:2D+8S AS:- 10D:- 10C:10D 2B:- 3S:AS+2B 3C:- 3D:3C 8C:- 2C:- 4B:- 6C:2C+4B 4D:- 2S:- 5D:- 9D:4D+5D 5S:- 7C:2S+5S 4C:- 5B:- 4S:4C 9C:- 7B:- 6B:- 7D:7B 9S:9C 9B:- 6S:6B 3B:- 10S:- 7S:-",
+   "d": 27,
+   "final_digest": "45fab5f61048b4895a9ec77b49cf55d1ae4ab8c4ca7476ae36b56cba8bb13dca",
+   "forfeit": null,
+   "log_sha256": "c81de71f1fc2b6229b0d8972d6435b88f3fcbf3a1fe684c411f902ffc995b11d",
+   "points": [
+    3,
+    7
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2S:- 2D:2S 2B:- AD:- 4B:- 7D:AD+2B+4B 3C:- 6B:- 9B:3C+6B 8D:- 8S:8D AB:- 5C:- AC:AB 5B:5C 6D:- 6C:6D 2C:- 6S:- 3D:- 9C:3D+6S 10S:- 7B:- 5D:- 5S:5D 9D:2C+7B 7S:- 3S:- 7C:7S 3B:3S 4D:- 10D:10S 8B:- 4C:4D 8C:8B AS:- 10B:- 4S:- 9S:- 10C:10B",
+   "d": 28,
+   "final_digest": "c2210e6a601a2f394986e3cded4a3dfcdd70f923fa0da57da659f6f5250214ac",
+   "forfeit": null,
+   "log_sha256": "11d64c710263d26d1c72c4618ec294f11cf28ac303844a67a0abcd4abbc9e57f",
+   "points": [
+    6,
+    5
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2S:- 2D:2S 4D:- AB:- 5C:AB+4D AC:- 6S:- AD:AC 6C:6S 2C:- 2B:2C AS:- 9B:- 10S:AS+9B 8S:- 3S:- 8B:8S 3B:3S 3C:- 3D:3C 4B:- 4C:4B 5B:- 5D:5B 5S:- 4S:- 9S:4S+5S 6B:- 10B:- 7D:- 7B:7D 6D:6B 9C:- 9D:9C 8C:- 10D:10B 7C:- 8D:8C 7S:7C 10C:-",
+   "d": 28,
+   "final_digest": "2cd22e15912776acc7ccdf20da5ab0ce72da161f50b7a134ff214cedce6b6319",
+   "forfeit": null,
+   "log_sha256": "876ab54a4672518875951cfe72e62e46eb2ebdefd6bd63228850ff8e883e9b09",
+   "points": [
+    7,
+    8
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2S:- 2D:2S 4D:- AB:- 5C:AB+4D AC:- 6S:- AD:AC 6C:6S 2C:- 2B:2C AS:- 9B:- 10S:AS+9B 8S:- 3S:- 8B:8S 3B:3S 3C:- 3D:3C 4B:- 4C:4B 5B:- 5D:5B 5S:- 4S:- 9S:4S+5S 6B:- 10B:- 7D:- 7B:7D 6D:6B 9C:- 9D:9C 8C:- 10D:10B 7C:- 8D:8C 7S:7C 10C:-",
+   "d": 28,
+   "final_digest": "fdf3d4c5e8a08fac455407943e8c821cf7356720d430f8b13f5861b3c5968283",
+   "forfeit": null,
+   "log_sha256": "876ab54a4672518875951cfe72e62e46eb2ebdefd6bd63228850ff8e883e9b09",
+   "points": [
+    8,
+    7
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2S:- 2D:2S 2B:- AD:- 4B:- 7D:AD+2B+4B 3C:- 6B:- 9B:3C+6B 8D:- 8S:8D AB:- 5C:- AC:AB 5B:5C 6D:- 6C:6D 2C:- 6S:- 3D:- 9C:3D+6S 10S:- 7B:- 5D:- 5S:5D 9D:2C+7B 7S:- 3S:- 7C:7S 3B:3S 4D:- 10D:10S 8B:- 4C:4D 8C:8B AS:- 10B:- 4S:- 9S:- 10C:10B",
+   "d": 28,
+   "final_digest": "da915c37daf6af115d1ffdd7a464c9e15ab2033ee2124ba03f62c34f120fb88f",
+   "forfeit": null,
+   "log_sha256": "11d64c710263d26d1c72c4618ec294f11cf28ac303844a67a0abcd4abbc9e57f",
+   "points": [
+    5,
+    6
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2S:- 2D:2S 2B:- AD:- 4B:- 7D:AD+2B+4B 3C:- 6B:- 9B:3C+6B 8D:- 8S:8D AB:- 5C:- AC:AB 5B:5C 6D:- 6C:6D 2C:- 6S:- 3D:- 9C:3D+6S 10S:- 7B:- 5D:- 5S:5D 9D:2C+7B 7S:- 3S:- 7C:7S 3B:3S 4D:- 10D:10S 8B:- 4C:4D 8C:8B AS:- 10B:- 4S:- 9S:- 10C:10B",
+   "d": 28,
+   "final_digest": "9744899a97924fee2db98f6d48ce82266d0bca317016fc88966b40d7c7b8208a",
+   "forfeit": null,
+   "log_sha256": "11d64c710263d26d1c72c4618ec294f11cf28ac303844a67a0abcd4abbc9e57f",
+   "points": [
+    6,
+    5
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2S:- 2D:2S 4D:- AB:- 5C:AB+4D AC:- 6S:- AD:AC 6C:6S 2C:- 2B:2C AS:- 9B:- 10S:AS+9B 8S:- 3S:- 8B:8S 3B:3S 3C:- 3D:3C 4B:- 4C:4B 5B:- 5D:5B 5S:- 4S:- 9S:4S+5S 6B:- 10B:- 7D:- 7B:7D 6D:6B 9C:- 9D:9C 8C:- 10D:10B 7C:- 8D:8C 7S:7C 10C:-",
+   "d": 28,
+   "final_digest": "a3d2cc930b876d3e6628f50f997d4e3bfcc6c8c8e43eb53fdfc3a580582174c0",
+   "forfeit": null,
+   "log_sha256": "876ab54a4672518875951cfe72e62e46eb2ebdefd6bd63228850ff8e883e9b09",
+   "points": [
+    7,
+    8
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2S:- 2D:2S 4D:- AB:- 5C:AB+4D AC:- 6S:- AD:AC 6C:6S 2C:- 2B:2C AS:- 9B:- 10S:AS+9B 8S:- 3S:- 8B:8S 3B:3S 3C:- 3D:3C 4B:- 4C:4B 5B:- 5D:5B 5S:- 4S:- 9S:4S+5S 6B:- 10B:- 7D:- 7B:7D 6D:6B 9C:- 9D:9C 8C:- 10D:10B 7C:- 8D:8C 7S:7C 10C:-",
+   "d": 28,
+   "final_digest": "083ec92687c52bf8066e367f384e086d85cd99cdbf1b103e76dc34dbd21bd88f",
+   "forfeit": null,
+   "log_sha256": "876ab54a4672518875951cfe72e62e46eb2ebdefd6bd63228850ff8e883e9b09",
+   "points": [
+    8,
+    7
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2S:- 2D:2S 2B:- AD:- 4B:- 7D:AD+2B+4B 3C:- 6B:- 9B:3C+6B 8D:- 8S:8D AB:- 5C:- AC:AB 5B:5C 6D:- 6C:6D 2C:- 6S:- 3D:- 9C:3D+6S 10S:- 7B:- 5D:- 5S:5D 9D:2C+7B 7S:- 3S:- 7C:7S 3B:3S 4D:- 10D:10S 8B:- 4C:4D 8C:8B AS:- 10B:- 4S:- 9S:- 10C:10B",
+   "d": 28,
+   "final_digest": "df80303e2d7326dbe59cca2bf7865bdd85c04bd75cfa2fd33987ffeaad25c9ac",
+   "forfeit": null,
+   "log_sha256": "11d64c710263d26d1c72c4618ec294f11cf28ac303844a67a0abcd4abbc9e57f",
+   "points": [
+    5,
+    6
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AC:- AD:AC AS:- AB:AS 2B:- 2S:2B 3C:- 3S:3C 2C:- 6C:- 8C:2C+6C 8S:- 2D:- 8D:8S 4S:- 6D:2D+4S 4B:- 3B:- 3D:3B 4D:4B 5B:- 5S:5B 6B:- 10S:- 6S:6B 7C:- 10D:10S 7B:7C 5C:- 4C:- 9B:4C+5C 9C:- 10B:- 7S:- 10C:10B 7D:7S 5D:- 9D:9C 9S:- 8B:-",
+   "d": 29,
+   "final_digest": "91e77e2157513155b7d2352fb61f704e0290d58637fbc9d30f52e1e7555331dd",
+   "forfeit": null,
+   "log_sha256": "e26e6273909d3ab16fa5cea7b9b6aca3fe0f8d56bff32d053b1c2d64886c34a1",
+   "points": [
+    2,
+    12
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "5B:- 5S:5B 6B:- 6D:6B AC:- AD:AC 4S:- 4D:4S 5C:- 2S:- 3D:- 10S:2S+3D+5C 4B:- 4C:4B 3C:- 3S:3C 5D:- 3B:- 8C:3B+5D AB:- 10B:- 6C:- AS:AB 7B:- 2C:- 9D:2C+7B 9S:- 9C:9S 6S:6C 7C:- 9B:- 7D:7C 2D:- 7S:- 10D:10B 8B:- 2B:2D 8D:8B 10C:- 8S:-",
+   "d": 29,
+   "final_digest": "7435dced0804b1fa67b8ac9bfcc1f15deea4cd07797f82535c232a39b394d2c9",
+   "forfeit": null,
+   "log_sha256": "9a902a9569fd5fb0966e788cdeaf85953f0186892e1b828462d901f78415a74f",
+   "points": [
+    1,
+    11
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "5B:- 5S:5B 6B:- 6D:6B AC:- AD:AC 4S:- 4D:4S 5C:- 2S:- 3D:- 10S:2S+3D+5C 4B:- 4C:4B 3C:- 3S:3C 5D:- 3B:- 8C:3B+5D AB:- 10B:- 6C:- AS:AB 7B:- 2C:- 9D:2C+7B 9S:- 9C:9S 6S:6C 7C:- 9B:- 7D:7C 2D:- 7S:- 10D:10B 8B:- 2B:2D 8D:8B 10C:- 8S:-",
+   "d": 29,
+   "final_digest": "0eee4a1f2b1a538b1077212338c55c526b4e978a41a386dc0e896297003618a4",
+   "forfeit": null,
+   "log_sha256": "9a902a9569fd5fb0966e788cdeaf85953f0186892e1b828462d901f78415a74f",
+   "points": [
+    11,
+    1
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AC:- AD:AC AS:- AB:AS 2B:- 2S:2B 3C:- 3S:3C 2C:- 6C:- 8C:2C+6C 8S:- 2D:- 8D:8S 4S:- 6D:2D+4S 4B:- 3B:- 3D:3B 4D:4B 5B:- 5S:5B 6B:- 10S:- 6S:6B 7C:- 10D:10S 7B:7C 5C:- 4C:- 9B:4C+5C 9C:- 10B:- 7S:- 10C:10B 7D:7S 5D:- 9D:9C 9S:- 8B:-",
+   "d": 29,
+   "final_digest": "713de45df7573041e1865136328bae51b0814dd9b0f640e40dd5606dae65924b",
+   "forfeit": null,
+   "log_sha256": "e26e6273909d3ab16fa5cea7b9b6aca3fe0f8d56bff32d053b1c2d64886c34a1",
+   "points": [
+    12,
+    2
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AC:- AD:AC AS:- AB:AS 2B:- 2S:2B 3C:- 3S:3C 2C:- 6C:- 8C:2C+6C 8S:- 2D:- 8D:8S 4S:- 6D:2D+4S 4B:- 3B:- 3D:3B 4D:4B 5B:- 5S:5B 6B:- 10S:- 6S:6B 7C:- 10D:10S 7B:7C 5C:- 4C:- 9B:4C+5C 9C:- 10B:- 7S:- 10C:10B 7D:7S 5D:- 9D:9C 9S:- 8B:-",
+   "d": 29,
+   "final_digest": "1d5ae72c3eb34eed79ca21c1ff4550a6f03309a8eaae1fa16699862967fc142c",
+   "forfeit": null,
+   "log_sha256": "e26e6273909d3ab16fa5cea7b9b6aca3fe0f8d56bff32d053b1c2d64886c34a1",
+   "points": [
+    2,
+    12
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "5B:- 5S:5B 6B:- 6D:6B AC:- AD:AC 4S:- 4D:4S 5C:- 2S:- 3D:- 10S:2S+3D+5C 4B:- 4C:4B 3C:- 3S:3C 5D:- 3B:- 8C:3B+5D AB:- 10B:- 6C:- AS:AB 7B:- 2C:- 9D:2C+7B 9S:- 9C:9S 6S:6C 7C:- 9B:- 7D:7C 2D:- 7S:- 10D:10B 8B:- 2B:2D 8D:8B 10C:- 8S:-",
+   "d": 29,
+   "final_digest": "c6eafc7176e0c400cf37a5ff5e8ec4fdf97c49b6ff96bf520e96a4ed74fd67ae",
+   "forfeit": null,
+   "log_sha256": "9a902a9569fd5fb0966e788cdeaf85953f0186892e1b828462d901f78415a74f",
+   "points": [
+    1,
+    11
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "5B:- 5S:5B 6B:- 6D:6B AC:- AD:AC 4S:- 4D:4S 5C:- 2S:- 3D:- 10S:2S+3D+5C 4B:- 4C:4B 3C:- 3S:3C 5D:- 3B:- 8C:3B+5D AB:- 10B:- 6C:- AS:AB 7B:- 2C:- 9D:2C+7B 9S:- 9C:9S 6S:6C 7C:- 9B:- 7D:7C 2D:- 7S:- 10D:10B 8B:- 2B:2D 8D:8B 10C:- 8S:-",
+   "d": 29,
+   "final_digest": "7dc51d890a8a316e543e1ca11698e9b3bff3540c117e28974e5c8a8f3a6c4043",
+   "forfeit": null,
+   "log_sha256": "9a902a9569fd5fb0966e788cdeaf85953f0186892e1b828462d901f78415a74f",
+   "points": [
+    11,
+    1
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AC:- AD:AC AS:- AB:AS 2B:- 2S:2B 3C:- 3S:3C 2C:- 6C:- 8C:2C+6C 8S:- 2D:- 8D:8S 4S:- 6D:2D+4S 4B:- 3B:- 3D:3B 4D:4B 5B:- 5S:5B 6B:- 10S:- 6S:6B 7C:- 10D:10S 7B:7C 5C:- 4C:- 9B:4C+5C 9C:- 10B:- 7S:- 10C:10B 7D:7S 5D:- 9D:9C 9S:- 8B:-",
+   "d": 29,
+   "final_digest": "dfdd9b08a1c4896b65a0eda392d2b985505e953bee1ace57a1824cd6bca86a05",
+   "forfeit": null,
+   "log_sha256": "e26e6273909d3ab16fa5cea7b9b6aca3fe0f8d56bff32d053b1c2d64886c34a1",
+   "points": [
+    12,
+    2
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2B:- 2C:2B AS:- AC:AS 2S:- 8D:- 10D:2S+8D 3D:- 2D:- 5S:2D+3D AD:- 5C:- 5D:5C AB:AD 3C:- 3S:3C 7C:- 7B:7C 4B:- 10B:- 10C:10B 4D:4B 4C:- 3B:- 8S:- 8B:8S 4S:4C 6C:- 9B:3B+6C 6B:- 5B:- 7D:- 9C:- 6S:6B 9D:9C 7S:7D 10S:- 6D:- 9S:- 8C:-",
+   "d": 30,
+   "final_digest": "7b09fa59a99cc1ebef99b5e20eda24b8255a743fce27e7786860f7e0094a666d",
+   "forfeit": null,
+   "log_sha256": "7f549847c5515e6fcab957a1056910dec5a7162ec46cb0f6eb488e61ac1af614",
+   "points": [
+    2,
+    11
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2S:- 2C:2S AD:- AC:AD 8S:- 8B:8S 5B:- 5C:5B 2B:- AB:- 3C:AB+2B 3B:- 10S:- 5S:- 4B:- 7D:3B+4B 5D:5S 6B:- 4S:- 6C:6B 2D:- 6D:2D+4S AS:- 10B:10S 9C:- 6S:- 10D:AS+9C 3S:- 9B:3S+6S 7B:- 9S:- 7S:7B 7C:- 4D:- 4C:4D 3D:- 10C:3D+7C 8D:- 9D:9S 8C:8D",
+   "d": 30,
+   "final_digest": "35f71c3b2143f2274223a20fc8de804a3625a54764c2e87a207d8e6de15ce215",
+   "forfeit": null,
+   "log_sha256": "7cf7fa1316e2213fe0ada1bf6f725fcc00e67fefe9b85b03a1ff4dbce3876e5d",
+   "points": [
+    2,
+    7
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2S:- 2C:2S AD:- AC:AD 8S:- 8B:8S 5B:- 5C:5B 2B:- AB:- 3C:AB+2B 3B:- 10S:- 5S:- 4B:- 7D:3B+4B 5D:5S 6B:- 4S:- 6C:6B 2D:- 6D:2D+4S AS:- 10B:10S 9C:- 6S:- 10D:AS+9C 3S:- 9B:3S+6S 7B:- 9S:- 7S:7B 7C:- 4D:- 4C:4D 3D:- 10C:3D+7C 8D:- 9D:9S 8C:8D",
+   "d": 30,
+   "final_digest": "e685693a503fd3b722b34bf2ab751226af3f2d840f5b3f746700b4924dd1fd1d",
+   "forfeit": null,
+   "log_sha256": "7cf7fa1316e2213fe0ada1bf6f725fcc00e67fefe9b85b03a1ff4dbce3876e5d",
+   "points": [
+    7,
+    2
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2B:- 2C:2B AS:- AC:AS 2S:- 8D:- 10D:2S+8D 3D:- 2D:- 5S:2D+3D AD:- 5C:- 5D:5C AB:AD 3C:- 3S:3C 7C:- 7B:7C 4B:- 10B:- 10C:10B 4D:4B 4C:- 3B:- 8S:- 8B:8S 4S:4C 6C:- 9B:3B+6C 6B:- 5B:- 7D:- 9C:- 6S:6B 9D:9C 7S:7D 10S:- 6D:- 9S:- 8C:-",
+   "d": 30,
+   "final_digest": "60cfefe1e1c482fa05ab13cf1dc8cd6b5c0b7a7fdeb6712815209abc18038075",
+   "forfeit": null,
+   "log_sha256": "7f549847c5515e6fcab957a1056910dec5a7162ec46cb0f6eb488e61ac1af614",
+   "points": [
+    11,
+    2
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2B:- 2C:2B AS:- AC:AS 2S:- 8D:- 10D:2S+8D 3D:- 2D:- 5S:2D+3D AD:- 5C:- 5D:5C AB:AD 3C:- 3S:3C 7C:- 7B:7C 4B:- 10B:- 10C:10B 4D:4B 4C:- 3B:- 8S:- 8B:8S 4S:4C 6C:- 9B:3B+6C 6B:- 5B:- 7D:- 9C:- 6S:6B 9D:9C 7S:7D 10S:- 6D:- 9S:- 8C:-",
+   "d": 30,
+   "final_digest": "e099ed8e6187cc37497dc4e16ac5fe5f40aa788c087998b64d15fdef56809b6f",
+   "forfeit": null,
+   "log_sha256": "7f549847c5515e6fcab957a1056910dec5a7162ec46cb0f6eb488e61ac1af614",
+   "points": [
+    2,
+    11
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2S:- 2C:2S AD:- AC:AD 8S:- 8B:8S 5B:- 5C:5B 2B:- AB:- 3C:AB+2B 3B:- 10S:- 5S:- 4B:- 7D:3B+4B 5D:5S 6B:- 4S:- 6C:6B 2D:- 6D:2D+4S AS:- 10B:10S 9C:- 6S:- 10D:AS+9C 3S:- 9B:3S+6S 7B:- 9S:- 7S:7B 7C:- 4D:- 4C:4D 3D:- 10C:3D+7C 8D:- 9D:9S 8C:8D",
+   "d": 30,
+   "final_digest": "e4f4f096e7b880ce089e4d5fb1837ef4c6574303164ba8f886cb3c78b306afd9",
+   "forfeit": null,
+   "log_sha256": "7cf7fa1316e2213fe0ada1bf6f725fcc00e67fefe9b85b03a1ff4dbce3876e5d",
+   "points": [
+    2,
+    7
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2S:- 2C:2S AD:- AC:AD 8S:- 8B:8S 5B:- 5C:5B 2B:- AB:- 3C:AB+2B 3B:- 10S:- 5S:- 4B:- 7D:3B+4B 5D:5S 6B:- 4S:- 6C:6B 2D:- 6D:2D+4S AS:- 10B:10S 9C:- 6S:- 10D:AS+9C 3S:- 9B:3S+6S 7B:- 9S:- 7S:7B 7C:- 4D:- 4C:4D 3D:- 10C:3D+7C 8D:- 9D:9S 8C:8D",
+   "d": 30,
+   "final_digest": "f0befe8472051d35448ffe652ac22450a6e40f3f85026dae201df14a91492a21",
+   "forfeit": null,
+   "log_sha256": "7cf7fa1316e2213fe0ada1bf6f725fcc00e67fefe9b85b03a1ff4dbce3876e5d",
+   "points": [
+    7,
+    2
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2B:- 2C:2B AS:- AC:AS 2S:- 8D:- 10D:2S+8D 3D:- 2D:- 5S:2D+3D AD:- 5C:- 5D:5C AB:AD 3C:- 3S:3C 7C:- 7B:7C 4B:- 10B:- 10C:10B 4D:4B 4C:- 3B:- 8S:- 8B:8S 4S:4C 6C:- 9B:3B+6C 6B:- 5B:- 7D:- 9C:- 6S:6B 9D:9C 7S:7D 10S:- 6D:- 9S:- 8C:-",
+   "d": 30,
+   "final_digest": "8c0a0dd66e45790892e2ae8dc6a2f8d6f84c5af4c788c5036f9108105e700593",
+   "forfeit": null,
+   "log_sha256": "7f549847c5515e6fcab957a1056910dec5a7162ec46cb0f6eb488e61ac1af614",
+   "points": [
+    11,
+    2
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2C:- 2S:2C 2B:- AC:- 3B:AC+2B 10D:- 10B:10D 5B:- AD:- 6C:AD+5B 3S:- 6D:- 6B:6D 8C:- 3D:3S 8B:8C 3C:- 5S:- 8D:3C+5S 4D:- 4B:4D 7B:- 7D:7B 5D:- 2D:- 9S:- 5C:5D 4C:- 7C:- 6S:2D+4C 9C:9S AS:- 7S:7C 9D:- 4S:- 10C:AS+9D 10S:- 9B:- 8S:- AB:-",
+   "d": 31,
+   "final_digest": "42903143bcdf33eaa64a7af89d6e5adc6305a206ce15221221086d7887c3d42e",
+   "forfeit": null,
+   "log_sha256": "358c494ed3dc1951eeadfd088f3080234a09372984305d7bce4c6025692fd92b",
+   "points": [
+    9,
+    3
+   ],
+   "r": 0,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- 2S:- 3D:AD+2S AB:- 3C:- 5S:- 5C:5S 4D:AB+3C 4B:- 6C:- 10B:4B+6C AC:- 6B:- 7B:AC+6B 8D:- 8B:8D 10S:- 10D:10S 9C:- AS:- 2D:- 9D:9C 3S:AS+2D 4C:- 3B:- 6S:- 7D:3B+4C 6D:6S 2C:- 8C:- 8S:8C 5B:- 7S:2C+5B 9B:- 2B:- 10C:- 7C:- 9S:9B 4S:- 5D:-",
+   "d": 31,
+   "final_digest": "a634c08649c5de4e8a00ecae4cb4a97850d68a4addae08da4048a362144f9e19",
+   "forfeit": null,
+   "log_sha256": "d648ab7ad530bd499b8bc10ce4848c2a53d90f93777f47aeb4d49e3ac57a42d0",
+   "points": [
+    5,
+    8
+   ],
+   "r": 0,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- 2S:- 3D:AD+2S AB:- 3C:- 5S:- 5C:5S 4D:AB+3C 4B:- 6C:- 10B:4B+6C AC:- 6B:- 7B:AC+6B 8D:- 8B:8D 10S:- 10D:10S 9C:- AS:- 2D:- 9D:9C 3S:AS+2D 4C:- 3B:- 6S:- 7D:3B+4C 6D:6S 2C:- 8C:- 8S:8C 5B:- 7S:2C+5B 9B:- 2B:- 10C:- 7C:- 9S:9B 4S:- 5D:-",
+   "d": 31,
+   "final_digest": "38e1baf04ddec49830581baee397e4bc191297c106114325dcf48d6fef73307e",
+   "forfeit": null,
+   "log_sha256": "d648ab7ad530bd499b8bc10ce4848c2a53d90f93777f47aeb4d49e3ac57a42d0",
+   "points": [
+    8,
+    5
+   ],
+   "r": 1,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2C:- 2S:2C 2B:- AC:- 3B:AC+2B 10D:- 10B:10D 5B:- AD:- 6C:AD+5B 3S:- 6D:- 6B:6D 8C:- 3D:3S 8B:8C 3C:- 5S:- 8D:3C+5S 4D:- 4B:4D 7B:- 7D:7B 5D:- 2D:- 9S:- 5C:5D 4C:- 7C:- 6S:2D+4C 9C:9S AS:- 7S:7C 9D:- 4S:- 10C:AS+9D 10S:- 9B:- 8S:- AB:-",
+   "d": 31,
+   "final_digest": "642905470be117c5fc8ce5d2f7219eb7b80a7823fc5079adaa327578335628f6",
+   "forfeit": null,
+   "log_sha256": "358c494ed3dc1951eeadfd088f3080234a09372984305d7bce4c6025692fd92b",
+   "points": [
+    3,
+    9
+   ],
+   "r": 1,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "2C:- 2S:2C 2B:- AC:- 3B:AC+2B 10D:- 10B:10D 5B:- AD:- 6C:AD+5B 3S:- 6D:- 6B:6D 8C:- 3D:3S 8B:8C 3C:- 5S:- 8D:3C+5S 4D:- 4B:4D 7B:- 7D:7B 5D:- 2D:- 9S:- 5C:5D 4C:- 7C:- 6S:2D+4C 9C:9S AS:- 7S:7C 9D:- 4S:- 10C:AS+9D 10S:- 9B:- 8S:- AB:-",
+   "d": 31,
+   "final_digest": "bdebf8feeca53e7fd78c3af3f31a0755f62bfdee3cb3f6f01a0a933d0431bc53",
+   "forfeit": null,
+   "log_sha256": "358c494ed3dc1951eeadfd088f3080234a09372984305d7bce4c6025692fd92b",
+   "points": [
+    9,
+    3
+   ],
+   "r": 2,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "AD:- 2S:- 3D:AD+2S AB:- 3C:- 5S:- 5C:5S 4D:AB+3C 4B:- 6C:- 10B:4B+6C AC:- 6B:- 7B:AC+6B 8D:- 8B:8D 10S:- 10D:10S 9C:- AS:- 2D:- 9D:9C 3S:AS+2D 4C:- 3B:- 6S:- 7D:3B+4C 6D:6S 2C:- 8C:- 8S:8C 5B:- 7S:2C+5B 9B:- 2B:- 10C:- 7C:- 9S:9B 4S:- 5D:-",
+   "d": 31,
+   "final_digest": "a8c2981c46e55872beadafb74801bcdaf6ec4d0d5527fad40867e3c422f1a235",
+   "forfeit": null,
+   "log_sha256": "d648ab7ad530bd499b8bc10ce4848c2a53d90f93777f47aeb4d49e3ac57a42d0",
+   "points": [
+    5,
+    8
+   ],
+   "r": 2,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  },
+  {
+   "actions": "AD:- 2S:- 3D:AD+2S AB:- 3C:- 5S:- 5C:5S 4D:AB+3C 4B:- 6C:- 10B:4B+6C AC:- 6B:- 7B:AC+6B 8D:- 8B:8D 10S:- 10D:10S 9C:- AS:- 2D:- 9D:9C 3S:AS+2D 4C:- 3B:- 6S:- 7D:3B+4C 6D:6S 2C:- 8C:- 8S:8C 5B:- 7S:2C+5B 9B:- 2B:- 10C:- 7C:- 9S:9B 4S:- 5D:-",
+   "d": 31,
+   "final_digest": "59becce37145c1da567d4a0aaa1b3190a28e40d72056e33bf3e1c8774c50d7d3",
+   "forfeit": null,
+   "log_sha256": "d648ab7ad530bd499b8bc10ce4848c2a53d90f93777f47aeb4d49e3ac57a42d0",
+   "points": [
+    8,
+    5
+   ],
+   "r": 3,
+   "s": 0,
+   "seats": [
+    "classic",
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0"
+   ]
+  },
+  {
+   "actions": "2C:- 2S:2C 2B:- AC:- 3B:AC+2B 10D:- 10B:10D 5B:- AD:- 6C:AD+5B 3S:- 6D:- 6B:6D 8C:- 3D:3S 8B:8C 3C:- 5S:- 8D:3C+5S 4D:- 4B:4D 7B:- 7D:7B 5D:- 2D:- 9S:- 5C:5D 4C:- 7C:- 6S:2D+4C 9C:9S AS:- 7S:7C 9D:- 4S:- 10C:AS+9D 10S:- 9B:- 8S:- AB:-",
+   "d": 31,
+   "final_digest": "94f91309bdfdb7625ade4e0e517660d6225aa24202604bfb3053e6d5d0db80c1",
+   "forfeit": null,
+   "log_sha256": "358c494ed3dc1951eeadfd088f3080234a09372984305d7bce4c6025692fd92b",
+   "points": [
+    3,
+    9
+   ],
+   "r": 3,
+   "s": 1,
+   "seats": [
+    "asso-zero-memory-s0",
+    "classic",
+    "asso-zero-memory-s0",
+    "classic"
+   ]
+  }
+ ],
+ "protocol": {
+  "alpha": 0.05,
+  "analysis_block": "distribution",
+  "analysis_seed": 20261201,
+  "bootstrap_resamples": 2000,
+  "confidence_level": 0.95,
+  "cores_per_worker": 1,
+  "decision_ms": 100,
+  "elo_draw_score": 0.5,
+  "elo_initial": 1500.0,
+  "elo_k": 16.0,
+  "elo_scale": 400.0,
+  "exact_permutation_max_blocks": 16,
+  "forfeit_margin": 4,
+  "max_model_mib": 20,
+  "memory_mib": 512,
+  "min_relevant_diff": 0.25,
+  "multiple_comparisons": "holm",
+  "permutation_resamples": 9999,
+  "pilot_distributions": 1000,
+  "power": 0.8,
+  "primary_unit": "team_point_diff_per_hand",
+  "protocol_version": "asso-protocol-0.1.0",
+  "rating_resamples": 200,
+  "rotations": 4,
+  "rules_version": "scopone-0.1.0",
+  "schedule_version": "asso-bench-schedule-0.1.0",
+  "team_swaps": 2,
+  "training_budget": "equal per learner; measured and published before the course",
+  "version": "asso-bench-protocol-0.1.0"
+ },
+ "protocol_digest": "4d5e477b449d93f2a453ba9d3aed1b06bc48013a2104fec51003b8ebe4019157",
+ "report_version": "asso-bench-report-0.1.0",
+ "results": {
+  "blocks": 32,
+  "entrants": {
+   "asso-zero-memory-s0": {
+    "draws": 4,
+    "forfeits_caused": 0,
+    "hands": 256,
+    "losses": 136,
+    "mean_diff_over_pairs": -0.328125,
+    "mean_team_points": 5.78125,
+    "wins": 116
+   },
+   "classic": {
+    "draws": 4,
+    "forfeits_caused": 0,
+    "hands": 256,
+    "losses": 116,
+    "mean_diff_over_pairs": 0.328125,
+    "mean_team_points": 6.109375,
+    "wins": 136
+   }
+  },
+  "leaderboard": [
+   {
+    "entrant": "asso-zero-memory-s0",
+    "mean_diff_ci": null,
+    "mean_diff_per_hand": -0.328125,
+    "rank": 1,
+    "rating": 1506.035543065327,
+    "rating_ci": [
+     1432.678320376798,
+     1536.4702992616992
+    ]
+   },
+   {
+    "entrant": "classic",
+    "mean_diff_ci": null,
+    "mean_diff_per_hand": 0.328125,
+    "rank": 2,
+    "rating": 1493.964456934673,
+    "rating_ci": [
+     1463.5297007383008,
+     1567.321679623202
+    ]
+   }
+  ],
+  "mode": "clone",
+  "pairs": [
+   {
+    "block_summary": {
+     "blocks": 32,
+     "ci": [
+      -0.9375,
+      1.609375
+     ],
+     "ci_level": 0.95,
+     "mean": 0.328125,
+     "sd": 3.7494287199260707,
+     "se": 0.6628116183588302
+    },
+    "draws": 4,
+    "first": "classic",
+    "hands": 256,
+    "losses": 116,
+    "mean_diff_per_hand": 0.328125,
+    "p_holm": 0.6412,
+    "p_value": 0.6412,
+    "permutation": "monte_carlo",
+    "required_distributions": 1766,
+    "second": "asso-zero-memory-s0",
+    "verdict": "inconclusive at the preregistered alpha",
+    "wins": 136
+   }
+  ],
+  "ratings": {
+   "draw_score": 0.5,
+   "games": 32,
+   "initial": 1500.0,
+   "k": 16.0,
+   "pool": "clone",
+   "scale": 400.0,
+   "system": "elo",
+   "values": {
+    "asso-zero-memory-s0": {
+     "ci": [
+      1432.678320376798,
+      1536.4702992616992
+     ],
+     "rating": 1506.035543065327
+    },
+    "classic": {
+     "ci": [
+      1463.5297007383008,
+      1567.321679623202
+     ],
+     "rating": 1493.964456934673
+    }
+   }
+  }
+ },
+ "results_digest": "39bd7f1d0f431f97e5458f520669b0bdfd736b2f0b2c4e0ea8a5019c18ef5a5d",
+ "start": 0
+}

@@ -1,0 +1,58 @@
+{
+ "ledger": [
+  {
+   "event": "plan_frozen",
+   "hash": "378319001006b63b64a45a8230ad432106abfded7f76b2423eb7516b8675df51",
+   "seq": 0
+  },
+  {
+   "event": "holdout_run",
+   "hash": "88c0d9197c4293b47875820e2602e821b571ffb9f64558ec457740baf5d2ceda",
+   "seq": 1
+  }
+ ],
+ "note": "throwaway key, generated in a temporary directory and discarded",
+ "plan": {
+  "distributions": 32,
+  "entrants": [
+   {
+    "name": "classic",
+    "sha256": "b1ed0bd32b8dad9c8b25b3facb5038875fde75bd054bf6c06768a77565ce5222"
+   },
+   {
+    "name": "asso-zero-memory-s0",
+    "sha256": "3ad008c23bc8b181c4aacaee1c4500688fce41c9afd2a527f3b8fc04b2af67d8"
+   }
+  ],
+  "key_commitment": "97f16612102b5656a8f39b82a7239c9da4f8bfa0953b7098e265683ee8602511",
+  "mode": "clone",
+  "namespace": "holdout",
+  "protocol_digest": "4d5e477b449d93f2a453ba9d3aed1b06bc48013a2104fec51003b8ebe4019157",
+  "sizing_reference": "ee356536ea3c6222c8f4858acb51a60cc38ae69b1c338355be0e48afa865e3f9",
+  "start": 0,
+  "version": "asso-bench-plan-0.1.0"
+ },
+ "plan_digest": "7e46b7718302d721369c2ffa621b71fdff6eb7584a14ca1c1e1035e2472e7269",
+ "refusals": {
+  "new_plan_same_models": "entrants already evaluated on this holdout (one shot per model): ['3ad008c23bc8b181c4aacaee1c4500688fce41c9afd2a527f3b8fc04b2af67d8', 'b1ed0bd32b8dad9c8b25b3facb5038875fde75bd054bf6c06768a77565ce5222']",
+  "rerun_same_plan": "plan 7e46b7718302d721369c2ffa621b71fdff6eb7584a14ca1c1e1035e2472e7269 was already run on holdout (no re-runs)"
+ },
+ "verify_with_key": {
+  "ok": true,
+  "plays": 256,
+  "plays_replayed": 256,
+  "replay": "replayed",
+  "results": "recomputed",
+  "results_digest": "39bd7f1d0f431f97e5458f520669b0bdfd736b2f0b2c4e0ea8a5019c18ef5a5d",
+  "schedule": "preregistered"
+ },
+ "verify_without_key": {
+  "ok": true,
+  "plays": 256,
+  "plays_replayed": 0,
+  "replay": "not replayed: holdout key not supplied",
+  "results": "recomputed",
+  "results_digest": "39bd7f1d0f431f97e5458f520669b0bdfd736b2f0b2c4e0ea8a5019c18ef5a5d",
+  "schedule": "preregistered"
+ }
+}
