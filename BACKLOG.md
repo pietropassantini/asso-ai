@@ -472,3 +472,11 @@ Final gate P09 (2026-12-01): review **PASS** and **human sign-off**
 **ADR-0011 Accepted** (amends ADR-0005/0007 additively: runtime official
 encoder registry with `asso-memory@0.1.0`), P09 **APPROVED**; merge
 `p09-selfplay` → `main` follows this record.
+
+Merge 2026-12-01 (local): `p09-selfplay` → `main` merge commit `559c8ee`
+(branch head `f57b410`); merge tree re-verified locally (suite **937 passed
+/ 4 skipped**, ruff check/format and mypy green). Publication pending: `git
+push` needs interactive credentials in the implementer environment
+(`could not read Username`). The operator must push `p09-selfplay` and
+`main`; the exact-merge CI run must be recorded after that push before P09
+is marked DONE.
