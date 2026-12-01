@@ -16,7 +16,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | DONE |
 | P08 | Reinforcement learning | CP08 | 07 | DONE |
 | P09 | Self-play e cooperazione | CP09 | 08 | DONE |
-| P10 | Bench ufficiale | CP10 | 04, 05, 09 | WAITING_INDEPENDENT_REVIEW |
+| P10 | Bench ufficiale | CP10 | 04, 05, 09 | APPROVED |
 | P11 | Arena backend | CP11 | 10 | TODO |
 | P12 | Arena UI | CP12 | 11 | TODO |
 | P13 | Infrastruttura e laboratori | CP13 | 07, 11 | TODO |
@@ -551,3 +551,13 @@ cases on a registered run with certified entrants, plus a fully replayed
 certified run. CI secret scan now uses the open-source gitleaks CLI 8.30.1
 (pinned, SHA-256 verified, full history). Trailing blank line removed from
 this file. Status **WAITING_INDEPENDENT_REVIEW**; no merge.
+
+Final gate P10 (2026-12-01): independent recheck **PASS** on R2 `63ad838`
+(review record `40962b1`; forfeit certification probes 0/1/8 forfeits →
+certified true/false/false; CI run `46731883180` green: Quality 3.12/3.14,
+Gitleaks CLI 8.30.1 checksum OK, 129 commits, no leaks; dependency
+inventory) and **human sign-off** ("Review PASS e ADR0012 approvata").
+**ADR-0012 Accepted**, P10 **APPROVED**; protocol freeze tag
+`asso-bench-protocol-0.1.0` on `63ad838`. Non-blocking follow-up: count
+`forfeits_not_replayed` from the recorded plays when replay is skipped.
+Merge `p10-bench` → `main` follows this record.

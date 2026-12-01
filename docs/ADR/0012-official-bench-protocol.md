@@ -1,8 +1,11 @@
 # ADR-0012 — Official bench: frozen statistical protocol, paired deals, ratings
 
-Status: **Proposed** (needs independent review PASS and human sign-off: it
-freezes a contract and thresholds — PRD §3, AGENTS.md)
-Date: 2026-12-01
+Status: **Accepted** (independent recheck PASS on `63ad838`, review record
+`40962b1`; human sign-off 2026-12-01: "Review PASS e ADR0012 approvata" —
+contract, the 0.25 points/hand minimum relevant difference, budgets and the
+freeze tag procedure). Protocol freeze tag: `asso-bench-protocol-0.1.0` on
+`63ad838`.
+Date: 2026-12-01 (proposed and accepted)
 
 ## Context
 
@@ -219,4 +222,5 @@ records it; only holdout plans frozen after that tag count as official.
 | Round | Reviewed HEAD | Outcome | Change |
 |---|---|---|---|
 | Review 2026-12-01 | `4793f1c` | FAIL, B1–B3 + CI Gitleaks | R1: B1 claim before play with overlap re-check under an exclusive ledger lock; B2 registration record from the ledger, certification as a digested claim, distinct verify outcomes, ledger verification; B3 exclusive owner-only key creation, permissive key files refused; Gitleaks: field renamed `holdout_commitment`, two fingerprints of `134e3bc` ignored; plan `sizing_reference` hex-checked and taken from a verified pilot; freeze tag procedure |
+| Final gate 2026-12-01 | `63ad838` (R2) | Recheck PASS + human sign-off | ADR accepted; freeze tag `asso-bench-protocol-0.1.0` on `63ad838`; non-blocking note (forfeits_not_replayed is 0 when replay is skipped) left as follow-up |
 | Recheck 2026-12-01 | `37df9c9` | FAIL: R1, R3 closed; R2 residual (all-forfeit registered run verified as certified with 0 plays replayed); CI secret scan stopped (gitleaks-action license) | R2: certification requires full replay coverage, forfeits counted as not replay-verified and never certified; CI uses the open-source gitleaks CLI 8.30.1, pinned and SHA-256 verified, full-history scan |

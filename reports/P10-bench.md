@@ -1,6 +1,13 @@
 # Report P10 — Bench ufficiale
 
-Status: **WAITING_INDEPENDENT_REVIEW** (R2).
+Status: **APPROVED**.
+
+- Independent recheck **PASS** on `63ad838` (review record `40962b1`). CI run `46731883180` passed: Quality 3.12/3.14, with 1057 passed and 5 skipped on 3.12; Gitleaks CLI checksum OK, 129 commits scanned, no leaks; dependency inventory.
+- Human sign-off 2026-12-01: "Review PASS e ADR0012 approvata". ADR-0012 is **Accepted**.
+- Protocol freeze tag: `asso-bench-protocol-0.1.0` on `63ad838`.
+- Open non-blocking follow-up (reviewer note): `forfeits_not_replayed` reports 0 when replay is skipped (no key or no logs), because it is only counted during replay. Certification is unaffected: it is denied either way.
+
+History before approval:
 
 - The first submission (`4793f1c`) was reviewed **FAIL**: blocking findings B1–B3 and the Gitleaks CI gate (`docs/review/P10-bench.md`, commit `e9a207d`). R1 addressed them.
 - The recheck of R1 (`37df9c9`, review commit `72a7d7f`) was **FAIL**. R1 and R3 are closed. Still open: a residual of R2 (a run with forfeits could be certified without replay) and the CI secret scan, which stopped on a missing action license.

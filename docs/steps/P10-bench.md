@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P10 |
 | Title | Bench ufficiale |
-| Status | **WAITING_INDEPENDENT_REVIEW** (R2 after recheck FAIL on `37df9c9`; ADR-0012 Proposed: needs review PASS and human sign-off) |
+| Status | **APPROVED** (recheck PASS on `63ad838`, review `40962b1`; human sign-off 2026-12-01; ADR-0012 Accepted; freeze tag `asso-bench-protocol-0.1.0`) |
 | Depends on | P04 (APPROVED), P05 (APPROVED), P09 (DONE, merged `559c8ee`, ADR-0011 Accepted) |
 | PRD section | docs/PRD.md §4 P10, §5 |
 | Branch | `p10-bench` (from `main` @ `22823bd`) |
@@ -93,5 +93,11 @@ paired deals, rotazione posti, report e rating.
   R1/R3 closed; R2 residual (certified with forfeited, unreplayed plays)
   and CI secret scan (gitleaks-action license). Addressed in R2: full
   replay coverage required for certification; pinned gitleaks CLI.
-- Pending: recheck of R2 and human sign-off of ADR-0012 (contract, the
+- **Final gate 2026-12-01: recheck PASS** on `63ad838` (review record
+  `40962b1`, CI `46731883180` green incl. Gitleaks CLI) **and human
+  sign-off** ("Review PASS e ADR0012 approvata"): ADR-0012 **Accepted**,
+  P10 **APPROVED**; freeze tag `asso-bench-protocol-0.1.0` on `63ad838`.
+  Follow-up (non-blocking): count `forfeits_not_replayed` from the recorded
+  plays even when replay is skipped.
+- Superseded: recheck of R2 and human sign-off of ADR-0012 (contract, the
   0.25 minimum relevant difference, freeze tag `asso-bench-protocol-0.1.0`).
