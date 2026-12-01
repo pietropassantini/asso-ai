@@ -577,3 +577,8 @@ digests unchanged. Regression tests (registered run with ledger and no key;
 development report without logs) fail before and pass after the fix. Bench
 tests 116 passed / 5 skipped, ruff/mypy green. Independent review **PASS** on `a4055ed` (reported by the operator
 2026-12-01; no separate review document); merge into `main` follows.
+
+Publication of the P10 follow-up (2026-12-01): `main` pushed to `044d30b`
+(merge of `p10-forfeit-count`, branch head `46ab855`); CI run **#111** on the
+merge reported **green** by the operator. Follow-up closed; P10 stays
+**DONE**.
