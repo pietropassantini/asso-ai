@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P07 |
 | Title | Dataset e training supervisionato |
-| Status | WAITING_INDEPENDENT_REVIEW (rework R2 after the re-check kept B1 open on `61a1ea7`; local gates green; no PASS declared) |
+| Status | **APPROVED** (independent PASS on the R2 implementation `3b08198`; human sign-off 2026-12-01; ADR-0009 Accepted), merged into `main` |
 | Depends on | P04 (APPROVED, merged, ADR-0006 Accepted) and P05 (APPROVED, merged, ADR-0007 Accepted) |
 | PRD section | docs/PRD.md §4 P07 |
 | Branch | `p07-lab-supervised` |
@@ -73,11 +73,11 @@ modello PyTorch esportabile.
   fingerprint**; the digest excludes wall-clock fields and the environment,
   review N1), `weights_digest`, `environment_fingerprint`, trainer version
   constants (now `…0.2.0`).
-- `src/asso/lab/numpy_train.py` — `train_numpy` (`asso-numpy-train-0.1.0`):
+- `src/asso/lab/numpy_train.py` — `train_numpy` (`asso-numpy-train-0.2.0`):
   hand split inside the call, seeded epoch shuffles (`seed + 1_000_003`),
   mini-batches of decisions, plain SGD, per-epoch train/val loss and val
   top-1 accuracy, soft time budget.
-- `src/asso/lab/torch_train.py` — `train_torch` (`asso-torch-train-0.1.0`):
+- `src/asso/lab/torch_train.py` — `train_torch` (`asso-torch-train-0.2.0`):
   `TorchMlp` mirror of the NumPy network, Adam, same loss; lossless
   weight transfer to/from builder layout; determinism via
   `torch.manual_seed`.
@@ -201,7 +201,12 @@ modello PyTorch esportabile.
   against the recorded samples (a valid hand's samples could be relabelled
   under another hand's correct provenance and cross the split). N3 remained
   partially open (hash basis LF/CRLF, stale step hash and push note).
-- Rework R2 addresses B1 and N3: `verify_hand_trace` binds the data to the
+- **Final gate 2026-12-01: PASS on the R2 implementation `3b08198` and human
+  sign-off** ("Review PASS ADR 0009 approvato"): ADR-0009 **Accepted**
+  (revisions R1/R2 folded into the decision, final version identifiers
+  restated, superseded `0.x` references removed), P07 **APPROVED**; merge to
+  `main` after this record.
+- Rework R2 addressed B1 and N3: `verify_hand_trace` binds the data to the
   deal and runs at every `DatasetHand` construction, so construction, load,
   splits and trainers refuse copied samples (six new regressions); dataset
   contract bumped to `asso-imitation-0.3.0` / container `asso-dataset-0.3.0`;

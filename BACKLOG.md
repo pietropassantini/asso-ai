@@ -13,7 +13,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P04 | Baseline | CP04 | 03 | APPROVED |
 | P05 | Runtime e formato | CP05 | 03 | APPROVED |
 | P06 | CLI e server | CP06 | 04, 05 | DONE |
-| P07 | Dataset e training supervisato | CP07 | 04, 05 | WAITING_INDEPENDENT_REVIEW |
+| P07 | Dataset e training supervisato | CP07 | 04, 05 | APPROVED |
 | P08 | Reinforcement learning | CP08 | 07 | TODO |
 | P09 | Self-play e cooperazione | CP09 | 08 | TODO |
 | P10 | Bench ufficiale | CP10 | 04, 05, 09 | TODO |
@@ -267,7 +267,19 @@ Merge 2026-11-30: `p06-cli-server` → `main` merge commit `5aba5e5` (parent
 3.12/3.14, Secret scan, dependency inventory). P06 **APPROVED/DONE**;
 ADR-0008 **Accepted**.
 
-Push status R2: the implementation commit `3b08198` is local only — `git push` fails with `could not read Username` and `git credential fill` blocks on an interactive prompt (the `manager` helper has no cached credential here); origin is at the reviewer's commit `5f9ef55`. The operator must push and record the exact-HEAD CI run before the re-check. Re-check R2 (2026-12-01) after the second independent review round: **B2**,
+Push status R2: the implementation commit `3b08198` is local only — `git push` fails with `could not read Username` and `git credential fill` blocks on an interactive prompt (the `manager` helper has no cached credential here); origin is at the reviewer's commit `5f9ef55`. The operator must push and record the exact-HEAD CI run before the re-check. Final gate (2026-12-01): independent **PASS** on the R2 implementation
+`3b08198` (trace binding, contract `asso-imitation-0.3.0` /
+`asso-dataset-0.3.0`, evidence hygiene) and **human sign-off**
+("Review PASS ADR 0009 approvato"). **ADR-0009 Accepted**: the ADR is
+re-stated with the final contract values only, the revision rounds are kept
+as a compact history table, and superseded `0.x` references were removed from
+the lab docstrings and the step document. P07 **APPROVED**; merge to `main`
+follows in this branch's final commit. Evidence: suite 798 passed / 4
+platform skips, ruff/mypy green, reviewer probes (original + re-check) hold,
+reference run digest `4d1a0dfa…1fee3`, contained comparisons 63/0/1 and
+27/7/30 with zero caller-side model calls.
+
+Re-check R2 (2026-12-01) after the second independent review round: **B2**,
 **N1** and **N2** were confirmed resolved and the reference pipeline
 reproduced, but **B1 stayed open** — the deal id was re-derived from the
 claimed metadata and never checked against the recorded samples, so a hand

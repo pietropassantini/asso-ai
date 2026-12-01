@@ -3,7 +3,7 @@
 Three reproducible subcommands covering the supervised pipeline:
 
 - ``generate`` — build an imitation dataset from a baseline teacher and
-  save it in the deterministic ``asso-dataset-0.1.0`` container;
+  save it in the deterministic ``asso-dataset-0.3.0`` container;
 - ``train`` — hand-level split, train with the didactic NumPy network or
   the optional PyTorch trainer, export a validated ``.asso`` package and
   write the training log (metrics, versions, digests, budget);
