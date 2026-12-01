@@ -28,3 +28,22 @@ Reviewed fix 069109c and evidence commit 37df9c9 on 2026-12-01.
 - **CI gate still open, different cause.** The two previous public commitment fingerprints are narrowly scoped in the ignore file. On [run 46727518181](https://github.com/pietropassantini/asso-ai/actions/runs/46727518181), the Secret scan job stopped before scanning because the action reported a missing Gitleaks license. Configure a working scanner and require a successful scan on the corrected commit.
 
 Local targeted tests on Linux Python 3.12 returned 116 passed, one platform skip and one strict-worker test deselected across two runs. Full local execution was interrupted when the environment cancelled its network approval. The full Python 3.12 CI suite on the reviewed commit passed (1,054 passed, 5 skipped). Ruff lint, format and mypy passed locally. Whitespace check reported one trailing blank line in BACKLOG.md. The verifier recomputed the public pilot from 24,000 recorded plays, replayed 384/384 mixed plays and recomputed the 256-play demo without its discarded key. All holdout probes used temporary keys. ADR-0012 remains Proposed.
+
+
+## Independent recheck of 63ad838 — PASS
+
+R1 and R3 were closed in the previous round. The remaining R2 certification issue and the secret scan gate are now closed. In three fresh registered one-distribution holdouts with temporary keys, the reviewer injected decision timeouts at the agent boundary. External ledger verification and replay produced:
+
+| Forfeits | Plays replayed | Final certification |
+|---:|---:|---|
+| 0 | 8/8 | true |
+| 1 | 7/8 | false |
+| 8 | 0/8 | false |
+
+The final gate now requires positive, complete replay coverage. Forfeit scores still participate in the numerical results. Local bench suite: 120 passed, 1 skipped. Ruff check and format, mypy and diff whitespace checks passed. The verifier recomputed the 24,000-play pilot, replayed all 384 mixed plays and recomputed the 256-play holdout demo without its discarded key.
+
+[CI on the reviewed commit](https://github.com/pietropassantini/asso-ai/actions/runs/46731883180) passed on Python 3.12 and 3.14 and passed dependency inventory. Python 3.12 ran 1,057 passing tests with five skips. The Gitleaks CLI archive checksum matched and the scanner reported 129 commits scanned and no leaks found.
+
+Non-blocking reporting note: with a ledger but no key, verification of the eight-forfeit case correctly denied certification and reported zero replay coverage, but returned zero for `forfeits_not_replayed`. The counter is incremented only when replay is attempted. Count forfeits from the recorded plays or mark the counter unavailable when replay is skipped.
+
+Independent technical PASS for CP10. ADR-0012 awaits human sign-off before merge.
