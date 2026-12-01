@@ -127,6 +127,24 @@ claim (P10 owns the protocol). Reference run on 3 training seeds and limits:
 `experiments/p08/reference_run.py`, `reports/P08-rl.md`; contracts:
 `docs/ADR/0010-lab-reinforcement-learning.md`.
 
+## Lab: self-play, pools and public memory — ASSO Zero (P09)
+
+```bash
+python -m asso.lab selfplay --out-model zero.asso --memory on --episodes 600 --seed 0
+python -m asso.lab selfplay --out-model zero-nomem.asso --memory off --episodes 600 --seed 0
+```
+
+The learner (the P08 DQN) plays with and against a pool: itself, a frozen
+snapshot of its latest weights, frozen checkpoints and the Random/Greedy
+baselines (Classic is held out). `--memory on` uses the official public-memory
+encoder `asso-memory@0.1.0` (canonical row + cards played by each relative
+seat), which the runtime computes like the canonical one, so the exported
+`.asso` plays everywhere. The mixed evaluation (`asso.lab.mixed_evaluation`)
+pairs the learner with partners and against opponents that training never
+saw, next to the partner's own clone reference. Descriptive numbers only.
+Reference run and limits: `experiments/p09/reference_run.py`,
+`reports/P09-selfplay.md`; contracts: `docs/ADR/0011-selfplay-pools-memory.md`.
+
 ## License
 
 MIT for code (see `LICENSE`); Academy course materials default to CC BY 4.0

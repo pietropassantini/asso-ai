@@ -15,7 +15,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P06 | CLI e server | CP06 | 04, 05 | DONE |
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | DONE |
 | P08 | Reinforcement learning | CP08 | 07 | DONE |
-| P09 | Self-play e cooperazione | CP09 | 08 | TODO |
+| P09 | Self-play e cooperazione | CP09 | 08 | WAITING_INDEPENDENT_REVIEW |
 | P10 | Bench ufficiale | CP10 | 04, 05, 09 | TODO |
 | P11 | Arena backend | CP11 | 10 | TODO |
 | P12 | Arena UI | CP12 | 11 | TODO |
@@ -432,3 +432,24 @@ Merge 2026-12-01: `p08-rl` → `main` merge commit `a955172` (branch head
 skipped**, ruff check/format and mypy green); exact-merge CI run
 `46631655660` on `a955172` **success** (Quality 3.12/3.14, Secret scan,
 Dependency inventory). P08 **APPROVED/DONE**; ADR-0010 **Accepted**.
+
+Note P09 (2026-12-01): ASSO Zero self-play implemented on branch
+`p09-selfplay` (from `main` @ `8cf4a67`): public-memory encoder
+`asso-memory@0.1.0` (canonical row + cards played per relative seat, 417
+features, stateless, non-interference tested); runtime official-encoder
+registry (additive amendment of ADR-0005/0007, canonical packages
+unchanged); self-play `asso-selfplay-0.1.0` with partner/opponent pools
+(self, latest snapshot, frozen read-only checkpoints, Random/Greedy; Classic
+held out); mixed evaluation `asso-mixed-dev-0.1.0` with 4 held-out partners
+and 4 held-out opponents (Classic, P07 supervised, P08 DQN seeds 1/2) and a
+clone reference; CLI `python -m asso.lab selfplay`. CP09 evidence in
+`reports/P09-selfplay.md`: full cycle on 3 seeds × {memory, canonical}, memory
+seed 0 repeat identical (`19112cad…ac0e912`), state-separation tests, all six
+packages valid with parity and conformance PASS; history ablation shows **no
+detectable effect** (memory − canonical mixed +0.10 ± 0.75); per-partner
+cooperation negative with Classic/P07, neutral to positive with P08 DQN
+partners — descriptive only, no strength claim. P08 reference digest
+reproduces unchanged. Suite **933 passed / 4 skipped**, ruff/mypy green.
+ADR-0011 **Proposed** (amends ADR-0005/0007): needs independent review PASS
+and human sign-off. Status **WAITING_INDEPENDENT_REVIEW**; no self-approval,
+no merge.

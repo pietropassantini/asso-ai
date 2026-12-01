@@ -1,0 +1,185 @@
+{
+  "ablation": {
+    "canonical": {
+      "contained_vs_classic": {
+        "max": -1.265625,
+        "mean": -1.6822916666666667,
+        "min": -2.25,
+        "std": 0.5092727402466515
+      },
+      "final_curve_vs_greedy": {
+        "max": 0.0625,
+        "mean": -0.5260416666666666,
+        "min": -1.265625,
+        "std": 0.6768228665672676
+      },
+      "mixed_cooperation_delta": {
+        "max": -0.38281250000000006,
+        "mean": -0.595920138888889,
+        "min": -0.79296875,
+        "std": 0.20554915867838328
+      },
+      "mixed_mean_learner": {
+        "max": -0.3828125,
+        "mean": -0.5959201388888888,
+        "min": -0.79296875,
+        "std": 0.2055491586783833
+      }
+    },
+    "memory": {
+      "contained_vs_classic": {
+        "max": -0.59375,
+        "mean": -1.3489583333333333,
+        "min": -2.09375,
+        "std": 0.7500542515100713
+      },
+      "final_curve_vs_greedy": {
+        "max": 0.1875,
+        "mean": -0.6666666666666666,
+        "min": -1.453125,
+        "std": 0.8224055638541932
+      },
+      "mixed_cooperation_delta": {
+        "max": 0.019531250000000035,
+        "mean": -0.4947916666666667,
+        "min": -1.0625,
+        "std": 0.5429874846887779
+      },
+      "mixed_mean_learner": {
+        "max": 0.019531250000000014,
+        "mean": -0.4947916666666667,
+        "min": -1.0625,
+        "std": 0.5429874846887779
+      }
+    }
+  },
+  "cooperation_by_partner": {
+    "canonical": {
+      "cooperation_delta_by_partner": {
+        "classic": {
+          "max": -0.8229166666666666,
+          "mean": -1.1180555555555556,
+          "min": -1.34375,
+          "std": 0.2672709083045252
+        },
+        "p07-supervised": {
+          "max": -1.328125,
+          "mean": -1.7881944444444444,
+          "min": -2.0729166666666665,
+          "std": 0.4021674314757658
+        },
+        "p08-dqn-seed1": {
+          "max": 0.31770833333333337,
+          "mean": -0.16145833333333337,
+          "min": -0.43229166666666674,
+          "std": 0.41614550740496214
+        },
+        "p08-dqn-seed2": {
+          "max": 0.9895833333333334,
+          "mean": 0.6840277777777778,
+          "min": 0.41145833333333326,
+          "std": 0.29047063801858863
+        }
+      },
+      "learner_mean_by_partner": {
+        "classic": {
+          "max": 0.07291666666666666,
+          "mean": -0.22222222222222224,
+          "min": -0.44791666666666674,
+          "std": 0.26727090830452527
+        },
+        "p07-supervised": {
+          "max": 0.265625,
+          "mean": -0.19444444444444442,
+          "min": -0.47916666666666663,
+          "std": 0.40216743147576584
+        },
+        "p08-dqn-seed1": {
+          "max": -0.5260416666666666,
+          "mean": -1.0052083333333333,
+          "min": -1.2760416666666667,
+          "std": 0.41614550740496214
+        },
+        "p08-dqn-seed2": {
+          "max": -0.65625,
+          "mean": -0.9618055555555555,
+          "min": -1.234375,
+          "std": 0.2904706380185886
+        }
+      }
+    },
+    "memory": {
+      "cooperation_delta_by_partner": {
+        "classic": {
+          "max": -0.7135416666666666,
+          "mean": -1.0625,
+          "min": -1.640625,
+          "std": 0.5042409122328775
+        },
+        "p07-supervised": {
+          "max": -1.3177083333333333,
+          "mean": -1.670138888888889,
+          "min": -2.088541666666667,
+          "std": 0.38962835821221775
+        },
+        "p08-dqn-seed1": {
+          "max": 0.71875,
+          "mean": 0.04166666666666662,
+          "min": -0.7447916666666667,
+          "std": 0.7378758164394
+        },
+        "p08-dqn-seed2": {
+          "max": 1.390625,
+          "mean": 0.7118055555555555,
+          "min": 0.22395833333333337,
+          "std": 0.6063254654252518
+        }
+      },
+      "learner_mean_by_partner": {
+        "classic": {
+          "max": 0.18229166666666666,
+          "mean": -0.16666666666666666,
+          "min": -0.7447916666666666,
+          "std": 0.5042409122328775
+        },
+        "p07-supervised": {
+          "max": 0.2760416666666667,
+          "mean": -0.07638888888888891,
+          "min": -0.49479166666666674,
+          "std": 0.38962835821221764
+        },
+        "p08-dqn-seed1": {
+          "max": -0.12499999999999997,
+          "mean": -0.8020833333333334,
+          "min": -1.5885416666666667,
+          "std": 0.7378758164394
+        },
+        "p08-dqn-seed2": {
+          "max": -0.2552083333333333,
+          "mean": -0.9340277777777778,
+          "min": -1.421875,
+          "std": 0.6063254654252518
+        }
+      }
+    }
+  },
+  "grand_mean_note": "With identical partner and opponent sets the clone references cancel over the grid, so the grand-mean cooperation delta equals the grand-mean learner difference; read cooperation per partner.",
+  "memory_minus_canonical_mixed": {
+    "max": 0.8125,
+    "mean": 0.10112847222222221,
+    "min": -0.6796875,
+    "std": 0.7485137152632613
+  },
+  "memory_minus_canonical_mixed_per_seed": {
+    "0": 0.8125,
+    "1": -0.6796875,
+    "2": 0.17057291666666663
+  },
+  "note": "Descriptive development numbers on 12 mixed deals and 3 training seeds; no strength or improvement is claimed and the ablation difference is not a significance test (official protocol: P10).",
+  "p08_regression": {
+    "committed_run_sha256": "e0a634ea71f36e64728b01f8512c133e8a4611cba59f285c2e286abaa8fa7882",
+    "elapsed_s": 444.43,
+    "identical": true,
+    "rerun_sha256": "e0a634ea71f36e64728b01f8512c133e8a4611cba59f285c2e286abaa8fa7882"
+  }
+}

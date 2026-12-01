@@ -1,0 +1,4 @@
+memory seed 0: train 186.0s mixed 168.7s curve=[(0, -4.25), (200, -1.406), (400, -0.219), (600, -0.734)] mixed=0.020 coop=0.020 contained=-0.594
+memory seed 1: train 155.7s mixed 157.3s curve=[(0, -4.172), (200, -1.984), (400, -1.141), (600, 0.188)] mixed=-1.062 coop=-1.062 contained=-1.359
+memory seed 2: train 132.4s mixed 144.4s curve=[(0, -6.203), (200, -2.375), (400, -0.828), (600, -1.453)] mixed=-0.441 coop=-0.441 contained=-2.094
+repeat: {'seed': 0, 'run_sha256': '19112cadaba1d50531e85605f7e10508e096dc7b60a0a7f3204481316ac0e912', 'identical_run_digest': True, 'identical_weights': True, 'elapsed_s': 247.42}
