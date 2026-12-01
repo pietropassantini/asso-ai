@@ -150,15 +150,15 @@ These are covered by the tests above and by the reports:
 
 ## Hashes
 
-Code at commit `<recorded after commit>`; branch base `22823bd`.
+Code and evidence at commit `134e3bc`; branch base `22823bd`. The hashes below are of the **committed blobs** (LF line endings), i.e. `git show 134e3bc:<path> | sha256sum`. The report digests do not depend on line endings.
 
 | file | sha256 |
 |---|---|
 | experiments/p10/pilot-dev-1000.json.gz | `419085921717ec1be1828c630194e07ab53fe891694c38deabb9dc34bffd026d` |
-| experiments/p10/mixed-dev-48.json | `eac328bac28b8e30d4487bd27f8a9cbc225bd2b7d6739415dc190a17d6dd43ce` |
-| experiments/p10/holdout-demo.json | `491e1d049713e7a698781362ebe0f1e4c0adeeee9ff7e0b632b4e14e87780873` |
-| experiments/p10/holdout-demo.meta.json | `58b312b784d24f383b0d7ec923b4e55dedd0e4a27bbc7a831a7c656be3bd23b2` |
-| experiments/p10/summary.json | `fdf0cfbc558f1aa5b4375a1e7f5d6fcd2c80029976950cf7d3e5652ece8117b8` |
+| experiments/p10/mixed-dev-48.json | `dc07863bb52d9f2f007c30e664d7c54b36304ea0354b81e89e8e718a6e58735e` |
+| experiments/p10/holdout-demo.json | `b36028752460495de3472ac4f347b302da8fc388e3d8e0b527f54f2e0d114417` |
+| experiments/p10/holdout-demo.meta.json | `efbad8014528a24b6ceb5e4fb6bfe42758f6e44e2d3724d86e22269c65ba9597` |
+| experiments/p10/summary.json | `0eaefe3e7c59b0b6495004e5a275ae6f5a2e6741f311b495a959f5cdd7ec3a29` |
 
 Report digests (`results_digest`): pilot `ee356536…a865e3f9`, mixed `9969271c…99bf35e0b`, holdout demo `39bd7f1d…c18ef5a5d`.
 
