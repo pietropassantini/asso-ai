@@ -267,7 +267,7 @@ Merge 2026-11-30: `p06-cli-server` → `main` merge commit `5aba5e5` (parent
 3.12/3.14, Secret scan, dependency inventory). P06 **APPROVED/DONE**;
 ADR-0008 **Accepted**.
 
-Re-check R2 (2026-12-01) after the second independent review round: **B2**,
+Push status R2: the implementation commit `3b08198` is local only — `git push` fails with `could not read Username` and `git credential fill` blocks on an interactive prompt (the `manager` helper has no cached credential here); origin is at the reviewer's commit `5f9ef55`. The operator must push and record the exact-HEAD CI run before the re-check. Re-check R2 (2026-12-01) after the second independent review round: **B2**,
 **N1** and **N2** were confirmed resolved and the reference pipeline
 reproduced, but **B1 stayed open** — the deal id was re-derived from the
 claimed metadata and never checked against the recorded samples, so a hand
