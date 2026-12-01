@@ -21,14 +21,21 @@
 - :mod:`asso.lab.compare` — the development paired comparison against
   Random/Greedy/Classic, executed in the P05/P06 **isolated worker** with
   effective budgets, strict by default (descriptive numbers; P10 owns the
-  official protocol).
+  official protocol);
+- :mod:`asso.lab.dqn` + :mod:`asso.lab.replay_buffer` (P08) — DQN over
+  candidate actions (``asso-dqn-0.1.0``): per-seat transitions between turns
+  of the same seat, terminal **team** reward, seeded replay buffer, target
+  network, frozen baseline opponents and greedy development evaluations on
+  seeds disjoint from training; :mod:`asso.lab.rl_export` exports the
+  Q-network to a validated ``.asso``.
 
 Layering: the lab sits on top of engine, protocol, SDK and runtime; nothing
 imports the lab. The engine, protocol and SDK stay NumPy/torch free.
 Supplied ``.asso`` files are only ever scored in the P05/P06 isolated
 worker; the in-process helper is explicitly trusted-only.
 
-Contracts: ADR-0009. Run ``python -m asso.lab --help`` for the CLI.
+Contracts: ADR-0009 (supervised), ADR-0010 (reinforcement learning).
+Run ``python -m asso.lab --help`` for the CLI.
 """
 
 from __future__ import annotations
@@ -55,6 +62,18 @@ from .dataset import (
     generate_dataset,
     verify_hand_trace,
 )
+from .dqn import (
+    DQN_TRAINER_VERSION,
+    REWARD_VERSION,
+    DqnConfig,
+    DqnResult,
+    EpisodeRecord,
+    EvalRecord,
+    SeedSummary,
+    greedy_q_factory,
+    seed_summary,
+    train_dqn,
+)
 from .errors import (
     TORCH_INSTALL_HINT,
     DatasetError,
@@ -70,6 +89,8 @@ from .export import (
 )
 from .numpy_net import ACTIVATIONS, MlpSpec, NumPyMlp, initialize_layers
 from .numpy_train import train_numpy
+from .replay_buffer import TRANSITION_VERSION, ReplayBuffer, Transition, seat_transitions
+from .rl_export import dqn_declared_metadata, dqn_model_card, export_dqn_package
 from .train import (
     NUMPY_TRAINER_VERSION,
     TORCH_TRAINER_VERSION,
@@ -88,36 +109,53 @@ __all__ = [
     "COMPARISON_VERSION",
     "DATASET_FILE_VERSION",
     "DATASET_VERSION",
+    "DQN_TRAINER_VERSION",
     "LAB_VERSION",
     "MAX_SEED",
     "NUMPY_TRAINER_VERSION",
+    "REWARD_VERSION",
     "TORCH_INSTALL_HINT",
     "TORCH_TRAINER_VERSION",
+    "TRANSITION_VERSION",
     "DatasetConfig",
     "DatasetError",
     "DatasetHand",
     "DatasetSplit",
     "DecisionSample",
+    "DqnConfig",
+    "DqnResult",
+    "EpisodeRecord",
     "EpochRecord",
+    "EvalRecord",
     "ExecutionFacts",
     "ImitationDataset",
     "LabComparison",
     "LabError",
     "MlpSpec",
     "NumPyMlp",
+    "ReplayBuffer",
+    "SeedSummary",
     "TorchUnavailable",
     "TrainConfig",
     "TrainResult",
     "TrainingError",
+    "Transition",
     "deal_identity",
     "deal_identity_for",
     "declared_metadata",
     "development_comparison",
+    "dqn_declared_metadata",
+    "dqn_model_card",
     "environment_fingerprint",
+    "export_dqn_package",
     "export_package",
     "generate_dataset",
+    "greedy_q_factory",
     "initialize_layers",
     "model_card",
+    "seat_transitions",
+    "seed_summary",
+    "train_dqn",
     "train_numpy",
     "train_torch",
     "trusted_teaching_agent_factory",
