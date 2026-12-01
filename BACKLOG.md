@@ -575,5 +575,5 @@ from the recorded plays, so the counter is right when replay is skipped (no
 key or no logs). Reporting only; certification logic, contracts and evidence
 digests unchanged. Regression tests (registered run with ledger and no key;
 development report without logs) fail before and pass after the fix. Bench
-tests 116 passed / 5 skipped, ruff/mypy green. Needs an independent review
-before merging into `main`.
+tests 116 passed / 5 skipped, ruff/mypy green. Independent review **PASS** on `a4055ed` (reported by the operator
+2026-12-01; no separate review document); merge into `main` follows.
