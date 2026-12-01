@@ -1,9 +1,9 @@
 {
   "comparisons": {
     "classic": {
-      "comparison_digest": "1df1d5dabf7dc1cfd9213d73b2b8332bc944c91b07ee174857e109b2053c57f8",
+      "comparison_digest": "6cfd502c1ab5b22ef5cde6e8cce028c2545c6b9d25261f1a17af17bfba91efee",
       "draws": 7,
-      "elapsed_s": 6.44,
+      "elapsed_s": 5.9,
       "execution": {
         "backend": "onnx",
         "budget_sources": {
@@ -15,7 +15,7 @@
         "isolation_mode": "diagnostic",
         "limits_max_candidates": 4096,
         "memory_mib": 512,
-        "worker_pid": 29252
+        "worker_pid": 128344
       },
       "hands": 64,
       "losses": 30,
@@ -23,9 +23,9 @@
       "wins": 27
     },
     "random": {
-      "comparison_digest": "0a6599ae696fe69ff1af6fbed55ddc0de8877b915f05bb28a85fd8e7db829dfd",
+      "comparison_digest": "466bdd048664c943ccaa2538bf558bcd00a441978eed8493b745787d73f400fa",
       "draws": 0,
-      "elapsed_s": 6.8,
+      "elapsed_s": 6.33,
       "execution": {
         "backend": "onnx",
         "budget_sources": {
@@ -37,7 +37,7 @@
         "isolation_mode": "diagnostic",
         "limits_max_candidates": 4096,
         "memory_mib": 512,
-        "worker_pid": 54920
+        "worker_pid": 124716
       },
       "hands": 64,
       "losses": 1,
@@ -53,19 +53,19 @@
   },
   "dataset": {
     "decisions": 8000,
-    "digest": "db406fbd6d8b9d36258ae7ca559900b0d2200158f4b031928e20db06245d34b5",
+    "digest": "4d1a0dfaa4048bbb6e6b6ee850c9d0b77bdfba5dbdb69a7601ac34384a91fee3",
     "file": "imitation-classic-200.assodset",
-    "file_bytes": 652690,
-    "first_generation_s": 52.49,
+    "file_bytes": 652694,
+    "first_generation_s": 66.86,
     "hands": 200,
-    "regeneration_s": 45.51,
+    "regeneration_s": 36.82,
     "rows": 44003,
     "teacher": "classic",
-    "version": "asso-imitation-0.2.0"
+    "version": "asso-imitation-0.3.0"
   },
   "note": "Descriptive development numbers only. The official statistical protocol (frozen budget, CI, permutation tests, reserved seeds, ratings) is P10; nothing here claims playing strength.",
   "package": {
-    "archive_sha256": "06df1cb404914672a543d85db729c6c4dbdeb84744ad60830a18d10756745393",
+    "archive_sha256": "5ef594c2ef41aa040ba3db5c2e7b077a63544ea008cdf7e091e49be4b4161744",
     "budget": {
       "decision_ms": 100,
       "memory_mib": 512,
@@ -74,14 +74,14 @@
         "memory_mib": "runtime"
       }
     },
-    "bytes": 72140,
+    "bytes": 72138,
     "certified": false,
     "declared": {
       "certified": false,
       "values": {
         "activation": "relu",
         "batch_decisions": 64,
-        "dataset_sha256": "db406fbd6d8b9d36258ae7ca559900b0d2200158f4b031928e20db06245d34b5",
+        "dataset_sha256": "4d1a0dfaa4048bbb6e6b6ee850c9d0b77bdfba5dbdb69a7601ac34384a91fee3",
         "epochs": 20,
         "epochs_run": 20,
         "final_train_loss": 0.02642177854859668,
@@ -106,9 +106,9 @@
       "mode": "diagnostic",
       "official": {
         "backend": "onnx",
-        "baseline_bytes": 292466688,
+        "baseline_bytes": 292773888,
         "cpu_seconds": null,
-        "memory_cap_bytes": 829337600,
+        "memory_cap_bytes": 829644800,
         "memory_limit": true,
         "memory_mib": 512,
         "native_network_denied": false,
@@ -124,9 +124,9 @@
       },
       "reference": {
         "backend": "numpy",
-        "baseline_bytes": 292483072,
+        "baseline_bytes": 292528128,
         "cpu_seconds": null,
-        "memory_cap_bytes": 829353984,
+        "memory_cap_bytes": 829399040,
         "memory_limit": true,
         "memory_mib": 512,
         "native_network_denied": false,
@@ -162,7 +162,7 @@
     "play": {
       "decision_ms": 100,
       "final_digest": "2e99fe95b50aa30c2a9bd1a7a3cbe395fd28187d914289e2861c7e67874efdcb",
-      "isolated_pid": 45924,
+      "isolated_pid": 124208,
       "moves": 40
     },
     "strict_mode": {
@@ -222,7 +222,7 @@
         "val_loss": 0.1613086760044098
       }
     ],
-    "elapsed_s": 10.08,
+    "elapsed_s": 9.79,
     "epochs_run": 4,
     "first_epoch": {
       "epoch": 1,
@@ -237,7 +237,7 @@
       "val_loss": 0.1613086760044098
     },
     "package": {
-      "bytes": 71689,
+      "bytes": 71690,
       "certified": false,
       "file": "supervised-classic-200-torch.asso",
       "parity": {
@@ -253,15 +253,15 @@
       "play": {
         "decision_ms": 100,
         "final_digest": "2e99fe95b50aa30c2a9bd1a7a3cbe395fd28187d914289e2861c7e67874efdcb",
-        "isolated_pid": 115612,
+        "isolated_pid": 129900,
         "moves": 40
       },
       "valid": true
     },
-    "repeat_elapsed_s": 10.17,
+    "repeat_elapsed_s": 8.42,
     "repeat_identical": true,
-    "repeat_run_sha256": "44de6c1d969f95ad0b25701006133006b32e9c97a9786b82ab73b0b0617551eb",
-    "run_sha256": "44de6c1d969f95ad0b25701006133006b32e9c97a9786b82ab73b0b0617551eb",
+    "repeat_run_sha256": "3e2de689851a1086f56e012649c9240291a0471b57c2d9d626848e62fc0e7405",
+    "run_sha256": "3e2de689851a1086f56e012649c9240291a0471b57c2d9d626848e62fc0e7405",
     "trainer_version": "asso-torch-train-0.2.0",
     "weights_sha256": "3a914690da490c199683bf8459041e4b7eb71dafe5362608e2b2a51a1d137a40"
   },
@@ -402,8 +402,8 @@
         "val_loss": 0.11755820304025141
       }
     ],
-    "dataset_sha256": "db406fbd6d8b9d36258ae7ca559900b0d2200158f4b031928e20db06245d34b5",
-    "elapsed_s": 6.77,
+    "dataset_sha256": "4d1a0dfaa4048bbb6e6b6ee850c9d0b77bdfba5dbdb69a7601ac34384a91fee3",
+    "elapsed_s": 5.38,
     "epochs_run": 20,
     "first_epoch": {
       "epoch": 1,
@@ -417,7 +417,7 @@
       "val_accuracy": 0.96375,
       "val_loss": 0.11755820304025141
     },
-    "run_sha256": "b1dde9b7a52fe256c3bb19704ed3d3644039b3404cf354fe84d017b77143538b",
+    "run_sha256": "a278c0a75b88a0e05488b77394beca2ff4df00371b1a7a0aeef0da66e1a48e60",
     "split_overlap": [],
     "stopped_early": false,
     "train_hands": 160,

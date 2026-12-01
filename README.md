@@ -90,8 +90,9 @@ partition + dealer) and content. Deal seeds live in `0 <= seed < 2**64`
 (the frozen RNG normalises modulo `2**64`, so larger seeds would alias), and
 datasets reject duplicated deals even under renamed labels.
 
-`train` splits **by hand and by deal** (`asso-imitation-0.2.0`, zero
-overlap), trains, exports a validated `.asso` package through the P05 builder
+`train` splits **by hand and by deal** (`asso-imitation-0.3.0`, zero
+overlap, and every hand's rows are replayed/re-encoded against its deal so
+copied samples cannot be relabelled), trains, exports a validated `.asso` package through the P05 builder
 and writes the per-epoch metrics, the split's hand keys/deal ids and an
 environment fingerprint to `<out-model>.train.json`. `compare` runs the
 development paired harness against Random/Greedy/Classic **in the isolated

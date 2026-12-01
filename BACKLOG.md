@@ -267,6 +267,31 @@ Merge 2026-11-30: `p06-cli-server` → `main` merge commit `5aba5e5` (parent
 3.12/3.14, Secret scan, dependency inventory). P06 **APPROVED/DONE**;
 ADR-0008 **Accepted**.
 
+Re-check R2 (2026-12-01) after the second independent review round: **B2**,
+**N1** and **N2** were confirmed resolved and the reference pipeline
+reproduced, but **B1 stayed open** — the deal id was re-derived from the
+claimed metadata and never checked against the recorded samples, so a hand
+could keep valid `seed`/`hand_number`/`deal_id` while carrying another
+smazzata's rows (the reviewer's copied-hand probe reached a split and a
+training epoch with 40 duplicated decisions across it; **N3** remained partly
+open on hash bases and stale notes). Corrections: `verify_hand_trace` replays
+the recorded actions from the seeded deal, rebuilds and re-encodes every
+observation and requires byte-identical candidate ids/rows, and it runs in
+`DatasetHand.__post_init__` so generation, public construction,
+`dataclasses.replace`, container load, splits and both trainers refuse a hand
+whose data belongs to another deal; dataset contract bumped to
+`asso-imitation-0.3.0` / container `asso-dataset-0.3.0`; artefact hashes in
+the report are computed over the committed LF blobs (basis stated) and the
+stale push note replaced. Six new regressions (78 lab tests, 798 in the suite
+/ 4 platform skips), ruff/mypy green; reference run regenerated (dataset
+digest `4d1a0dfa…1fee3`, generation 66.9 s, NumPy weights unchanged
+`d41686a8…9abfaf`, torch repeat bit-identical, both packages valid with parity
+within tolerance, contained comparisons 63/0/1 and 27/7/30 with zero
+caller-side model calls), and the reviewer probes — original and re-check —
+are reproduced asserting rejection in `experiments/p07/reviewer_probes.py`.
+Status stays **WAITING_INDEPENDENT_REVIEW**; ADR-0009 revisions R1/R2 remain
+Proposed.
+
 Rework R1 (2026-11-30) after the independent review FAIL
 (`docs/review/P07-lab-supervised.md`, reviewed HEAD `7fe3c3a`): **B1** the
 split compared labels instead of the physical deal — the frozen RNG

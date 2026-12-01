@@ -21,6 +21,7 @@ from __future__ import annotations
 import dataclasses
 import multiprocessing
 import os
+import pathlib
 import time
 from typing import Any
 
@@ -91,6 +92,58 @@ def probe_b1_renamed_clone() -> None:
         raise AssertionError("a renamed duplicate hand was accepted")
 
 
+def probe_recheck_copied_samples() -> None:
+    """Re-check B1: valid metadata must not be able to relabel another deal.
+
+    The reviewer kept a hand's correct seed/hand_number/deal_id and replaced
+    only its samples with copies of another hand's, then built, saved, loaded,
+    split and trained. It must now be rejected at construction (and therefore
+    never reach the container, a split or a trainer).
+    """
+    source = generate_dataset(DatasetConfig(seeds=(0, 1, 2, 3, 4)))
+    fifth = source.hands[4]
+    copied = tuple(
+        dataclasses.replace(sample, hand_key=fifth.hand_key) for sample in source.hands[0].samples
+    )
+    try:
+        dataclasses.replace(fifth, samples=copied)
+    except DatasetError as exc:
+        print("B1 copied hand             REJECTED:", str(exc)[:88])
+    else:  # pragma: no cover - the correction must hold
+        raise AssertionError("copied samples were accepted under valid metadata")
+
+    # the same binding runs on the load path
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="p07-probe-") as tmp:
+        path = pathlib.Path(tmp) / "copied.assodset"
+        source.save(path)
+        loaded = ImitationDataset.load(path)
+        assert loaded.digest() == source.digest()
+        hand = loaded.hands[4]
+        try:
+            dataclasses.replace(
+                hand,
+                samples=tuple(
+                    dataclasses.replace(sample, hand_key=hand.hand_key)
+                    for sample in loaded.hands[0].samples
+                ),
+            )
+        except DatasetError as exc:
+            print("B1 copied hand (loaded)    REJECTED:", str(exc)[:88])
+        else:  # pragma: no cover - the correction must hold
+            raise AssertionError("the load path accepted copied samples")
+
+    split = source.split(val_fraction=0.4, seed=1)
+    print(
+        "B1 genuine split           duplicate decisions:",
+        overlaps(split),
+        "| deal overlap:",
+        len(set(split.train.deal_ids) & set(split.validation.deal_ids)),
+    )
+    assert overlaps(split) == 0
+
+
 def probe_b2_caller_execution() -> None:
     raw = write_package(
         demo_model(3),
@@ -159,6 +212,7 @@ def probe_b2_timeout() -> None:
 def main() -> int:
     probe_b1_seed_alias()
     probe_b1_renamed_clone()
+    probe_recheck_copied_samples()
     probe_b2_caller_execution()
     probe_b2_timeout()
     print("all reviewer probes hold on the reworked tree")

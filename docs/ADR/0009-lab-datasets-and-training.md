@@ -263,3 +263,59 @@ Trainer version tags move to `asso-numpy-train-0.2.0` and
 `asso-torch-train-0.2.0` (records carry deal ids and the environment
 fingerprint). The dataset contract and container are incompatible with
 `0.1.0` and reject old files by version, as intended.
+
+## Revision R2 — re-check FAIL: samples must be bound to the deal (B1)
+
+Status of this revision: Proposed (independent re-check pending). The re-check
+of 2026-12-01 (`docs/review/P07-lab-supervised.md`, reviewed HEAD `61a1ea7`,
+rework `b86f249`) closed B2 and notes N1/N2, but kept **B1** open: the deal id
+was re-derived from the *claimed* seed/hand number and never checked against
+the **recorded samples**, so a hand could keep valid metadata and carry
+another deal's rows. The reviewer's reproduction kept hand 5's correct
+`seed=4`/`hand_number=5`/`deal_id`/`hand_key` and replaced only its samples
+with copies of hand 1's; construction, digest, save, load, split and one
+training epoch all accepted it, putting 40 identical decisions on both sides.
+
+### Decision: the trace is part of the dataset contract
+
+- **`verify_hand_trace(hand)`** replays the teacher's recorded actions from
+  the seeded deal (`deal_hand(BaselineRandom(seed), hand_number)`), rebuilds
+  every observation with `asso.protocol.observe`, re-encodes it with the
+  official encoder (`asso-canonical@0.1.0`) and requires **byte-identical
+  candidate ids and rows** at every decision, in the order the hand was
+  played (each acting seat consumes its own decisions chronologically).
+  Missing, extra, reordered or foreign decisions raise `DatasetError`.
+- The check runs in **`DatasetHand.__post_init__`**, which is the single
+  construction point for every hand: generation, public construction,
+  `dataclasses.replace`, the container reader and the trainers (splits reuse
+  the already-verified hand objects). A hand whose data does not belong to
+  its declared deal therefore cannot exist in memory, on disk or in a
+  training run — the requirement is enforced by construction, not by a check
+  someone may forget to call.
+- **Identity stays data-driven.** Only the rows of the claimed deal's real
+  play can pass, so a duplicated smazzata cannot be relabelled into a split
+  even with impeccable metadata. Genuinely different deals whose *individual
+  rows* happen to coincide are unaffected (no rule polices row equality).
+- **Versions.** The acceptance contract changed, so the dataset contract is
+  `asso-imitation-0.3.0` and the container `asso-dataset-0.3.0`; `0.2.0`
+  files are refused by the version check (they cannot prove the binding).
+  Trainers stay at `0.2.0`: their own record format is unchanged and they pin
+  the dataset digest.
+- **Cost and limits.** One extra replay+encode pass per hand: 200-hand
+  generation went from 52.5 s to 66.9 s and load/verify costs the same order
+  per hand (~0.07 s). Accepted for a didactic artifact; cached deal states
+  keep repeated validation cheap, and a hand object is verified once.
+- **Regressions.** Construction, load and trainer paths are covered by
+  `tests/test_lab_dataset.py` (copied whole hand, single swapped decision,
+  missing/extra decisions, container round-trip, genuine hand accepted,
+  trainer split) and by the reviewer probe reproduction in
+  `experiments/p07/reviewer_probes.py`, which now asserts the rejection.
+
+### Re-check items closed in R2
+
+- **B1** — recorded samples bound to their deal identity (this section).
+- **N3** — evidence hygiene: the artefact hashes in the report are now
+  computed over the **committed blobs, LF-normalised**, and the basis is
+  stated explicitly in the report; the stale step-document hash and the
+  stale "pending push" note are replaced with the published state and the
+  CI run that covered it.

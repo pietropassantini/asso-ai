@@ -15,8 +15,8 @@ versioned :class:`~asso.sdk.BaselineRandom` stream, so dataset digests are
 platform- and CPython-version independent.
 
 Identity and versioning: the whole generation contract is frozen as
-:data:`DATASET_VERSION` ``asso-imitation-0.2.0``; the on-disk container is
-:data:`DATASET_FILE_VERSION` ``asso-dataset-0.2.0``. The digest covers
+:data:`DATASET_VERSION` ``asso-imitation-0.3.0``; the on-disk container is
+:data:`DATASET_FILE_VERSION` ``asso-dataset-0.3.0``. The digest covers
 versions (rules, protocol, encoder, baselines), the generation config, every
 sample's action ids/target and the exact float32 row bytes.
 
@@ -30,6 +30,16 @@ must be that seed's position ``+ 1``, and its declared deal id must equal the
 one its seed really deals. Two hands can never carry the same deal id, so a
 renamed clone cannot smuggle a duplicated smazzata into a dataset and the
 splits compare deal ids, not labels.
+
+Metadata consistency is not enough (review re-check, B1 remaining):
+:func:`verify_hand_trace` additionally binds the **recorded samples** to the
+claimed deal by replaying the teacher's actions from that deal, rebuilding
+each observation and re-encoding it, and demanding byte-identical rows and
+candidate ids. It runs in :class:`DatasetHand` construction, so it covers
+generation, public construction, the container reader and (because splits
+reuse verified hand objects) the trainers. A hand whose samples were copied
+from another deal cannot exist, whatever its metadata says. Cost: one extra
+replay+encode pass per hand (~0.07 s/hand on the development laptop).
 
 On-disk format (deterministic ZIP, fixed 1980-01-01 timestamps, sorted
 names, deflate): ``dataset.json`` (header + digest) plus six ``.npy``
@@ -67,9 +77,10 @@ from asso.engine import (
     POSITIONS,
     RULES_VERSION,
     GameState,
+    apply_action,
     deal_hand,
 )
-from asso.protocol import PROTOCOL_VERSION
+from asso.protocol import PROTOCOL_VERSION, PublicMove, observe, parse_action_id
 from asso.sdk import (
     BASELINE_NAMES,
     BASELINES_VERSION,
@@ -85,10 +96,10 @@ from asso.sdk.encoder import ENCODER_NAME, ENCODER_VERSION, FEATURE_DIM
 
 from .errors import DatasetError
 
-DATASET_VERSION: Final[str] = "asso-imitation-0.2.0"
+DATASET_VERSION: Final[str] = "asso-imitation-0.3.0"
 """Frozen identity of the imitation-dataset generation contract."""
 
-DATASET_FILE_VERSION: Final[str] = "asso-dataset-0.2.0"
+DATASET_FILE_VERSION: Final[str] = "asso-dataset-0.3.0"
 """Frozen identity of the on-disk dataset container."""
 
 MAX_SEED: Final[int] = 1 << 64
@@ -168,6 +179,12 @@ def _deal_identity_cached(seed: int, hand_number: int) -> str:
     return deal_identity(deal_hand(BaselineRandom(seed), hand_number=hand_number))
 
 
+@lru_cache(maxsize=1024)
+def _dealt_state(seed: int, hand_number: int) -> GameState:
+    """The seeded initial state of a hand (pure, cached, never mutated)."""
+    return deal_hand(BaselineRandom(seed), hand_number=hand_number)
+
+
 def deal_identity_for(seed: int, hand_number: int) -> str:
     """Deal id that `seed`/`hand_number` really produce (cached, pure)."""
     if not isinstance(seed, int) or isinstance(seed, bool) or not 0 <= seed < MAX_SEED:
@@ -175,6 +192,97 @@ def deal_identity_for(seed: int, hand_number: int) -> str:
     if not isinstance(hand_number, int) or isinstance(hand_number, bool) or hand_number < 1:
         raise DatasetError(f"hand_number must be a positive int, got {hand_number!r}")
     return _deal_identity_cached(seed, hand_number)
+
+
+def verify_hand_trace(hand: DatasetHand) -> None:
+    """Bind the recorded samples to the deal the hand claims (review B1).
+
+    Replays the teacher's recorded actions from the seeded deal, rebuilds every
+    observation with :func:`asso.protocol.observe`, re-encodes it with the
+    official encoder and requires **byte-identical** rows and candidate ids for
+    each decision, in the exact order the hand was played (each acting seat
+    consumes its own decisions in chronological order).
+
+    This is the link between *data* and *provenance*: a hand whose rows were
+    copied from another deal fails on its first decision, however consistent
+    its ``seed``/``hand_number``/``deal_id`` metadata is. Only the rows of the
+    claimed deal's real play can pass, so a duplicated smazzata cannot be
+    relabelled into a split.
+
+    Raises :class:`DatasetError` on any mismatch (missing/extra decisions,
+    wrong seat or move, different candidates, different rows).
+    """
+    if not isinstance(hand, DatasetHand):
+        raise DatasetError("verify_hand_trace expects a DatasetHand")
+    by_seat: dict[int, list[DecisionSample]] = {seat: [] for seat in POSITIONS}
+    seen: set[tuple[int, int]] = set()
+    for sample in hand.samples:
+        by_seat[sample.seat].append(sample)
+        key = (sample.seat, sample.move_number)
+        if key in seen:
+            raise DatasetError(
+                f"hand {hand.hand_key!r}: two decisions of pos{sample.seat} at move "
+                f"{sample.move_number}"
+            )
+        seen.add(key)
+    for seat, samples in by_seat.items():
+        moves = [sample.move_number for sample in samples]
+        if moves != sorted(moves):
+            raise DatasetError(f"hand {hand.hand_key!r}: pos{seat} decisions are not in play order")
+
+    current = _dealt_state(hand.seed, hand.hand_number)
+    history: list[PublicMove] = []
+    pointers: dict[int, int] = dict.fromkeys(POSITIONS, 0)
+    decisions = 0
+    while not current.hand.hand_over:
+        mover = current.hand.turn
+        if mover is None:  # pragma: no cover - hand_over covers it
+            break
+        index = pointers[mover]
+        bucket = by_seat[mover]
+        if index >= len(bucket):
+            raise DatasetError(
+                f"hand {hand.hand_key!r}: missing the decision of pos{mover} at move "
+                f"{current.hand.move_number} (samples do not cover the deal)"
+            )
+        sample = bucket[index]
+        pointers[mover] = index + 1
+        observation = observe(current, mover, history)
+        batch = encode_batch(observation)
+        if sample.move_number != observation.move_number:
+            raise DatasetError(
+                f"hand {hand.hand_key!r}: sample claims move {sample.move_number} but the "
+                f"deal has pos{mover} at move {observation.move_number}"
+            )
+        if sample.action_ids != batch.action_ids:
+            raise DatasetError(
+                f"hand {hand.hand_key!r}: candidate moves of pos{mover} at move "
+                f"{observation.move_number} do not match the deal (rows copied?)"
+            )
+        expected = np.asarray(batch.rows, dtype=np.float32)
+        if not np.array_equal(sample.rows, expected):
+            raise DatasetError(
+                f"hand {hand.hand_key!r}: encoded rows of pos{mover} at move "
+                f"{observation.move_number} are not this deal's observations "
+                "(samples must be the recorded play of the claimed deal)"
+            )
+        action = parse_action_id(sample.action_ids[sample.target])
+        result = apply_action(current, action)
+        history.append(PublicMove.from_event(result.event))
+        current = result.state
+        decisions += 1
+
+    for seat in POSITIONS:
+        if pointers[seat] != len(by_seat[seat]):
+            extra = len(by_seat[seat]) - pointers[seat]
+            raise DatasetError(
+                f"hand {hand.hand_key!r}: pos{seat} carries {extra} extra decision(s) "
+                "after the deal ended"
+            )
+    if decisions != MOVES_PER_HAND:  # pragma: no cover - engine invariant
+        raise DatasetError(
+            f"hand {hand.hand_key!r}: replayed {decisions} decisions, expected {MOVES_PER_HAND}"
+        )
 
 
 def _require_deal_id(value: object, context: str) -> str:
@@ -248,13 +356,17 @@ class DecisionSample:
 
 @dataclass(frozen=True, slots=True, eq=False)
 class DatasetHand:
-    """All decisions of one played hand (smazzata), keyed by its deal.
+    """All decisions of one played hand (smazzata), verified against its deal.
 
     ``deal_id`` is the canonical identity of the physical deal
-    (:func:`deal_identity`): two hands with the same cards in the same seats
-    have the same id whatever their labels say. ``seed``/``hand_number`` are
-    the *provenance* of that deal and must be consistent with the generation
-    config (:class:`ImitationDataset`).
+    (:func:`deal_identity`) and ``seed``/``hand_number`` are its provenance.
+    Metadata consistency is *not* enough (review B1, re-check): the samples
+    themselves are bound to the deal by :func:`verify_hand_trace`, which
+    replays the recorded actions from the seeded deal, re-encodes every
+    decision with the official encoder and requires byte-identical rows and
+    candidate ids. A hand whose rows were copied from another deal therefore
+    never constructs — whatever it claims in its metadata — and the same
+    check runs on load, so the container cannot carry it either.
     """
 
     hand_key: str
@@ -281,6 +393,7 @@ class DatasetHand:
                 raise DatasetError(
                     f"sample of hand {sample.hand_key!r} stored in hand {self.hand_key!r}"
                 )
+        verify_hand_trace(self)
 
 
 @dataclass(frozen=True, slots=True)

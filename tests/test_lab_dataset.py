@@ -19,9 +19,12 @@ from asso.lab import (
     DatasetError,
     DatasetSplit,
     ImitationDataset,
+    TrainConfig,
     deal_identity,
     deal_identity_for,
     generate_dataset,
+    train_numpy,
+    verify_hand_trace,
 )
 from asso.lab.dataset import DATASET_FILE_VERSION, DATASET_JSON, MEMBER_NAMES
 from asso.sdk import (
@@ -38,7 +41,7 @@ from asso.sdk.encoder import FEATURE_DIM
 # Deterministic digest pinned by this suite: generation goes through the
 # versioned BaselineRandom dealing and pure-integer teacher heuristics, so
 # the content bytes are platform independent (ADR-0009).
-PINNED_SMALL_DIGEST = "29b5b2a777bfa623b4e493276aa527e67d8013f777ecd9df84d1478aef295002"
+PINNED_SMALL_DIGEST = "980aec06ea15afb6da970aded853e3a976302128bd6e8b0e31231ef5ed9a1c95"
 SMALL_DATASET_SEEDS = (0, 1, 2, 3)
 SMALL = DatasetConfig(seeds=SMALL_DATASET_SEEDS)
 
@@ -83,16 +86,20 @@ def test_duplicate_deal_ids_cannot_be_constructed() -> None:
 
 
 def test_clone_with_inconsistent_provenance_is_rejected() -> None:
-    """B1 regression: seeds/hand numbers must match the generation config."""
+    """B1 regression: seeds/hand numbers must match the generation config.
+
+    Since the re-check the trace binding already rejects a hand whose seed does
+    not deal its samples, so forging the provenance fails even earlier.
+    """
     dataset = generate_dataset(DatasetConfig(seeds=(0, 1)))
     second = dataset.hands[1]
-    # claim the first seed while keeping the second hand number
-    forged = dataclasses.replace(second, seed=0)
-    with pytest.raises(DatasetError, match=r"hand_number|deal"):
-        ImitationDataset(config=dataset.config, hands=(dataset.hands[0], forged))
-    unknown = dataclasses.replace(dataset.hands[0], seed=999)
-    with pytest.raises(DatasetError, match=r"not in the generation config|deal"):
-        ImitationDataset(config=dataset.config, hands=(unknown, dataset.hands[1]))
+    with pytest.raises(DatasetError, match=r"hand_number|deal|copied"):
+        dataclasses.replace(second, seed=0)
+    first = dataset.hands[0]
+    with pytest.raises(DatasetError, match=r"not in the generation config|deal|copied"):
+        dataclasses.replace(first, seed=999)
+    with pytest.raises(DatasetError, match=r"hand_number|move"):
+        dataclasses.replace(first, hand_number=3)
 
 
 def test_wrong_deal_id_is_rejected() -> None:
@@ -153,6 +160,91 @@ def test_split_disjointness_is_enforced_on_deal_ids() -> None:
     assert set(train_side.deal_ids) == set(val_side.deal_ids)
     with pytest.raises(DatasetError, match="split overlap on deals"):
         DatasetSplit(train=train_side, validation=val_side, val_fraction=0.5, seed=0)
+
+
+def test_copied_samples_with_valid_metadata_are_rejected() -> None:
+    """Re-check B1: metadata is not enough — the rows must be the deal's play.
+
+    The reviewer kept a hand's correct `seed`/`hand_number`/`deal_id` and
+    replaced only its samples with a copy of another hand's: construction,
+    digest, save/load and a split all accepted it, and the two copies landed
+    on opposite sides. It must now fail at construction.
+    """
+    dataset = generate_dataset(DatasetConfig(seeds=(0, 1, 2, 3, 4)))
+    fifth = dataset.hands[4]
+    with pytest.raises(DatasetError, match=r"copied|not this deal"):
+        dataclasses.replace(
+            fifth,
+            samples=tuple(
+                dataclasses.replace(sample, hand_key=fifth.hand_key)
+                for sample in dataset.hands[0].samples
+            ),
+        )
+
+
+def test_partially_copied_samples_are_rejected() -> None:
+    """A single swapped decision is enough to break the binding."""
+    dataset = generate_dataset(DatasetConfig(seeds=(0, 1)))
+    hand = dataset.hands[0]
+    samples = list(hand.samples)
+    # replace seat 1's second decision with a copy of its first one
+    seat1 = [index for index, sample in enumerate(samples) if sample.seat == 1]
+    samples[seat1[1]] = dataclasses.replace(
+        samples[seat1[0]], move_number=samples[seat1[1]].move_number
+    )
+    with pytest.raises(DatasetError):
+        dataclasses.replace(hand, samples=tuple(samples))
+
+
+def test_missing_or_extra_decisions_are_rejected() -> None:
+    dataset = generate_dataset(DatasetConfig(seeds=(3,)))
+    hand = dataset.hands[0]
+    with pytest.raises(DatasetError, match=r"missing|not this deal"):
+        dataclasses.replace(hand, samples=hand.samples[:-1])
+    duplicated = (*hand.samples, hand.samples[-1])
+    with pytest.raises(DatasetError):
+        dataclasses.replace(hand, samples=duplicated)
+
+
+def test_container_cannot_carry_a_copied_hand(tmp_path: Path) -> None:
+    """The load path runs the same binding (schema version bump included)."""
+    dataset = generate_dataset(DatasetConfig(seeds=(0, 1)))
+    path = tmp_path / "copied.assodset"
+    dataset.save(path)
+    loaded = ImitationDataset.load(path)
+    assert loaded.digest() == dataset.digest()
+    hand = loaded.hands[1]
+    with pytest.raises(DatasetError):
+        dataclasses.replace(
+            hand,
+            samples=tuple(
+                dataclasses.replace(sample, hand_key=hand.hand_key)
+                for sample in loaded.hands[0].samples
+            ),
+        )
+
+
+def test_verify_hand_trace_accepts_a_genuine_hand() -> None:
+
+    dataset = generate_dataset(DatasetConfig(seeds=(7,)))
+    verify_hand_trace(dataset.hands[0])  # must not raise
+    with pytest.raises(DatasetError):
+        verify_hand_trace("not a hand")  # type: ignore[arg-type]
+
+
+def test_trainer_refuses_a_dataset_that_cannot_exist() -> None:
+    """Defence in depth: the trainer only ever sees verified hands."""
+    dataset = generate_dataset(DatasetConfig(seeds=(0, 1, 2)))
+    result = train_numpy(dataset, TrainConfig(hidden=(4,), epochs=1, time_budget_s=60.0))
+    assert set(result.train_deal_ids).isdisjoint(result.val_deal_ids)
+    with pytest.raises(DatasetError):
+        dataclasses.replace(
+            dataset.hands[2],
+            samples=tuple(
+                dataclasses.replace(sample, hand_key=dataset.hands[2].hand_key)
+                for sample in dataset.hands[0].samples
+            ),
+        )
 
 
 def test_dataset_structure_is_valid() -> None:

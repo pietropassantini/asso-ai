@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P07 |
 | Title | Dataset e training supervisionato |
-| Status | WAITING_INDEPENDENT_REVIEW (rework R1 after review FAIL on `7fe3c3a`; local gates green; no PASS declared) |
+| Status | WAITING_INDEPENDENT_REVIEW (rework R2 after the re-check kept B1 open on `61a1ea7`; local gates green; no PASS declared) |
 | Depends on | P04 (APPROVED, merged, ADR-0006 Accepted) and P05 (APPROVED, merged, ADR-0007 Accepted) |
 | PRD section | docs/PRD.md §4 P07 |
 | Branch | `p07-lab-supervised` |
@@ -24,8 +24,9 @@ modello PyTorch esportabile.
 
 ## What was implemented
 
+- **Rework R2 (re-check B1: samples must be bound to the deal)** — see below.
 - **Rework R1 (review FAIL B1/B2, notes N1–N3)** — see below.
-- `src/asso/lab/dataset.py` — `asso-imitation-0.2.0` datasets:
+- `src/asso/lab/dataset.py` — `asso-imitation-0.3.0` datasets:
   - `generate_dataset(DatasetConfig)` plays one seeded deal per config seed
     with a frozen baseline teacher through the real SDK path
     (`MultiAgentAdapter` + `seat_observations`), re-verifying every hand
@@ -35,7 +36,7 @@ modello PyTorch esportabile.
   - `DecisionSample`/`DatasetHand`/`ImitationDataset` validate structure
     (dtype, shape, finiteness, unique action ids, target bounds, seat/move
     ranges) and expose a content digest;
-  - container `asso-dataset-0.2.0`: deterministic ZIP with `dataset.json`
+  - container `asso-dataset-0.3.0`: deterministic ZIP with `dataset.json`
     plus six `.npy` arrays (rows, offsets, targets, seats, moves, hands),
     `allow_pickle=False`, strict reader (exact member set, no directories or
     encryption, bounded sizes, dtype/shape checks, digest recomputation,
@@ -48,6 +49,12 @@ modello PyTorch esportabile.
     `ImitationDataset` rejects duplicate deal ids (renamed clones), seeds
     outside the config, wrong hand numbers and forged deal ids — on
     construction *and* on load; the split compares deal ids, not labels;
+  - **trace binding** (re-check B1): `verify_hand_trace` replays the recorded
+    actions from the seeded deal, rebuilds and re-encodes every observation
+    and requires byte-identical candidate ids and rows; it runs in
+    `DatasetHand.__post_init__`, so generation, public construction, the
+    container reader, `dataclasses.replace` and the trainers all refuse a
+    hand whose samples belong to another deal, whatever its metadata says;
   - `split(val_fraction, seed)` — **hand-level** split with the frozen
     SplitMix64 stream: zero overlap (asserted on decision triples *and* on
     deal ids), full coverage, deterministic for a given seed, both sides
@@ -112,6 +119,13 @@ modello PyTorch esportabile.
 
 ## Acceptance / checkpoint
 
+- [x] CP07 — **Re-check B1 (trace binding)**: a hand that keeps valid
+      `seed`/`hand_number`/`deal_id` but carries another hand's samples is
+      rejected at construction and on load; single swapped decisions,
+      missing/extra decisions and reordered seats are rejected too; a
+      genuine hand still passes and the trainer only ever sees verified
+      hands (six regressions in `tests/test_lab_dataset.py`, plus the
+      reviewer probe reproduction).
 - [x] CP07 — **Zero overlap fra split**: `split` slices on hand boundaries
       with the frozen SplitMix64 stream; tested for hand keys, for the
       `(hand_key, seat, move)` decision triples and for the canonical **deal
@@ -181,7 +195,20 @@ modello PyTorch esportabile.
   Quality 3.12, Quality 3.14, Secret scan and Dependency inventory; the Linux
   jobs run the torch trainer, the strict-isolation tests and the new
   contained-comparison regressions.
-- Rework R1 addresses all five: see `reports/P07-lab-supervised.md`
+- Re-check 2026-12-01 (`docs/review/P07-lab-supervised.md`, reviewed HEAD
+  `61a1ea7`): **FAIL** — B2, N1 and N2 confirmed resolved; **B1 remains open**
+  because the deal id was derived from the claimed metadata and never checked
+  against the recorded samples (a valid hand's samples could be relabelled
+  under another hand's correct provenance and cross the split). N3 remained
+  partially open (hash basis LF/CRLF, stale step hash and push note).
+- Rework R2 addresses B1 and N3: `verify_hand_trace` binds the data to the
+  deal and runs at every `DatasetHand` construction, so construction, load,
+  splits and trainers refuse copied samples (six new regressions); dataset
+  contract bumped to `asso-imitation-0.3.0` / container `asso-dataset-0.3.0`;
+  evidence hashes recomputed over the committed LF blobs with the basis
+  stated. Status stays **WAITING_INDEPENDENT_REVIEW** pending the re-check.
+- Rework R1 addressed B1 (identity/provenance), B2, N1 and N2: see
+  `reports/P07-lab-supervised.md`
   ("Rework R1") and ADR-0009 revision R1. Status stays
   **WAITING_INDEPENDENT_REVIEW** pending the independent re-check.
 - ADR-0009 is **Proposed**: it freezes the dataset/trainer contracts, the

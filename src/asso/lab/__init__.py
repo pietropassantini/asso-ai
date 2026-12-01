@@ -49,6 +49,7 @@ from .dataset import (
     deal_identity,
     deal_identity_for,
     generate_dataset,
+    verify_hand_trace,
 )
 from .errors import (
     TORCH_INSTALL_HINT,
@@ -116,6 +117,7 @@ __all__ = [
     "train_numpy",
     "train_torch",
     "trusted_teaching_agent_factory",
+    "verify_hand_trace",
     "weights_digest",
 ]
 
