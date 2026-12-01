@@ -7,12 +7,13 @@ with it is therefore the runtime decision rule (first maximum in canonical
 order), and the trained weights export to a validated ``.asso`` package with
 no conversion step.
 
-One training **episode** is one hand (``asso-dqn-0.1.0``):
+One training **episode** is one hand (``asso-dqn-0.2.0``):
 
 1. deal ``deal_seed_base + episode - 1`` with the frozen SplitMix64 stream at
    ``hand_number = episode`` (the dealer rotates, so the lead varies);
-2. the learner team alternates every episode (odd → seats 1/3, even → seats
-   2/4) and faces one **frozen** baseline on the other team; the hand is
+2. the learner team follows the period-4 schedule ``A, A, B, B`` (seats 1/3
+   or 2/4), so it leads half of the hands (:func:`learner_team_for`), and
+   faces one **frozen** baseline on the other team; the hand is
    played through the real SDK path (:class:`~asso.sdk.MultiAgentAdapter`,
    fresh agents per seat and hand, one :class:`~asso.sdk.AgentLifetimeGuard`
    for the whole run) and re-verified with :func:`~asso.sdk.verify_record`;
@@ -78,7 +79,7 @@ from .numpy_net import ACTIVATIONS, MAX_HIDDEN, MAX_LAYERS, Activation, Layer, M
 from .replay_buffer import TRANSITION_VERSION, ReplayBuffer, Transition, seat_transitions
 from .train import environment_fingerprint, weights_digest
 
-DQN_TRAINER_VERSION: Final[str] = "asso-dqn-0.1.0"
+DQN_TRAINER_VERSION: Final[str] = "asso-dqn-0.2.0"
 """Frozen identity of the DQN trainer contract (ADR-0010)."""
 
 REWARD_VERSION: Final[str] = "asso-team-reward-0.1.0"
@@ -213,7 +214,13 @@ class DqnConfig:
         return self.opponent if self.eval_opponent is None else self.eval_opponent
 
     def epsilon(self, episode: int) -> float:
-        """Linear ε schedule: ``start`` at episode 1, ``end`` from ``decay`` on."""
+        """Linear ε schedule over ``epsilon_decay_episodes`` *intervals*.
+
+        ``epsilon(1) == epsilon_start``; each later episode moves one
+        interval, so ``epsilon_end`` is first reached at episode
+        ``epsilon_decay_episodes + 1`` (default 401) and held afterwards
+        (review N3: the boundary is pinned by a test).
+        """
         if episode <= 1:
             return float(self.epsilon_start)
         progress = (episode - 1) / self.epsilon_decay_episodes
@@ -255,6 +262,7 @@ class EpisodeRecord:
     episode: int
     deal_seed: int
     learner_team: str
+    learner_leads: bool
     epsilon: float
     team_reward: int
     transitions: int
@@ -266,6 +274,7 @@ class EpisodeRecord:
             "episode": self.episode,
             "deal_seed": self.deal_seed,
             "learner_team": self.learner_team,
+            "learner_leads": self.learner_leads,
             "epsilon": float(self.epsilon),
             "team_reward": self.team_reward,
             "transitions": self.transitions,
@@ -374,6 +383,20 @@ class DqnResult:
         payload = {k: v for k, v in self.to_dict().items() if k not in _NON_IDENTITY_KEYS}
         text = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def learner_team_for(episode: int) -> str:
+    """Learner team of an episode: period-4 schedule ``A, A, B, B`` (review N1).
+
+    The dealer rotates with ``hand_number = episode``, so the leading team
+    alternates ``A, B, A, B``. Pairing two episodes per team decouples the
+    learner team from the lead: in every block of four episodes each team is
+    the learner twice, once leading and once not. (The ``0.1.0`` schedule
+    ``A, B, A, B`` made the learner lead every hand.)
+    """
+    if not _is_int(episode) or episode < 1:
+        raise TrainingError(f"episode must be >= 1, got {episode!r}")
+    return "team_a" if ((episode - 1) // 2) % 2 == 0 else "team_b"
 
 
 def candidate_rows(observation: Observation) -> Rows:
@@ -553,7 +576,7 @@ def train_dqn(config: DqnConfig) -> DqnResult:
             break
         epsilon = config.epsilon(episode)
         deal_seed = config.deal_seed_base + episode - 1
-        learner_team = "team_a" if episode % 2 == 1 else "team_b"
+        learner_team = learner_team_for(episode)
         learners: list[LearnerAgent] = []
 
         def learner_factory(
@@ -565,6 +588,8 @@ def train_dqn(config: DqnConfig) -> DqnResult:
 
         tick = time.monotonic()
         state = deal_hand(BaselineRandom(deal_seed), hand_number=episode)
+        leader = state.hand.turn
+        learner_leads = leader is not None and team_of_position(leader) == learner_team
         if learner_team == "team_a":
             adapter = MultiAgentAdapter.teams(learner_factory, opponent_factory, guard=guard)
         else:
@@ -616,6 +641,7 @@ def train_dqn(config: DqnConfig) -> DqnResult:
                 episode=episode,
                 deal_seed=deal_seed,
                 learner_team=learner_team,
+                learner_leads=learner_leads,
                 epsilon=epsilon,
                 team_reward=team_reward,
                 transitions=added,
@@ -731,6 +757,7 @@ __all__ = [
     "greedy_index",
     "greedy_q_factory",
     "huber",
+    "learner_team_for",
     "seed_summary",
     "td_targets",
     "train_dqn",

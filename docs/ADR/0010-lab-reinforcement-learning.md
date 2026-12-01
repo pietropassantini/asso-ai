@@ -1,6 +1,7 @@
 # ADR-0010 — Lab: DQN over candidate actions with team reward
 
-Status: **Proposed** (needs independent review PASS and human sign-off)
+Status: **Proposed** (independent review PASS on `62c53d9`; notes N1–N3
+addressed in revision R1 below; needs human sign-off)
 Date: 2026-12-01
 
 ## Context
@@ -29,10 +30,13 @@ and partner/opponent pools are P09, the official statistical protocol P10.
 - **Generic backprop hook.** `NumPyMlp.loss_and_grad_from_scores(rows,
   score_loss)` exposes the existing explicit backward pass for any loss
   defined on the scores (additive; the imitation path is unchanged).
-- **Episode = one hand** (`asso-dqn-0.1.0`). Deal seed
+- **Episode = one hand** (`asso-dqn-0.2.0`). Deal seed
   `deal_seed_base + episode - 1` with the frozen SplitMix64 stream at
-  `hand_number = episode` (dealer rotates). The learner team alternates
-  (odd → seats 1/3, even → 2/4) against one **frozen** baseline
+  `hand_number = episode` (dealer rotates, so the leading team alternates
+  A, B, A, B). The learner team follows the period-4 schedule
+  `A, A, B, B` (`learner_team_for`), so in every block of four episodes
+  each team is the learner twice — once leading, once not — and every
+  episode records `learner_leads`. It faces one **frozen** baseline
   (Random/Greedy/Classic, `asso-baselines-0.2.0`). The hand is played
   through `MultiAgentAdapter` with fresh agents per seat and hand and one
   `AgentLifetimeGuard` for the run, then re-verified with `verify_record`.
@@ -42,8 +46,11 @@ and partner/opponent pools are P09, the official statistical protocol P10.
   rows of all legal actions of the next decision (canonical order). The
   contract is enforced in `Transition.__post_init__` and `seat_transitions`
   (non-consecutive moves, wrong count, out-of-range choice, reward on a
-  non-terminal step, terminal too early, shape/finiteness errors are
-  rejected). Stored arrays are read-only. Opponent decisions are never
+  non-terminal step, terminal too early, shape/finiteness/dtype errors are
+  rejected). Every `Transition` takes **detached, read-only float32
+  snapshots** of its arrays at construction, so neither the trainer nor a
+  direct API caller can mutate stored experience through an array it still
+  holds. Opponent decisions are never
   stored; rows only ever encode the acting seat's observation (ADR-0005).
 - **Team reward `asso-team-reward-0.1.0`.** 0 on every non-terminal
   transition; on the terminal one `hand_points[mine] - hand_points[theirs]`
@@ -51,7 +58,10 @@ and partner/opponent pools are P09, the official statistical protocol P10.
 - **Learning.** Fixed-capacity ring replay buffer, uniform sampling without
   replacement; target `y = r + gamma * (1 - done) * max_a' Q_target(s', a')`
   over the next decision's legal actions; Huber loss; plain SGD; target
-  network re-copied every `target_sync_updates` updates; linear ε schedule.
+  network re-copied every `target_sync_updates` updates; linear ε schedule
+  over `epsilon_decay_episodes` *intervals*: `epsilon(1) = start`,
+  `epsilon_end` first reached at episode `epsilon_decay_episodes + 1`
+  (default 401) and held afterwards.
   Updates start once the buffer holds `max(warmup, batch)` transitions.
 - **Seeds.** Weights: PCG64(`seed`); exploration: PCG64(`seed + 2_000_003`);
   replay sampling: PCG64(`seed + 3_000_017`); opponent: baseline seed
@@ -102,6 +112,12 @@ and partner/opponent pools are P09, the official statistical protocol P10.
   2–4 min per seed on the development laptop; see `reports/P08-rl.md`).
 - Results are environment-scoped (float arithmetic/BLAS) and descriptive;
   the development evaluation uses few seeds and is not the P10 protocol.
+
+## Revision history
+
+| Round | Reviewed HEAD | Outcome | Change |
+|---|---|---|---|
+| Review 2026-12-01 | `62c53d9` | PASS, notes N1–N3 (non-blocking) | R1: N1 learner-team schedule decoupled from the lead (period 4, `learner_leads` recorded, trainer `asso-dqn-0.1.0` → `0.2.0`, reference evidence regenerated); N2 transitions own detached read-only snapshots (caller-mutation regression); N3 ε boundary documented as intervals and pinned by a test (formula unchanged) |
 
 ## Accepted limits
 

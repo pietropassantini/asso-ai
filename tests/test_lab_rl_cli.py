@@ -46,7 +46,7 @@ def test_cli_rl_trains_exports_and_logs(tmp_path: Path, capsys: pytest.CaptureFi
     code, summary = _run(capsys, "rl", "--out-model", str(model), "--name", "dqn-cli", *TINY)
     assert code == 0
     assert summary["command"] == "rl"
-    assert summary["trainer_version"] == "asso-dqn-0.1.0"
+    assert summary["trainer_version"] == "asso-dqn-0.2.0"
     assert summary["episodes_run"] == 3
     assert summary["initial_eval_mean_diff"] is not None
     assert "no improvement is claimed" in summary["note"]

@@ -62,12 +62,12 @@
   "note": "Descriptive development numbers only. No playing strength or improvement is claimed; the official statistical protocol (frozen budget, CIs, reserved seeds) is P10.",
   "platform_strict_isolation": false,
   "repeat": {
-    "elapsed_s": 110.31,
+    "elapsed_s": 76.21,
     "identical_run_digest": true,
     "identical_weights": true,
-    "run_sha256": "e64752cf1d17746edf6354a48acd34b88ac50e71cb2cac4267061c9225fa9521",
+    "run_sha256": "e0a634ea71f36e64728b01f8512c133e8a4611cba59f285c2e286abaa8fa7882",
     "seed": 0,
-    "weights_sha256": "475adb201f6d0d623029f9f21e5345f61c6cd8d1a6a642a10e9be17f3be0031e"
+    "weights_sha256": "97f7f2611a03b34f7dbc1a512df7396621d208f1bc1e531f3c557781fea8bca7"
   },
   "runs": {
     "0": {
@@ -79,9 +79,9 @@
       },
       "development_comparisons": {
         "classic": {
-          "digest": "c4712df2468e80528439228667daebf2978fa20b0c2ec0f467f42bfee1f231e0",
+          "digest": "37945a1cd0ba32f54d6dd32dc1b94a1d19c46cca3b7fd131ef02ce0f74689542",
           "draws": 3,
-          "elapsed_s": 7.3,
+          "elapsed_s": 6.62,
           "execution": {
             "backend": "onnx",
             "budget_sources": {
@@ -93,17 +93,17 @@
             "isolation_mode": "diagnostic",
             "limits_max_candidates": 4096,
             "memory_mib": 512,
-            "worker_pid": 11324
+            "worker_pid": 149220
           },
           "hands": 64,
-          "losses": 37,
-          "mean_diff": -1.171875,
-          "wins": 24
+          "losses": 34,
+          "mean_diff": -0.890625,
+          "wins": 27
         },
         "greedy": {
-          "digest": "fb0e47174d186d61bb5d42ccf76ebd52328bd84cbc53cb63b45e3d9255666b8e",
-          "draws": 2,
-          "elapsed_s": 7.8,
+          "digest": "4f4d3f9cadab64ce38b2d81ede2e97f4d68bc13901ca9c8f824841e562d1dfbb",
+          "draws": 4,
+          "elapsed_s": 6.65,
           "execution": {
             "backend": "onnx",
             "budget_sources": {
@@ -115,17 +115,17 @@
             "isolation_mode": "diagnostic",
             "limits_max_candidates": 4096,
             "memory_mib": 512,
-            "worker_pid": 49356
+            "worker_pid": 149432
           },
           "hands": 64,
-          "losses": 29,
-          "mean_diff": -0.28125,
-          "wins": 33
+          "losses": 26,
+          "mean_diff": 0.625,
+          "wins": 34
         },
         "random": {
-          "digest": "d658706968109e02200d78487191603aa1d7018c114440f2eb8903afa008c43c",
-          "draws": 1,
-          "elapsed_s": 8.22,
+          "digest": "d15886521b2483818ceea3448215f49d34793412d4643b8d92eec10961f537df",
+          "draws": 3,
+          "elapsed_s": 7.82,
           "execution": {
             "backend": "onnx",
             "budget_sources": {
@@ -137,15 +137,15 @@
             "isolation_mode": "diagnostic",
             "limits_max_candidates": 4096,
             "memory_mib": 512,
-            "worker_pid": 145332
+            "worker_pid": 135888
           },
           "hands": 64,
-          "losses": 4,
-          "mean_diff": 4.625,
+          "losses": 2,
+          "mean_diff": 5.078125,
           "wins": 59
         }
       },
-      "elapsed_s": 198.39,
+      "elapsed_s": 120.06,
       "environment": {
         "byteorder": "little",
         "implementation": "CPython",
@@ -171,77 +171,77 @@
           "wins": 0
         },
         {
-          "comparison_sha256": "fd8e4a634cafcd0df79adc27185ae274ee9fe4e2864e17b387ce3b29d4163c70",
+          "comparison_sha256": "74ad92a461c37e12c035e7241fa10c3c5417668bf83d623ee46418c01790952b",
           "draws": 0,
           "episode": 100,
           "hands_played": 64,
           "losses": 64,
-          "mean_diff": -7.65625,
+          "mean_diff": -7.8125,
           "opponent": "classic",
           "wins": 0
         },
         {
-          "comparison_sha256": "95f98fc607e6032e9075c13ab844701273b186313ee20bc7d5fb5765c65b3543",
-          "draws": 0,
+          "comparison_sha256": "3e397c42ac463769615cd04d841ea6d46b2f0971e816d06f744efa96a3885381",
+          "draws": 2,
           "episode": 200,
           "hands_played": 64,
-          "losses": 62,
-          "mean_diff": -5.6875,
+          "losses": 49,
+          "mean_diff": -3.234375,
           "opponent": "classic",
-          "wins": 2
+          "wins": 13
         },
         {
-          "comparison_sha256": "b31b3992d3ad5c49d803e62ff139b028080cb3b27ef0d63f653bae7a0b4d354e",
+          "comparison_sha256": "b8a39e2c1b329b28f29b3a19c8d0c1a4b27d491b62a510e618516e0535333a8a",
           "draws": 2,
           "episode": 300,
           "hands_played": 64,
           "losses": 41,
-          "mean_diff": -2.734375,
+          "mean_diff": -2.046875,
           "opponent": "classic",
           "wins": 21
         },
         {
-          "comparison_sha256": "2c5cf6e88cb290f738e509c1ed054fca6ac8e14cb5948a2cb34bdd5d9270fa4f",
-          "draws": 5,
+          "comparison_sha256": "668dfb0d66f3e1350ffdf5e63755cf8d15da17b0a530dd7aa45925ca0803842c",
+          "draws": 2,
           "episode": 400,
           "hands_played": 64,
-          "losses": 35,
-          "mean_diff": -1.5625,
+          "losses": 40,
+          "mean_diff": -1.65625,
           "opponent": "classic",
-          "wins": 24
+          "wins": 22
         },
         {
-          "comparison_sha256": "74d04952db2048d1f0cf0979d3d620f168302ef219b4337c5368e0d48d23e054",
-          "draws": 6,
+          "comparison_sha256": "55c15c9b8bae5ab33e253262cabc0580cf20ad4b3806f71c220f05e4647b3a42",
+          "draws": 4,
           "episode": 500,
           "hands_played": 64,
           "losses": 29,
-          "mean_diff": 0.359375,
+          "mean_diff": -0.078125,
           "opponent": "classic",
-          "wins": 29
+          "wins": 31
         },
         {
-          "comparison_sha256": "c6c3fdd1340fc05912d0ced276cf59eb6f2cbbd8625ac69eaa87fa7295aa7a26",
-          "draws": 2,
+          "comparison_sha256": "51a1a42c75ab3dc445f44e17b51364112ff9c17555ba83a76d5be9ed6f9de728",
+          "draws": 5,
           "episode": 600,
           "hands_played": 64,
           "losses": 32,
-          "mean_diff": -0.75,
+          "mean_diff": 0.1875,
           "opponent": "classic",
-          "wins": 30
+          "wins": 27
         }
       ],
-      "mean_loss_last_100": 0.3686045069206758,
-      "mean_reward_last_100": -3.53,
+      "mean_loss_last_100": 0.4027829269857356,
+      "mean_reward_last_100": -1.43,
       "package_file": "dqn-classic-seed0.asso",
-      "package_sha256": "deeae9c6b8a33f661ae1857c4a534e4bcdd614ef5dca1b7483b81d7450006837",
-      "run_sha256": "e64752cf1d17746edf6354a48acd34b88ac50e71cb2cac4267061c9225fa9521",
+      "package_sha256": "6c2fd47a26df62eaaac5edf5f1d2112e3e745e5a77fef44b71dce53ea8520543",
+      "run_sha256": "e0a634ea71f36e64728b01f8512c133e8a4611cba59f285c2e286abaa8fa7882",
       "stopped_early": false,
       "target_syncs": 94,
       "timings": {
-        "eval_s": 51.54,
-        "play_s": 106.92,
-        "update_s": 39.9
+        "eval_s": 50.76,
+        "play_s": 58.02,
+        "update_s": 11.21
       },
       "transitions_added": 12000,
       "updates": 4704,
@@ -256,12 +256,12 @@
           "rows": 449,
           "rtol": 0.0001,
           "within_tolerance": true,
-          "worst_excess": -0.00015123164415359498
+          "worst_excess": -5.056273400783539e-05
         },
         "play": {
           "decision_ms": 100,
-          "final_digest": "e7b857a07da591db17369fec8b48113cf7431e80065bad037f0475adbd947587",
-          "isolated_pid": 143500,
+          "final_digest": "02be524738221a873e7ba2e73dbdc35455c823c33f159d7636969c16eb284b89",
+          "isolated_pid": 145432,
           "moves": 40
         },
         "strict_mode": {
@@ -273,7 +273,7 @@
         },
         "valid": true
       },
-      "weights_sha256": "475adb201f6d0d623029f9f21e5345f61c6cd8d1a6a642a10e9be17f3be0031e"
+      "weights_sha256": "97f7f2611a03b34f7dbc1a512df7396621d208f1bc1e531f3c557781fea8bca7"
     },
     "1": {
       "conformance": {
@@ -284,9 +284,9 @@
       },
       "development_comparisons": {
         "classic": {
-          "digest": "302d35bccace8c3384ee7928ad924db007dde884870a881f8ee85bff5694d8bd",
-          "draws": 3,
-          "elapsed_s": 8.94,
+          "digest": "def5350fe47814a9415b742a3b5ff18b909e2bd48630fce8de4093f8c4103ac3",
+          "draws": 6,
+          "elapsed_s": 7.36,
           "execution": {
             "backend": "onnx",
             "budget_sources": {
@@ -298,17 +298,17 @@
             "isolation_mode": "diagnostic",
             "limits_max_candidates": 4096,
             "memory_mib": 512,
-            "worker_pid": 145484
+            "worker_pid": 137952
           },
           "hands": 64,
-          "losses": 34,
-          "mean_diff": -0.40625,
-          "wins": 27
+          "losses": 29,
+          "mean_diff": 0.0,
+          "wins": 29
         },
         "greedy": {
-          "digest": "d57e1290cd4bcff77594a52ff441cb54a5661e3dfc2268e78b2cbfd2eb372fb4",
-          "draws": 7,
-          "elapsed_s": 9.57,
+          "digest": "e772c09a49e7c60feaebaacfc2417545c59e99ddda6ac64cdc91eeed31acce50",
+          "draws": 5,
+          "elapsed_s": 7.35,
           "execution": {
             "backend": "onnx",
             "budget_sources": {
@@ -320,17 +320,17 @@
             "isolation_mode": "diagnostic",
             "limits_max_candidates": 4096,
             "memory_mib": 512,
-            "worker_pid": 146040
+            "worker_pid": 147768
           },
           "hands": 64,
-          "losses": 36,
-          "mean_diff": -2.140625,
-          "wins": 21
+          "losses": 31,
+          "mean_diff": -0.6875,
+          "wins": 28
         },
         "random": {
-          "digest": "9b77d3e7dc6cfd43720a9bf12a9e36794c49a5bd142563a76a1c7d98e7fdfbac",
-          "draws": 4,
-          "elapsed_s": 7.9,
+          "digest": "3b916bcb41fb6c92828c15ab9d3dc9a09b7ad9f8d4a51c9397196149b1c5739e",
+          "draws": 3,
+          "elapsed_s": 7.41,
           "execution": {
             "backend": "onnx",
             "budget_sources": {
@@ -342,15 +342,15 @@
             "isolation_mode": "diagnostic",
             "limits_max_candidates": 4096,
             "memory_mib": 512,
-            "worker_pid": 29264
+            "worker_pid": 149488
           },
           "hands": 64,
-          "losses": 3,
-          "mean_diff": 4.71875,
-          "wins": 57
+          "losses": 2,
+          "mean_diff": 4.734375,
+          "wins": 59
         }
       },
-      "elapsed_s": 124.29,
+      "elapsed_s": 85.19,
       "environment": {
         "byteorder": "little",
         "implementation": "CPython",
@@ -376,77 +376,77 @@
           "wins": 0
         },
         {
-          "comparison_sha256": "3118cda489991ee36d7ec76ac018fa6a65d70bd4ec738186b475184e0846fcdd",
-          "draws": 0,
+          "comparison_sha256": "089e9ed33900fd3d404e04a232ecfe47e38a7fc4bf968daa943a3ee6354bf871",
+          "draws": 2,
           "episode": 100,
           "hands_played": 64,
-          "losses": 60,
-          "mean_diff": -6.21875,
+          "losses": 53,
+          "mean_diff": -4.53125,
           "opponent": "classic",
-          "wins": 4
+          "wins": 9
         },
         {
-          "comparison_sha256": "6f47afedf67c6dc78753791d68d7d895b39ab923f544335253edea915791be97",
+          "comparison_sha256": "f6361faf7808f1f98542eae395bf548abee591b3d18a83b5ff37fb57ff700a96",
           "draws": 2,
           "episode": 200,
           "hands_played": 64,
-          "losses": 52,
-          "mean_diff": -4.0625,
+          "losses": 36,
+          "mean_diff": -1.5625,
           "opponent": "classic",
-          "wins": 10
+          "wins": 26
         },
         {
-          "comparison_sha256": "31a8a6786662dca21563b828d868a16e25758954338f8b91bba0136d0667f77f",
-          "draws": 3,
+          "comparison_sha256": "bc71dae2e5b134b9e0aa6130190cf7040a87ea890080e5a57bfabb8c5bf5d006",
+          "draws": 1,
           "episode": 300,
           "hands_played": 64,
-          "losses": 46,
-          "mean_diff": -3.4375,
+          "losses": 37,
+          "mean_diff": -1.15625,
           "opponent": "classic",
-          "wins": 15
+          "wins": 26
         },
         {
-          "comparison_sha256": "86ef3fe51ff76ad5e6d40b6f6f8fdf89116e29a75f8a52fef4238224ec32a932",
-          "draws": 8,
+          "comparison_sha256": "f4ec24b987fe84fb181fae54cdcaa7039cae445ef1f09c361773b0ea6a8bc402",
+          "draws": 4,
           "episode": 400,
           "hands_played": 64,
           "losses": 33,
           "mean_diff": -0.734375,
           "opponent": "classic",
-          "wins": 23
+          "wins": 27
         },
         {
-          "comparison_sha256": "6c22c969fc5b17e0d0f9279944d6c8002cd2987544a5bd6223038dbb32c19bcd",
-          "draws": 6,
+          "comparison_sha256": "b6f245abf8d08fe43a6478b43ca0c6fd8b41c96e7af671516f7b27707669d45f",
+          "draws": 2,
           "episode": 500,
           "hands_played": 64,
-          "losses": 30,
-          "mean_diff": -0.4375,
+          "losses": 35,
+          "mean_diff": -0.546875,
           "opponent": "classic",
-          "wins": 28
+          "wins": 27
         },
         {
-          "comparison_sha256": "6f7934b8103aa121793b34760a4fa6d4d3b17de195bace39c3c829133fa28cc8",
-          "draws": 2,
+          "comparison_sha256": "121c22f388c1b7a2c303d13430da46ff6838958b2e23e2b5f33c84d20ae0c511",
+          "draws": 5,
           "episode": 600,
           "hands_played": 64,
-          "losses": 31,
-          "mean_diff": -0.484375,
+          "losses": 33,
+          "mean_diff": -0.984375,
           "opponent": "classic",
-          "wins": 31
+          "wins": 26
         }
       ],
-      "mean_loss_last_100": 0.3679780916583431,
-      "mean_reward_last_100": -2.48,
+      "mean_loss_last_100": 0.41590821523055593,
+      "mean_reward_last_100": -0.8,
       "package_file": "dqn-classic-seed1.asso",
-      "package_sha256": "85a76e09053109feb1a66465f3fe35ec850aa223f533b5fad0c79594ab9dd015",
-      "run_sha256": "a31a6b84a44b1db11555ff6e4d5f2cd2598360889958c6e25ceedbdcd3d14e36",
+      "package_sha256": "26d29cc1d82b5bd1bbaaaa90092e97a9b8b9a75806750c6a34ac0f990a16d654",
+      "run_sha256": "a6b36ed189a9bcae07cc3d76be8baca7fd6ed92f3938fd8e2fe5a77b5b1213de",
       "stopped_early": false,
       "target_syncs": 94,
       "timings": {
-        "eval_s": 42.91,
-        "play_s": 66.03,
-        "update_s": 15.34
+        "eval_s": 32.85,
+        "play_s": 43.92,
+        "update_s": 8.41
       },
       "transitions_added": 12000,
       "updates": 4704,
@@ -461,12 +461,12 @@
           "rows": 449,
           "rtol": 0.0001,
           "within_tolerance": true,
-          "worst_excess": -7.75645411014557e-05
+          "worst_excess": -8.975047826766968e-05
         },
         "play": {
           "decision_ms": 100,
-          "final_digest": "d6ca762ac9d9418188d077b1dffedb1a9be09d273a4f693c3099966134dade43",
-          "isolated_pid": 140624,
+          "final_digest": "7da25cbde60901ab0e9a464401ced7486c237946dcaa5c325e4fe75db4fed977",
+          "isolated_pid": 137160,
           "moves": 40
         },
         "strict_mode": {
@@ -478,7 +478,7 @@
         },
         "valid": true
       },
-      "weights_sha256": "be493e6e419eebba556745d42a6e748c84f6f5f6cf12b1030cf9ffaa424982bd"
+      "weights_sha256": "adbd8893d80f0119376fe20822cf98ee9f11c66d1d82aa2c3ff7345fb547a6bf"
     },
     "2": {
       "conformance": {
@@ -489,9 +489,9 @@
       },
       "development_comparisons": {
         "classic": {
-          "digest": "fca8ce17ba66c08f2d22a97d3ef7077a846d3a442c5159d570f043f3db022f37",
+          "digest": "ed87ee043c2d0eaebc7c84a841e655081997c0bc25c4cb91ce438eac404cf3ca",
           "draws": 2,
-          "elapsed_s": 8.34,
+          "elapsed_s": 6.35,
           "execution": {
             "backend": "onnx",
             "budget_sources": {
@@ -503,39 +503,39 @@
             "isolation_mode": "diagnostic",
             "limits_max_candidates": 4096,
             "memory_mib": 512,
-            "worker_pid": 143780
+            "worker_pid": 148012
+          },
+          "hands": 64,
+          "losses": 33,
+          "mean_diff": -0.796875,
+          "wins": 29
+        },
+        "greedy": {
+          "digest": "47e02e301b7e44f5c28537406521139dce96234452ceea545e35fb651571e44e",
+          "draws": 6,
+          "elapsed_s": 5.36,
+          "execution": {
+            "backend": "onnx",
+            "budget_sources": {
+              "decision_ms": "runtime",
+              "memory_mib": "runtime"
+            },
+            "certified": false,
+            "decision_ms": 100,
+            "isolation_mode": "diagnostic",
+            "limits_max_candidates": 4096,
+            "memory_mib": 512,
+            "worker_pid": 138332
           },
           "hands": 64,
           "losses": 35,
-          "mean_diff": -1.109375,
-          "wins": 27
-        },
-        "greedy": {
-          "digest": "6054955ea7195e0d63677d8aa7b12c93a6ac8437b29e10d5d40d2b317e5d3291",
-          "draws": 5,
-          "elapsed_s": 7.5,
-          "execution": {
-            "backend": "onnx",
-            "budget_sources": {
-              "decision_ms": "runtime",
-              "memory_mib": "runtime"
-            },
-            "certified": false,
-            "decision_ms": 100,
-            "isolation_mode": "diagnostic",
-            "limits_max_candidates": 4096,
-            "memory_mib": 512,
-            "worker_pid": 28320
-          },
-          "hands": 64,
-          "losses": 36,
-          "mean_diff": -1.265625,
+          "mean_diff": -0.890625,
           "wins": 23
         },
         "random": {
-          "digest": "aedf267ad638ef9211d622970a07deacf35b0bf747f6b0be54adf85d0da070fc",
-          "draws": 4,
-          "elapsed_s": 7.64,
+          "digest": "d9c7cc057f15026b0cfda0dec30024884854d170e396973652706e51e900ec90",
+          "draws": 2,
+          "elapsed_s": 6.09,
           "execution": {
             "backend": "onnx",
             "budget_sources": {
@@ -547,15 +547,15 @@
             "isolation_mode": "diagnostic",
             "limits_max_candidates": 4096,
             "memory_mib": 512,
-            "worker_pid": 143292
+            "worker_pid": 139800
           },
           "hands": 64,
-          "losses": 4,
-          "mean_diff": 4.96875,
+          "losses": 6,
+          "mean_diff": 4.609375,
           "wins": 56
         }
       },
-      "elapsed_s": 113.62,
+      "elapsed_s": 73.14,
       "environment": {
         "byteorder": "little",
         "implementation": "CPython",
@@ -581,77 +581,77 @@
           "wins": 0
         },
         {
-          "comparison_sha256": "84df8613d0e6cbde06639ebd4c5bfbdf2fed00bc67b69684a0b8bb51b2ac5899",
+          "comparison_sha256": "d8a005c026f876bb641c6f162d17b5cc40301993d847f8fa21ef0f52c394a867",
           "draws": 1,
           "episode": 100,
           "hands_played": 64,
           "losses": 63,
-          "mean_diff": -7.25,
+          "mean_diff": -7.328125,
           "opponent": "classic",
           "wins": 0
         },
         {
-          "comparison_sha256": "3e8ef019488955de67f452566fffb387b1302d857a79dea581577b616a5d2d91",
-          "draws": 3,
+          "comparison_sha256": "8dd5223d379b7756d941b4f8c8b83930eca88546bbf40dd5ae9d8458dd3520b2",
+          "draws": 2,
           "episode": 200,
           "hands_played": 64,
-          "losses": 50,
-          "mean_diff": -3.703125,
+          "losses": 52,
+          "mean_diff": -4.359375,
           "opponent": "classic",
-          "wins": 11
+          "wins": 10
         },
         {
-          "comparison_sha256": "2ac402349a0fc46c3439df30e4aca82c92eb2f6c2286d48f6801da8fe5cc0dd7",
-          "draws": 2,
+          "comparison_sha256": "111135eaa20efffac8848cce28d93c0279ad52ae572f95763fec8df8fd64f678",
+          "draws": 4,
           "episode": 300,
           "hands_played": 64,
-          "losses": 46,
-          "mean_diff": -2.71875,
+          "losses": 45,
+          "mean_diff": -3.34375,
           "opponent": "classic",
-          "wins": 16
+          "wins": 15
         },
         {
-          "comparison_sha256": "7f282a6733b5ad414000cf02f312714bac0cd046f41e806160a57717af11eb74",
-          "draws": 3,
+          "comparison_sha256": "af9dc77cf03e0d1f06eea69e0534da8bf9827ed555303665c76e0cf5d7763104",
+          "draws": 2,
           "episode": 400,
           "hands_played": 64,
+          "losses": 34,
+          "mean_diff": -1.609375,
+          "opponent": "classic",
+          "wins": 28
+        },
+        {
+          "comparison_sha256": "e2a533c291c3ea1c3e6914e5c692d53637c9301da4d2dac304b18a86ce0733cd",
+          "draws": 3,
+          "episode": 500,
+          "hands_played": 64,
           "losses": 38,
-          "mean_diff": -1.921875,
+          "mean_diff": -1.484375,
           "opponent": "classic",
           "wins": 23
         },
         {
-          "comparison_sha256": "516fc19251cbb77855b7acd6c6668a881f3f689472f8f8e3b958d18eef052055",
-          "draws": 4,
-          "episode": 500,
-          "hands_played": 64,
-          "losses": 38,
-          "mean_diff": -1.6875,
-          "opponent": "classic",
-          "wins": 22
-        },
-        {
-          "comparison_sha256": "57d33b3d7d33fb2ba8be569ca12432f285216cb826c33f4a260e8129bf869292",
-          "draws": 2,
+          "comparison_sha256": "a1b1367bc6c1b0533a142c69c36519853bde39c7b4f376fbd2feb0638bb02378",
+          "draws": 6,
           "episode": 600,
           "hands_played": 64,
-          "losses": 32,
-          "mean_diff": -0.890625,
+          "losses": 33,
+          "mean_diff": -1.484375,
           "opponent": "classic",
-          "wins": 30
+          "wins": 25
         }
       ],
-      "mean_loss_last_100": 0.36800687324293546,
-      "mean_reward_last_100": -2.9,
+      "mean_loss_last_100": 0.3982108374952285,
+      "mean_reward_last_100": -1.73,
       "package_file": "dqn-classic-seed2.asso",
-      "package_sha256": "225f243e1c1ff1a3e344772556f00bfb8433ac041c0ad50840060e35fa8e42f0",
-      "run_sha256": "a91aeb34c43014b564afff14d0e3a245def1a992a88756b76c605770f4d7c675",
+      "package_sha256": "430d0e81df8b412c30bb601dcfa8deed4820a0390d84abd40213e716ed8b25b6",
+      "run_sha256": "de682db7a69c31817cef4f2a73f87e5f0a520bca223b310ade1871d009dc6a87",
       "stopped_early": false,
       "target_syncs": 94,
       "timings": {
-        "eval_s": 39.74,
-        "play_s": 59.64,
-        "update_s": 14.21
+        "eval_s": 28.33,
+        "play_s": 37.42,
+        "update_s": 7.37
       },
       "transitions_added": 12000,
       "updates": 4704,
@@ -661,17 +661,17 @@
         "parity": {
           "argmax_agreement": 1.0,
           "atol": 1e-05,
-          "max_abs_diff": 9.5367431640625e-07,
+          "max_abs_diff": 4.76837158203125e-07,
           "observations": 80,
           "rows": 449,
           "rtol": 0.0001,
           "within_tolerance": true,
-          "worst_excess": -0.00013754393815994264
+          "worst_excess": -5.395703971385956e-05
         },
         "play": {
           "decision_ms": 100,
-          "final_digest": "1b0a46eb73929cabd637821c5ebc2295359e1f0ca91312d159459e9695e23182",
-          "isolated_pid": 138268,
+          "final_digest": "c1be38a65c572098d0912022c0811d6a3db1f1d14ce0188fbcbaa23150a0fd7e",
+          "isolated_pid": 144892,
           "moves": 40
         },
         "strict_mode": {
@@ -683,19 +683,19 @@
         },
         "valid": true
       },
-      "weights_sha256": "8891f28ace56d3502440bb1e40fc31ea69e0e897b21401413f2a74b7b9cb0cd8"
+      "weights_sha256": "3751ecad289f6200e51c3d04471e6f4b3f0e9df43d11eba0da90bc9e6e52d69c"
     }
   },
   "seed_summary": {
-    "final_max": -0.484375,
-    "final_mean": -0.7083333333333334,
+    "final_max": 0.1875,
+    "final_mean": -0.7604166666666666,
     "final_mean_diffs": [
-      -0.75,
-      -0.484375,
-      -0.890625
+      0.1875,
+      -0.984375,
+      -1.484375
     ],
-    "final_min": -0.890625,
-    "final_std": 0.20630523250352456,
+    "final_min": -1.484375,
+    "final_std": 0.8581430563771598,
     "initial_mean_diffs": [
       -6.609375,
       -6.015625,
@@ -709,13 +709,13 @@
     ]
   },
   "vs_supervised_p07": {
-    "digest": "7cdf95c8e19f9f5ded450f2eb37e868d2fd3cc41e930c190c760b87e169fe198",
-    "draws": 3,
+    "digest": "484ecb7f0daf22eead9eacf9ed6b65b324c082c92d9e6c5d24c820e9834b9e93",
+    "draws": 2,
     "execution": "trusted in-process (both packages built by this repository)",
     "hands": 64,
-    "losses": 38,
-    "mean_diff": -1.609375,
+    "losses": 34,
+    "mean_diff": -1.046875,
     "supervised_sha256": "5ef594c2ef41aa040ba3db5c2e7b077a63544ea008cdf7e091e49be4b4161744",
-    "wins": 23
+    "wins": 28
   }
 }

@@ -405,3 +405,19 @@ ADR-0010 **Proposed**: needs independent review PASS and human sign-off.
 Branch pushed (code `6865c3f`, evidence `535a797`); CI run `46622055743`
 on `535a797` success (Quality 3.12/3.14, Secret scan, dependency
 inventory). Status **WAITING_INDEPENDENT_REVIEW**; no self-approval, no merge.
+
+Independent review 2026-12-01 (`docs/review/P08-rl.md`, commit `0edd815`,
+reviewed HEAD `62c53d9`): **PASS**, no blocking findings; full suite, CI
+`46623012222`, transition/autograd probes and the complete three-seed +
+repeat reference run reproduced. Non-blocking notes, all fixed in R1:
+**N1** learner team always led the hand (schedule coupled to the dealer
+rotation) → period-4 schedule `A, A, B, B`, `learner_leads` recorded,
+trainer `asso-dqn-0.2.0`, reference evidence regenerated (learner leads
+300/600 hands per seed; seed-0 repeat identical, run `e0a634ea…fa7882`;
+final dev eval vs Classic +0.19/−0.98/−1.48, mean −0.76, std 0.86 — still no
+improvement claim); **N2** `Transition` stores detached read-only float32
+snapshots (caller-mutation regression); **N3** epsilon boundary documented
+as intervals (end at episode 401) and pinned by a test. Suite **873 passed /
+4 skipped**, ruff/mypy green. Status stays **WAITING_INDEPENDENT_REVIEW**
+for the human gate: ADR-0010 **Proposed** — human sign-off required before
+APPROVED and merge.

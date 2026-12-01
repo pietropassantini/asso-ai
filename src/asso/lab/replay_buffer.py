@@ -62,6 +62,13 @@ class Transition:
     done: bool
 
     def __post_init__(self) -> None:
+        # Review N2 (ownership): take detached, read-only snapshots *before*
+        # validating, so neither the trainer nor a direct caller can mutate
+        # stored experience through an array it still holds.
+        if isinstance(self.state_row, np.ndarray):
+            object.__setattr__(self, "state_row", _snapshot(self.state_row))
+        if isinstance(self.next_rows, np.ndarray):
+            object.__setattr__(self, "next_rows", _snapshot(self.next_rows))
         if not isinstance(self.episode, int) or isinstance(self.episode, bool) or self.episode < 1:
             raise TrainingError(f"episode must be >= 1, got {self.episode!r}")
         if self.seat not in POSITIONS:
@@ -75,7 +82,7 @@ class Transition:
                 f"move_number must be 1..{MOVES_PER_HAND}, got {self.move_number!r}"
             )
         row = self.state_row
-        if not isinstance(row, np.ndarray) or row.dtype != np.float32 or row.ndim != 1:
+        if not isinstance(row, np.ndarray) or row.ndim != 1:
             raise TrainingError("state_row must be a 1-D float32 array")
         if not np.all(np.isfinite(row)):
             raise TrainingError("state_row must be finite")
@@ -102,7 +109,6 @@ class Transition:
         nxt = self.next_rows
         if (
             not isinstance(nxt, np.ndarray)
-            or nxt.dtype != np.float32
             or nxt.ndim != 2
             or nxt.shape[0] < 1
             or nxt.shape[1] != row.shape[0]
@@ -215,21 +221,24 @@ def seat_transitions(
                 episode=episode,
                 seat=seat,
                 move_number=moves[k],
-                state_row=_frozen(rows[index].copy()),
+                state_row=rows[index],
                 reward=float(team_reward) if last else 0.0,
-                next_rows=None if last else _frozen(candidate_rows[k + 1]),
+                next_rows=None if last else candidate_rows[k + 1],
                 done=last,
             )
         )
     return tuple(transitions)
 
 
-def _frozen(array: Rows) -> Rows:
-    """A read-only float32 array: stored experience can never be mutated."""
-    out = np.ascontiguousarray(array, dtype=np.float32)
-    if out.flags.writeable:
-        out = out.copy() if out.base is not None else out
-        out.setflags(write=False)
+def _snapshot(array: npt.NDArray[np.generic]) -> Rows:
+    """Detached, read-only float32 copy (always a new buffer, never a view).
+
+    Non-float inputs are rejected rather than silently converted.
+    """
+    if array.dtype != np.float32:
+        raise TrainingError(f"transition arrays must be float32, got {array.dtype}")
+    out = np.array(array, dtype=np.float32, copy=True, order="C")
+    out.setflags(write=False)
     return out
 
 

@@ -49,6 +49,7 @@ from asso.lab.dqn import (
     dqn_update,
     greedy_index,
     huber,
+    learner_team_for,
     td_targets,
 )
 from asso.protocol import PublicMove, observe
@@ -99,7 +100,7 @@ def _trace(seat: int = 1) -> tuple[tuple[int, ...], tuple[Any, ...], tuple[int, 
 
 
 def test_contract_versions_are_frozen() -> None:
-    assert DQN_TRAINER_VERSION == "asso-dqn-0.1.0"
+    assert DQN_TRAINER_VERSION == "asso-dqn-0.2.0"
     assert REWARD_VERSION == "asso-team-reward-0.1.0"
     assert TRANSITION_VERSION == "asso-transition-0.1.0"
 
@@ -332,6 +333,60 @@ def test_dqn_update_moves_q_towards_targets() -> None:
         dqn_update(online, target, [], gamma=1.0, learning_rate=0.05, huber_delta=1.0)
 
 
+def test_direct_transition_owns_detached_read_only_arrays() -> None:
+    """Review N2: a caller mutating its arrays cannot change stored experience."""
+    row = np.zeros(FEATURE_DIM, dtype=np.float32)
+    nxt = np.ones((2, FEATURE_DIM), dtype=np.float32)
+    transition = Transition(1, 1, 1, row, 0.0, nxt, False)
+    buffer = ReplayBuffer(4, FEATURE_DIM)
+    buffer.add(transition)
+    row[0] = 123.0
+    nxt[0, 0] = 456.0
+    stored = buffer.sample(np.random.Generator(np.random.PCG64(0)), 1)[0]
+    assert stored.state_row[0] == 0.0
+    assert stored.next_rows is not None
+    assert stored.next_rows[0, 0] == 1.0
+    assert not stored.state_row.flags.writeable
+    assert not stored.next_rows.flags.writeable
+    assert not np.shares_memory(stored.state_row, row)
+    assert not np.shares_memory(stored.next_rows, nxt)
+
+
+def test_transition_rejects_non_float32_arrays() -> None:
+    with pytest.raises(TrainingError, match="float32"):
+        Transition(1, 1, 38, np.zeros(FEATURE_DIM, dtype=np.float64), 0.0, None, True)
+    with pytest.raises(TrainingError, match="float32"):
+        Transition(1, 1, 5, _rows(1)[0], 0.0, np.zeros((2, FEATURE_DIM), np.float64), False)
+
+
+def test_learner_team_schedule_is_balanced_against_the_lead() -> None:
+    """Review N1: learner team and leading team are decoupled (period 4)."""
+    combos: dict[tuple[str, bool], int] = {}
+    for episode in range(1, 41):
+        team = learner_team_for(episode)
+        state = deal_hand(BaselineRandom(0), hand_number=episode)
+        assert state.hand.turn is not None
+        leads = team_of_position(state.hand.turn) == team
+        combos[(team, leads)] = combos.get((team, leads), 0) + 1
+    assert combos == {
+        ("team_a", True): 10,
+        ("team_a", False): 10,
+        ("team_b", True): 10,
+        ("team_b", False): 10,
+    }
+    with pytest.raises(TrainingError, match="episode"):
+        learner_team_for(0)
+
+
+def test_epsilon_end_is_first_reached_after_decay_intervals() -> None:
+    """Review N3: ``epsilon_decay_episodes`` counts intervals (default end at 401)."""
+    config = DqnConfig()
+    assert config.epsilon_decay_episodes == 400
+    assert config.epsilon(400) == pytest.approx(0.052375)
+    assert config.epsilon(400) > config.epsilon_end
+    assert config.epsilon(401) == config.epsilon_end
+
+
 def test_greedy_index_uses_first_maximum() -> None:
     assert greedy_index(np.asarray([1.0, 3.0, 3.0, 0.0], dtype=np.float32)) == 1
 
@@ -396,7 +451,15 @@ def test_small_run_records_curves_and_evaluations(small_run: DqnResult) -> None:
     # two learner seats x 10 decisions per hand, never an opponent decision
     assert result.transitions_added == 6 * 20
     assert [r.transitions for r in result.episodes] == [20] * 6
-    assert [r.learner_team for r in result.episodes] == ["team_a", "team_b"] * 3
+    assert [r.learner_team for r in result.episodes] == [
+        "team_a",
+        "team_a",
+        "team_b",
+        "team_b",
+        "team_a",
+        "team_a",
+    ]
+    assert [r.learner_leads for r in result.episodes] == [True, False, False, True, True, False]
     assert [r.deal_seed for r in result.episodes] == list(range(10_000, 10_006))
     assert [r.episode for r in result.evaluations] == [0, 3, 6]
     assert all(r.hands_played == 4 for r in result.evaluations)

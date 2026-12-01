@@ -28,7 +28,7 @@ coerenti; confronta con baseline congelate.
   (validated per-seat step, read-only arrays), `seat_transitions` (chains a
   seat's ten decisions, move `+4`, terminal team reward), `ReplayBuffer`
   (fixed-capacity ring, seeded sampling without replacement).
-- `src/asso/lab/dqn.py` — `asso-dqn-0.1.0`: `DqnConfig` (validated, eval
+- `src/asso/lab/dqn.py` — `asso-dqn-0.2.0`: `DqnConfig` (validated, eval
   seeds disjoint from training deals, 64-bit seed domain), `LearnerAgent`
   (ε-greedy SDK agent recording its own decisions), `GreedyQAgent` /
   `greedy_q_factory` (frozen snapshot), `huber`, `td_targets`, `dqn_update`,

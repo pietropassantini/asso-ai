@@ -23,7 +23,7 @@
   effective budgets, strict by default (descriptive numbers; P10 owns the
   official protocol);
 - :mod:`asso.lab.dqn` + :mod:`asso.lab.replay_buffer` (P08) — DQN over
-  candidate actions (``asso-dqn-0.1.0``): per-seat transitions between turns
+  candidate actions (``asso-dqn-0.2.0``): per-seat transitions between turns
   of the same seat, terminal **team** reward, seeded replay buffer, target
   network, frozen baseline opponents and greedy development evaluations on
   seeds disjoint from training; :mod:`asso.lab.rl_export` exports the
