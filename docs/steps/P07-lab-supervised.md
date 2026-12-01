@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P07 |
 | Title | Dataset e training supervisionato |
-| Status | **APPROVED** (independent PASS on the R2 implementation `3b08198`; human sign-off 2026-12-01; ADR-0009 Accepted), merged into `main` |
+| Status | **DONE** (independent PASS on the R2 implementation `3b08198`; human sign-off 2026-12-01; ADR-0009 Accepted; merged into `main` as `4d6a6c4`) |
 | Depends on | P04 (APPROVED, merged, ADR-0006 Accepted) and P05 (APPROVED, merged, ADR-0007 Accepted) |
 | PRD section | docs/PRD.md §4 P07 |
 | Branch | `p07-lab-supervised` |

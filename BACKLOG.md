@@ -13,7 +13,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P04 | Baseline | CP04 | 03 | APPROVED |
 | P05 | Runtime e formato | CP05 | 03 | APPROVED |
 | P06 | CLI e server | CP06 | 04, 05 | DONE |
-| P07 | Dataset e training supervisato | CP07 | 04, 05 | APPROVED |
+| P07 | Dataset e training supervisato | CP07 | 04, 05 | DONE |
 | P08 | Reinforcement learning | CP08 | 07 | TODO |
 | P09 | Self-play e cooperazione | CP09 | 08 | TODO |
 | P10 | Bench ufficiale | CP10 | 04, 05, 09 | TODO |
@@ -267,7 +267,19 @@ Merge 2026-11-30: `p06-cli-server` → `main` merge commit `5aba5e5` (parent
 3.12/3.14, Secret scan, dependency inventory). P06 **APPROVED/DONE**;
 ADR-0008 **Accepted**.
 
-Push status R2: the implementation commit `3b08198` is local only — `git push` fails with `could not read Username` and `git credential fill` blocks on an interactive prompt (the `manager` helper has no cached credential here); origin is at the reviewer's commit `5f9ef55`. The operator must push and record the exact-HEAD CI run before the re-check. Final gate (2026-12-01): independent **PASS** on the R2 implementation
+Push status R2: the implementation commit `3b08198` is local only — `git push` fails with `could not read Username` and `git credential fill` blocks on an interactive prompt (the `manager` helper has no cached credential here); origin is at the reviewer's commit `5f9ef55`. The operator must push and record the exact-HEAD CI run before the re-check. Merge 2026-12-01: `p07-lab-supervised` → `main` merge commit `4d6a6c4`
+(parent `5f9ef55`, branch head `fcdcdeb`). The merge tree was re-verified
+after the merge: suite **798 passed / 4 platform skips**, `ruff check`,
+`ruff format --check` and `mypy` green. P07 **APPROVED/DONE**; ADR-0009
+**Accepted**. Publication note: the implementer environment lost
+non-interactive git credentials during R2 (`git push` →
+`could not read Username`, `git credential fill` blocks on the prompt), so the
+R2 commits, the gate record and this merge are local until the operator pushes
+`main`; the merge-commit CI run must be recorded after that push (previous
+runs on the branch: `46493557507`, `46494439690`, `46495174624`,
+`46511214648`, `46587692086` — all success).
+
+Final gate (2026-12-01): independent **PASS** on the R2 implementation
 `3b08198` (trace binding, contract `asso-imitation-0.3.0` /
 `asso-dataset-0.3.0`, evidence hygiene) and **human sign-off**
 ("Review PASS ADR 0009 approvato"). **ADR-0009 Accepted**: the ADR is
