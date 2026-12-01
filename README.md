@@ -105,6 +105,28 @@ is P10). Reference run and limits: `experiments/p07/reference_run.py`,
 `reports/P07-lab-supervised.md`; contracts:
 `docs/ADR/0009-lab-datasets-and-training.md`.
 
+## Lab: reinforcement learning (P08)
+
+DQN over candidate actions, NumPy only (no extra needed): the Q-network is
+the runtime scorer `Q(s, a) = MLP(encode(obs, a))`, so the trained model
+exports to a validated `.asso` with no conversion.
+
+```bash
+python -m asso.lab rl --out-model dqn.asso --opponent classic --episodes 600 --seed 0
+python -m asso.lab compare --model dqn.asso --against classic --seeds 32
+```
+
+One episode is one hand against a **frozen** baseline; transitions link a
+seat's decision to the **same seat's** next decision (four moves later) and
+the terminal **team reward** (hand-point difference) is shared by both
+partners; replay buffer, target network and ε-greedy exploration are all
+seeded, so a run is reproducible on the same environment (run digest
+excludes timings). Greedy development evaluations run on seeds disjoint from
+the training deals. Numbers are descriptive, never a strength or improvement
+claim (P10 owns the protocol). Reference run on 3 training seeds and limits:
+`experiments/p08/reference_run.py`, `reports/P08-rl.md`; contracts:
+`docs/ADR/0010-lab-reinforcement-learning.md`.
+
 ## License
 
 MIT for code (see `LICENSE`); Academy course materials default to CC BY 4.0
