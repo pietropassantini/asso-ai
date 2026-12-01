@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P09 |
 | Title | Self-play e cooperazione |
-| Status | **WAITING_INDEPENDENT_REVIEW** |
+| Status | **APPROVED** (independent review PASS; notes N1–N3 fixed in R1 `1714cdc`; human sign-off 2026-12-01; ADR-0011 Accepted) |
 | Depends on | P08 (DONE, merged `a955172`, ADR-0010 Accepted) |
 | PRD section | docs/PRD.md §4 P09 |
 | Branch | `p09-selfplay` |
@@ -73,6 +73,7 @@ pubblica; addestra ASSO Zero.
   `55b265f`, reviewed HEAD `b3c36b9`): **PASS**, no blocking findings; notes
   N1 (empty memory batch width), N2 (held-out claim of the generic mixed
   API), N3 (ablation wording) — all fixed in R1.
-- ADR-0011 is **Proposed**: it freezes the memory encoder, the runtime
-  encoder registry (additive amendment of ADR-0005/0007), the self-play and
-  mixed-evaluation contracts; needs independent PASS and human sign-off.
+- **Final gate 2026-12-01: review PASS and human sign-off** ("Review PASS,
+  ADR-0011 approvato"): ADR-0011 **Accepted** (memory encoder, runtime
+  encoder registry amending ADR-0005/0007 additively, self-play and
+  mixed-evaluation contracts), P09 **APPROVED**; merge to `main` follows.

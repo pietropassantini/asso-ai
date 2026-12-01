@@ -1,8 +1,10 @@
 # ADR-0011 — Self-play, pools, checkpoints, public memory and mixed evaluation
 
-Status: **Proposed** (needs independent review PASS and human sign-off; it
-**amends ADR-0005 and ADR-0007 additively** — see "Runtime encoder registry")
-Date: 2026-12-01
+Status: **Accepted** (independent review PASS on `b3c36b9`, notes N1–N3 fixed
+in R1 `1714cdc`; review PASS and human sign-off 2026-12-01: "Review PASS,
+ADR-0011 approvato"). It **amends ADR-0005 and ADR-0007 additively** — see
+"Runtime encoder registry".
+Date: 2026-12-01 (proposed and accepted)
 
 ## Context
 
@@ -126,6 +128,7 @@ difference is descriptive, not a significance test.
 
 | Round | Reviewed HEAD | Outcome | Change |
 |---|---|---|---|
+| Final gate 2026-12-01 | `1714cdc` (R1) | Review PASS + human sign-off | ADR accepted with the R1 contract |
 | Review 2026-12-01 | `b3c36b9` | PASS, notes N1–N3 (non-blocking) | R1: N1 `EncodedBatch.width` (empty memory batch = 417); N2 `held_out_evaluation` records the held-out checks, generic grid records none; N3 ablation described as inconclusive; mixed evidence re-run from unchanged packages with identical numbers |
 
 ## Accepted limits

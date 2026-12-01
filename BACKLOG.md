@@ -15,7 +15,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P06 | CLI e server | CP06 | 04, 05 | DONE |
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | DONE |
 | P08 | Reinforcement learning | CP08 | 07 | DONE |
-| P09 | Self-play e cooperazione | CP09 | 08 | WAITING_INDEPENDENT_REVIEW |
+| P09 | Self-play e cooperazione | CP09 | 08 | APPROVED |
 | P10 | Bench ufficiale | CP10 | 04, 05, 09 | TODO |
 | P11 | Arena backend | CP11 | 10 | TODO |
 | P12 | Arena UI | CP12 | 11 | TODO |
@@ -466,3 +466,9 @@ says held-out status is not verified (mixed evidence re-run from the
 unchanged packages: identical numbers, new digests); **N3** ablation
 described as inconclusive. Status stays **WAITING_INDEPENDENT_REVIEW** for
 the human gate: ADR-0011 **Proposed** (amends ADR-0005/0007 additively).
+
+Final gate P09 (2026-12-01): review **PASS** and **human sign-off**
+("Review PASS, ADR-0011 approvato") on the R1 implementation `1714cdc`.
+**ADR-0011 Accepted** (amends ADR-0005/0007 additively: runtime official
+encoder registry with `asso-memory@0.1.0`), P09 **APPROVED**; merge
+`p09-selfplay` → `main` follows this record.

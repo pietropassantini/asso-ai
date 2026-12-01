@@ -1,8 +1,9 @@
 # Report P09 — Self-play e cooperazione (ASSO Zero)
 
-Status: **WAITING_INDEPENDENT_REVIEW** (PASS is not declared by the
-implementer). ADR-0011 **Proposed** — it amends ADR-0005/0007 additively
-(runtime encoder registry) and needs human sign-off.
+Status: **APPROVED** — independent review PASS on `b3c36b9` (no blocking
+findings), notes N1–N3 fixed in R1 `1714cdc`; final gate 2026-12-01: review
+PASS and human sign-off ("Review PASS, ADR-0011 approvato"); ADR-0011
+**Accepted** (amends ADR-0005/0007 additively).
 
 | Field | Value |
 |---|---|
