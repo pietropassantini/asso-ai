@@ -63,6 +63,48 @@ expose it only behind a reverse proxy that terminates TLS and limits
 connections and request-header reads. Contracts:
 `docs/ADR/0008-cli-and-rest-server.md`.
 
+## Lab: datasets, supervised training, export (P07)
+
+The supervised pipeline runs on CPU only. The didactic NumPy trainer is
+available with the base install; the optional PyTorch trainer needs the
+`lab` extra (CPU wheels come from the official PyTorch index):
+
+```bash
+python -m pip install -e ".[dev,lab]" \
+    --extra-index-url https://download.pytorch.org/whl/cpu
+
+python -m asso.lab generate --out data.assodset --hands 200 --teacher classic
+python -m asso.lab train --data data.assodset --backend numpy \
+    --out-model model.asso --epochs 20 --hidden 64 32
+python -m asso.lab train --data data.assodset --backend torch \
+    --out-model model-torch.asso --epochs 4 --lr 0.001
+python -m asso.lab compare --model model.asso --against classic --seeds 32
+python -m asso.lab compare --model model.asso --against classic --diagnostic
+```
+
+`generate` plays seeded deals with a frozen baseline teacher and stores, for
+every decision, the canonical encoder rows of all legal moves plus the
+teacher's choice; the deterministic container carries the digest of its
+versions, configuration, per-hand **deal identities** (canonical 40-card
+partition + dealer) and content. Deal seeds live in `0 <= seed < 2**64`
+(the frozen RNG normalises modulo `2**64`, so larger seeds would alias), and
+datasets reject duplicated deals even under renamed labels.
+
+`train` splits **by hand and by deal** (`asso-imitation-0.3.0`, zero
+overlap, and every hand's rows are replayed/re-encoded against its deal so
+copied samples cannot be relabelled), trains, exports a validated `.asso` package through the P05 builder
+and writes the per-epoch metrics, the split's hand keys/deal ids and an
+environment fingerprint to `<out-model>.train.json`. `compare` runs the
+development paired harness against Random/Greedy/Classic **in the isolated
+worker** with the effective manifest/runtime budget: strict by default
+(fails closed where certified containment is unavailable — Linux-only,
+ADR-0007), `--diagnostic` for an explicit uncertified run, and the summary
+reports backend, isolation mode, budgets and worker pid. Numbers are
+descriptive only, never a strength claim (the official statistical protocol
+is P10). Reference run and limits: `experiments/p07/reference_run.py`,
+`reports/P07-lab-supervised.md`; contracts:
+`docs/ADR/0009-lab-datasets-and-training.md`.
+
 ## License
 
 MIT for code (see `LICENSE`); Academy course materials default to CC BY 4.0
