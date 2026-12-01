@@ -1,6 +1,6 @@
 # Report P10 — Bench ufficiale
 
-Status: **APPROVED**.
+Status: **DONE** — merged into `main` as `1b4e0ed`; CI on the merge reported green by the operator.
 
 - Independent recheck **PASS** on `63ad838` (review record `40962b1`). CI run `46731883180` passed: Quality 3.12/3.14, with 1057 passed and 5 skipped on 3.12; Gitleaks CLI checksum OK, 129 commits scanned, no leaks; dependency inventory.
 - Human sign-off 2026-12-01: "Review PASS e ADR0012 approvata". ADR-0012 is **Accepted**.

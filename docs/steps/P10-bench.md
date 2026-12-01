@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P10 |
 | Title | Bench ufficiale |
-| Status | **APPROVED** (recheck PASS on `63ad838`, review `40962b1`; human sign-off 2026-12-01; ADR-0012 Accepted; freeze tag `asso-bench-protocol-0.1.0`) |
+| Status | **DONE** (merged into `main` as `1b4e0ed`, CI green on the merge; recheck PASS on `63ad838`, review `40962b1`; human sign-off 2026-12-01; ADR-0012 Accepted; freeze tag `asso-bench-protocol-0.1.0`) |
 | Depends on | P04 (APPROVED), P05 (APPROVED), P09 (DONE, merged `559c8ee`, ADR-0011 Accepted) |
 | PRD section | docs/PRD.md §4 P10, §5 |
 | Branch | `p10-bench` (from `main` @ `22823bd`) |

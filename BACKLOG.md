@@ -16,7 +16,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | DONE |
 | P08 | Reinforcement learning | CP08 | 07 | DONE |
 | P09 | Self-play e cooperazione | CP09 | 08 | DONE |
-| P10 | Bench ufficiale | CP10 | 04, 05, 09 | APPROVED |
+| P10 | Bench ufficiale | CP10 | 04, 05, 09 | DONE |
 | P11 | Arena backend | CP11 | 10 | TODO |
 | P12 | Arena UI | CP12 | 11 | TODO |
 | P13 | Infrastruttura e laboratori | CP13 | 07, 11 | TODO |
@@ -561,3 +561,10 @@ inventory) and **human sign-off** ("Review PASS e ADR0012 approvata").
 `asso-bench-protocol-0.1.0` on `63ad838`. Non-blocking follow-up: count
 `forfeits_not_replayed` from the recorded plays when replay is skipped.
 Merge `p10-bench` → `main` follows this record.
+
+Publication 2026-12-01: `main` pushed to `1b4e0ed` (merge of `p10-bench`,
+branch head `b57ccbe`), `p10-bench` pushed, freeze tag
+`asso-bench-protocol-0.1.0` published (on `63ad838`). Exact-merge CI on
+`1b4e0ed` reported **green** by the operator (run id not recorded here).
+P10 **APPROVED/DONE**; ADR-0012 **Accepted**. Open non-blocking follow-up:
+count `forfeits_not_replayed` from the recorded plays when replay is skipped.
