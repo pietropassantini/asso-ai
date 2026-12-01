@@ -288,7 +288,20 @@ def test_protocol_breaks_are_technical_forfeits_without_fallback(bad: type[Agent
     assert report["results"]["entrants"]["bad"]["forfeits_caused"] == 8
     audit = report["operational"]["forfeit_audit"]
     assert len(audit) == 8 and {entry["entrant"] for entry in audit} == {"bad"}
-    assert verify_report(roundtrip(report))["ok"]
+    check = verify_report(roundtrip(report))
+    assert check["ok"] and check["forfeits_not_replayed"] == 8
+    assert check["replay"].startswith("partially replayed")
+    # Without logs replay is skipped; forfeits are still counted from the plays.
+    run = run_bench(
+        [entrant("good"), entrant("bad", factory)],
+        mode="clone",
+        namespace="development",
+        distributions=1,
+        protocol=FAST,
+    )
+    no_logs = verify_report(roundtrip(build_report(run, logs=False)))
+    assert no_logs["replay"] == "not replayed: action logs not included"
+    assert no_logs["forfeits_not_replayed"] == 8 and no_logs["plays_replayed"] == 0
 
 
 def test_reused_agent_objects_forfeit() -> None:

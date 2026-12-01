@@ -5,7 +5,7 @@ Status: **DONE** — merged into `main` as `1b4e0ed`; CI on the merge reported g
 - Independent recheck **PASS** on `63ad838` (review record `40962b1`). CI run `46731883180` passed: Quality 3.12/3.14, with 1057 passed and 5 skipped on 3.12; Gitleaks CLI checksum OK, 129 commits scanned, no leaks; dependency inventory.
 - Human sign-off 2026-12-01: "Review PASS e ADR0012 approvata". ADR-0012 is **Accepted**.
 - Protocol freeze tag: `asso-bench-protocol-0.1.0` on `63ad838`.
-- Open non-blocking follow-up (reviewer note): `forfeits_not_replayed` reports 0 when replay is skipped (no key or no logs), because it is only counted during replay. Certification is unaffected: it is denied either way.
+- Follow-up to the reviewer's non-blocking note, on branch `p10-forfeit-count`: `forfeits_not_replayed` is now counted from the recorded plays, so it is correct even when replay is skipped (no key or no logs); before, it showed 0 in that case. Certification is unaffected: it was already denied. Regressions: the reviewer's case (registered run, ledger without key) and a development report without logs. Both fail without the fix and pass with it.
 
 History before approval:
 

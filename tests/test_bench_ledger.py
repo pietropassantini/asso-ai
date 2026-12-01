@@ -400,6 +400,13 @@ def test_forfeited_plays_block_certification(
     assert check["replay"].startswith("partially replayed")
     assert check["replay_coverage"] == f"{8 - forfeits}/8"
     assert check["certified"] is False
+    # Review follow-up: with the ledger but no key, replay is skipped, yet the
+    # forfeit counter still comes from the recorded plays.
+    skipped = verify_report(report, ledger=HoldoutLedger(path))
+    assert skipped["replay"] == "not replayed: holdout key not supplied"
+    assert skipped["plays_replayed"] == 0 and skipped["replay_coverage"] == "0/8"
+    assert skipped["forfeits_not_replayed"] == forfeits
+    assert skipped["certified"] is False
 
 
 def test_full_replay_coverage_is_certified(tmp_path: Path) -> None:
