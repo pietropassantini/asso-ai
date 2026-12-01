@@ -268,7 +268,16 @@ Merge 2026-11-30: `p06-cli-server` → `main` merge commit `5aba5e5` (parent
 ADR-0008 **Accepted**.
 
 Push status R2: the implementation commit `3b08198` is local only — `git push` fails with `could not read Username` and `git credential fill` blocks on an interactive prompt (the `manager` helper has no cached credential here); origin is at the reviewer's commit `5f9ef55`. The operator must push and record the exact-HEAD CI run before the re-check. Merge 2026-12-01: `p07-lab-supervised` → `main` merge commit `4d6a6c4`
-(parent `5f9ef55`, branch head `fcdcdeb`). The merge tree was re-verified
+(parent `5f9ef55`, branch head `fcdcdeb`), then the reviewer's PASS record
+`2cfa977` plus the human-gate note merged into `main` as `40fecec`
+(reviewer text kept verbatim, human sign-off appended). Published:
+`origin/main` is at `40fecec`. Exact-HEAD CI run `46601484389` on `40fecec`:
+**success** in Quality (Python 3.12), Quality (Python 3.14), Secret scan and
+Dependency inventory. The intermediate run `46600897193` on `fe57677` failed
+only the `Secret scan` job and the very next run over the same content passed
+with no finding: recorded as a transient infrastructure failure (same pattern
+as the P06 gitleaks retry), not a finding — `tests/test_secrets.py` and the
+bounded local scan are clean over the 157 tracked files. The merge tree was re-verified
 after the merge: suite **798 passed / 4 platform skips**, `ruff check`,
 `ruff format --check` and `mypy` green. P07 **APPROVED/DONE**; ADR-0009
 **Accepted**. Publication note: the implementer environment lost

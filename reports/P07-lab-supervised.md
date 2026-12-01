@@ -274,12 +274,12 @@ graph runs in the worker process.
 | `46495174624` | `7fe3c3a` | success |
 | `46511214648` | `16f0152` (rework tree `b86f249`) | success |
 | `46587692086` | `61a1ea7` | success (verified by the reviewer) |
-| R2 run | pending | **blocked**: the R2 commit is local only (see below) |
+| `46601484389` | `40fecec` (main: merge + reviewer PASS record + human gate) | **success** (Quality 3.12/3.14, Secret scan, inventory) |
 
 Earlier versions of this report carried a "pending push" note; the branch is
 published (the reviewer fetched `61a1ea7` from origin), so that note is gone.
 
-### Push status (R2)
+### Push status (R2) — resolved
 
 The R2 implementation commit is **local only**: `git push` now fails with
 `could not read Username for 'https://github.com'` and
