@@ -59,7 +59,17 @@ from .limits import (
 )
 from .numpy_backend import NumpyBackend
 from .onnx_backend import OnnxBackend
-from .pipeline import AffineOp, FeaturePipeline, SelectOp, parse_pipeline, pipeline_from_ops
+from .pipeline import (
+    OFFICIAL_ENCODERS,
+    AffineOp,
+    FeaturePipeline,
+    OfficialEncoder,
+    SelectOp,
+    identity_pipeline,
+    official_encoder,
+    parse_pipeline,
+    pipeline_from_ops,
+)
 from .sandbox import IsolationPolicy, IsolationUnavailable
 from .scoring import (
     Decision,
@@ -89,6 +99,7 @@ __all__ = [
     "DEFAULT_LIMITS",
     "FORMAT_VERSION",
     "MIB",
+    "OFFICIAL_ENCODERS",
     "PARITY_ATOL",
     "PARITY_RTOL",
     "PIPELINE_VERSION",
@@ -111,6 +122,7 @@ __all__ = [
     "ModelAgent",
     "ModelError",
     "NumpyBackend",
+    "OfficialEncoder",
     "OnnxBackend",
     "ParityReport",
     "RuntimeLimits",
@@ -126,12 +138,14 @@ __all__ = [
     "compare_scorers",
     "decide",
     "effective_budget",
+    "identity_pipeline",
     "inspect_package",
     "load_model",
     "load_package",
     "mlp_model",
     "model_bytes",
     "model_factory",
+    "official_encoder",
     "pack_members",
     "parity",
     "parse_manifest",

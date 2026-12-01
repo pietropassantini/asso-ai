@@ -1,8 +1,11 @@
-"""Official encoder + declarative feature pipeline (``encoder.json``, ADR-0007).
+"""Official encoders + declarative feature pipeline (``encoder.json``, ADR-0007/0011).
 
-The model input is always produced by the official versioned encoder
-``asso-canonical@0.1.0`` (ADR-0005). A package may customise it only through
-the *declarative* operations below — never arbitrary Python (PRD §2):
+The model input is always produced by an **official versioned encoder**
+(:data:`OFFICIAL_ENCODERS`): ``asso-canonical@0.1.0`` (ADR-0005, 257 columns,
+the default) or ``asso-memory@0.1.0`` (ADR-0011, P09: canonical row plus
+the public-memory block, 417 columns). A package selects one through
+``manifest.encoder.id``; it may customise the rows only through the
+*declarative* operations below — never arbitrary Python (PRD §2):
 
 - ``{"op": "select", "indices": [i, ...]}`` keeps the listed columns, in the
   listed order (indices unique, within the current width, at least one);
@@ -12,11 +15,12 @@ the *declarative* operations below — never arbitrary Python (PRD §2):
 ``encoder.json`` (exact keys)::
 
     {"version": "asso-pipeline-0.1.0",
-     "encoder": "asso-canonical@0.1.0",
-     "encoder_spec_sha256": "<encoder_spec_digest()>",
+     "encoder": "asso-canonical@0.1.0" | "asso-memory@0.1.0",
+     "encoder_spec_sha256": "<spec digest of that encoder>",
      "ops": [ ... at most 16 ... ]}
 
-Without ``encoder.json`` the pipeline is the identity (257 columns).
+Without ``encoder.json`` the pipeline is the identity of the manifest's
+encoder (257 or 417 columns). Canonical packages are unchanged byte for byte.
 Rows are float32 ``[N, dim]`` in canonical legal-action order.
 """
 
@@ -24,8 +28,9 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any, Final
 
 import numpy as np
@@ -36,14 +41,56 @@ from asso.sdk.encoder import (
     ENCODER_NAME,
     ENCODER_VERSION,
     FEATURE_DIM,
+    EncodedBatch,
     encode_batch,
     encoder_spec_digest,
+)
+from asso.sdk.memory_encoder import (
+    MEMORY_ENCODER_ID,
+    MEMORY_FEATURE_DIM,
+    encode_memory_batch,
+    memory_encoder_spec_digest,
 )
 
 from .errors import InferenceError, ManifestError
 from .limits import PIPELINE_VERSION
 
 ENCODER_ID: Final[str] = f"{ENCODER_NAME}@{ENCODER_VERSION}"
+
+
+@dataclass(frozen=True, slots=True)
+class OfficialEncoder:
+    """One official encoder the runtime can compute (no arbitrary code)."""
+
+    encoder_id: str
+    dim: int
+    spec_digest: Callable[[], str]
+    encode: Callable[[Observation], EncodedBatch]
+
+
+OFFICIAL_ENCODERS: Final[Mapping[str, OfficialEncoder]] = MappingProxyType(
+    {
+        ENCODER_ID: OfficialEncoder(ENCODER_ID, FEATURE_DIM, encoder_spec_digest, encode_batch),
+        MEMORY_ENCODER_ID: OfficialEncoder(
+            MEMORY_ENCODER_ID,
+            MEMORY_FEATURE_DIM,
+            memory_encoder_spec_digest,
+            encode_memory_batch,
+        ),
+    }
+)
+"""Encoder id -> official encoder (ADR-0011 registry; canonical is the default)."""
+
+
+def official_encoder(encoder_id: object, context: str = "encoder") -> OfficialEncoder:
+    """The registered encoder for `encoder_id` (``ManifestError`` otherwise)."""
+    if not isinstance(encoder_id, str) or encoder_id not in OFFICIAL_ENCODERS:
+        raise ManifestError(
+            f"{context}: unsupported encoder {encoder_id!r} (official: {sorted(OFFICIAL_ENCODERS)})"
+        )
+    return OFFICIAL_ENCODERS[encoder_id]
+
+
 MAX_OPS: Final[int] = 16
 _FLOAT32_MAX: Final[float] = float(np.finfo(np.float32).max)
 
@@ -69,10 +116,19 @@ class FeaturePipeline:
     """Validated declarative pipeline over the canonical encoder."""
 
     ops: tuple[PipelineOp, ...] = ()
+    encoder: str = ENCODER_ID
+
+    def __post_init__(self) -> None:
+        official_encoder(self.encoder)
+
+    @property
+    def base_dim(self) -> int:
+        """Width of the official encoder's rows, before the ops."""
+        return OFFICIAL_ENCODERS[self.encoder].dim
 
     @property
     def dim(self) -> int:
-        width = FEATURE_DIM
+        width = self.base_dim
         for op in self.ops:
             if isinstance(op, SelectOp):
                 width = len(op.indices)
@@ -83,9 +139,10 @@ class FeaturePipeline:
         return not self.ops
 
     def apply(self, rows: FloatMatrix) -> FloatMatrix:
-        """Apply the ops to canonical rows ``[N, 257]`` (float32 in, float32 out)."""
-        if rows.ndim != 2 or rows.shape[1] != FEATURE_DIM or rows.dtype != np.float32:
-            raise InferenceError(f"pipeline expects float32 [N, {FEATURE_DIM}], got {rows.shape}")
+        """Apply the ops to encoder rows ``[N, base_dim]`` (float32 in, float32 out)."""
+        base = self.base_dim
+        if rows.ndim != 2 or rows.shape[1] != base or rows.dtype != np.float32:
+            raise InferenceError(f"pipeline expects float32 [N, {base}], got {rows.shape}")
         out = rows
         for op in self.ops:
             if isinstance(op, SelectOp):
@@ -102,7 +159,7 @@ class FeaturePipeline:
 
     def encode(self, observation: Observation) -> tuple[tuple[str, ...], FloatMatrix]:
         """Encode every legal action of `observation` (canonical order)."""
-        batch = encode_batch(observation)
+        batch = OFFICIAL_ENCODERS[self.encoder].encode(observation)
         if not batch.rows:
             raise InferenceError("observation has no legal actions (not the observer's turn)")
         rows = np.asarray(batch.rows, dtype=np.float32)
@@ -117,8 +174,8 @@ class FeaturePipeline:
                 ops.append({"op": "affine", "scale": list(op.scale), "shift": list(op.shift)})
         return {
             "version": PIPELINE_VERSION,
-            "encoder": ENCODER_ID,
-            "encoder_spec_sha256": encoder_spec_digest(),
+            "encoder": self.encoder,
+            "encoder_spec_sha256": OFFICIAL_ENCODERS[self.encoder].spec_digest(),
             "ops": ops,
         }
 
@@ -135,9 +192,8 @@ def parse_pipeline(text: str) -> FeaturePipeline:
     root = _exact(data, {"version", "encoder", "encoder_spec_sha256", "ops"}, "encoder.json")
     if root["version"] != PIPELINE_VERSION:
         raise ManifestError(f"unsupported pipeline version {root['version']!r}")
-    if root["encoder"] != ENCODER_ID:
-        raise ManifestError(f"unsupported encoder {root['encoder']!r} (expected {ENCODER_ID})")
-    if root["encoder_spec_sha256"] != encoder_spec_digest():
+    official = official_encoder(root["encoder"])
+    if root["encoder_spec_sha256"] != official.spec_digest():
         raise ManifestError("encoder_spec_sha256 does not match the official encoder spec")
     raw_ops = root["ops"]
     if not isinstance(raw_ops, list):
@@ -145,7 +201,7 @@ def parse_pipeline(text: str) -> FeaturePipeline:
     if len(raw_ops) > MAX_OPS:
         raise ManifestError(f"encoder.json has more than {MAX_OPS} ops")
     ops: list[PipelineOp] = []
-    width = FEATURE_DIM
+    width = official.dim
     for position, raw in enumerate(raw_ops):
         context = f"encoder.json ops[{position}]"
         if not isinstance(raw, Mapping) or "op" not in raw:
@@ -169,7 +225,7 @@ def parse_pipeline(text: str) -> FeaturePipeline:
             ops.append(AffineOp(scale, shift))
         else:
             raise ManifestError(f"{context}: unknown op {kind!r} (allowed: select, affine)")
-    return FeaturePipeline(tuple(ops))
+    return FeaturePipeline(tuple(ops), official.encoder_id)
 
 
 def _reject_constant(name: str) -> Any:
@@ -209,10 +265,10 @@ def _float_list(value: object, width: int, context: str) -> tuple[float, ...]:
     return tuple(out)
 
 
-def identity_pipeline() -> FeaturePipeline:
-    return FeaturePipeline()
+def identity_pipeline(encoder: str = ENCODER_ID) -> FeaturePipeline:
+    return FeaturePipeline((), encoder)
 
 
-def pipeline_from_ops(ops: Sequence[PipelineOp]) -> FeaturePipeline:
+def pipeline_from_ops(ops: Sequence[PipelineOp], encoder: str = ENCODER_ID) -> FeaturePipeline:
     """Build (and re-validate through JSON) a pipeline from op objects."""
-    return parse_pipeline(FeaturePipeline(tuple(ops)).to_json())
+    return parse_pipeline(FeaturePipeline(tuple(ops), encoder).to_json())

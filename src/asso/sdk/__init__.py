@@ -13,6 +13,9 @@
 - :mod:`asso.sdk.baselines` — Random/Greedy/Classic reference agents
   (``asso-baselines-0.1.0``, P04) with documented heuristics and
   seed-controlled randomness;
+- :mod:`asso.sdk.memory_encoder` — public-memory encoder
+  ``asso-memory@0.1.0`` (canonical row + cards played per relative seat,
+  P09; stateless, derived from the public history only);
 - :func:`compare_paired` — development paired comparison of two factories
   (``asso-paired-dev-0.1.0``, P04; the official statistical protocol is P10).
 
@@ -55,6 +58,17 @@ from .encoder import (
     encoder_spec,
     encoder_spec_digest,
 )
+from .memory_encoder import (
+    MEMORY_ENCODER_ID,
+    MEMORY_ENCODER_NAME,
+    MEMORY_ENCODER_VERSION,
+    MEMORY_FEATURE_DIM,
+    MEMORY_FEATURE_NAMES,
+    encode_memory_batch,
+    memory_block,
+    memory_encoder_spec,
+    memory_encoder_spec_digest,
+)
 from .paired import (
     COMPARISON_VERSION,
     ORIENTATIONS,
@@ -74,6 +88,11 @@ __all__ = [
     "ENCODER_VERSION",
     "FEATURE_DIM",
     "FEATURE_NAMES",
+    "MEMORY_ENCODER_ID",
+    "MEMORY_ENCODER_NAME",
+    "MEMORY_ENCODER_VERSION",
+    "MEMORY_FEATURE_DIM",
+    "MEMORY_FEATURE_NAMES",
     "ORIENTATIONS",
     "RECORD_VERSION",
     "RNG_VERSION",
@@ -103,10 +122,14 @@ __all__ = [
     "encode",
     "encode_action",
     "encode_batch",
+    "encode_memory_batch",
     "encode_state",
     "encoder_spec",
     "encoder_spec_digest",
     "greedy_factory",
+    "memory_block",
+    "memory_encoder_spec",
+    "memory_encoder_spec_digest",
     "random_factory",
     "record_from_actions",
     "safe_classic_weights",

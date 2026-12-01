@@ -100,7 +100,8 @@ class EncodedBatch:
 
     @property
     def dim(self) -> int:
-        return FEATURE_DIM
+        """Row width (the producing encoder's dimension; 257 for an empty canonical batch)."""
+        return len(self.rows[0]) if self.rows else FEATURE_DIM
 
     def __len__(self) -> int:
         return len(self.rows)
