@@ -451,5 +451,7 @@ cooperation negative with Classic/P07, neutral to positive with P08 DQN
 partners — descriptive only, no strength claim. P08 reference digest
 reproduces unchanged. Suite **933 passed / 4 skipped**, ruff/mypy green.
 ADR-0011 **Proposed** (amends ADR-0005/0007): needs independent review PASS
-and human sign-off. Status **WAITING_INDEPENDENT_REVIEW**; no self-approval,
+and human sign-off. Branch pushed (code `5a41c18`, evidence `b3c36b9`); CI run `46652677651` on
+`b3c36b9` success (Quality 3.12/3.14, Secret scan, dependency inventory).
+Status **WAITING_INDEPENDENT_REVIEW**; no self-approval,
 no merge.

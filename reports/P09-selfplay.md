@@ -7,7 +7,7 @@ implementer). ADR-0011 **Proposed** — it amends ADR-0005/0007 additively
 | Field | Value |
 |---|---|
 | Step | P09 — Self-play e cooperazione (PRD §4, CP09) |
-| Branch | `p09-selfplay` (from `main` @ `8cf4a67`) |
+| Branch | `p09-selfplay` (from `main` @ `8cf4a67`); code `5a41c18`, evidence `b3c36b9` |
 | Dependencies | P08 DONE (merge `a955172`, ADR-0010 Accepted) |
 | Contracts | `asso-memory@0.1.0`, runtime `OFFICIAL_ENCODERS`, `asso-selfplay-0.1.0`, `asso-mixed-dev-0.1.0` |
 | Environment | Windows 11 (AMD64), CPython 3.14.0, NumPy 2.5.5, BLAS thread vars unset |
@@ -192,4 +192,6 @@ No new dependency. No secrets added.
 - The ablation shows no effect at this budget; it does not show that memory
   is useless in general.
 - Results are environment-scoped; strict isolation Linux-only.
-- CI for this branch not yet run.
+- CI: branch pushed (code `5a41c18`, evidence `b3c36b9`); run `46652677651` on
+  `b3c36b9` success (Quality 3.12/3.14 on Linux — strict-isolation tests
+  included — Secret scan, Dependency inventory).
