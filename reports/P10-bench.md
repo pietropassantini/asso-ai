@@ -9,7 +9,7 @@ Status: **WAITING_INDEPENDENT_REVIEW** (R1).
 | Field | Value |
 |---|---|
 | Step | P10 — Bench ufficiale (PRD §4, CP10; protocol PRD §5) |
-| Branch | `p10-bench` (from `main` @ `22823bd`); R0 `134e3bc`/`4793f1c`, review `e9a207d`, R1 see "Hashes" |
+| Branch | `p10-bench` (from `main` @ `22823bd`); R0 `134e3bc`/`4793f1c`, review `e9a207d`, R1 `069109c` |
 | Dependencies | P04 APPROVED, P05 APPROVED, P09 DONE (`559c8ee`, ADR-0011 Accepted) |
 | Contracts | `asso-bench-protocol-0.1.0` (digest `4d5e477b449d93f2a453ba9d3aed1b06bc48013a2104fec51003b8ebe4019157`, **unchanged in R1**), `asso-bench-schedule-0.1.0`, `asso-bench-report-0.2.0` (R1), `asso-bench-plan-0.1.0`, `asso-bench-ledger-0.1.0` (R1 events) |
 | Environment | Windows 11 (AMD64), CPython 3.14.0, NumPy 2.5.5 |
@@ -168,11 +168,15 @@ These are covered by the tests (identical-agent zero, antisymmetry, balance asse
 
 ## Hashes
 
-R1 code and evidence at the R1 commit (recorded in BACKLOG and in the commit message). The hashes are of the committed blobs (LF): `git show <R1>:<path> | sha256sum`.
+R1 code and evidence are at commit `069109c`. The hashes are of the committed blobs (LF), computed as `git show 069109c:<path> | sha256sum`.
 
 | file | sha256 |
 |---|---|
-| experiments/p10/pilot-dev-1000.json.gz | see "R1 evidence hashes" below |
+| experiments/p10/pilot-dev-1000.json.gz | `26b90d66b1afbe842a6824e56a9d892ab0d56b7c43280408a5290c40bbaa8cdd` |
+| experiments/p10/mixed-dev-48.json | `5ce079e436da4a603d8c3d1f60f7028316e968c78adc2d2398cf6ff00eb33f45` |
+| experiments/p10/holdout-demo.json | `a84d4824a7debbd8e8895dff46b94b3acc308aa61f2e12db8abd7c6b6e8da5f8` |
+| experiments/p10/holdout-demo.meta.json | `21e36a04538819c7b60c534474dcdf99072d0b913379e15e0f9e52ab85a578ed` |
+| experiments/p10/summary.json | `eb5840a71766625184c0f0fe926f5b4101750cad6acd813ffbce7d15a5099aa7` |
 
 Report digests (`results_digest`): pilot `2602565a…84035734`, mixed `007019ca…aa3823f`, holdout demo `609f29f0…fdf5823a0`.
 
