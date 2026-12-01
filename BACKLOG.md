@@ -14,7 +14,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P05 | Runtime e formato | CP05 | 03 | APPROVED |
 | P06 | CLI e server | CP06 | 04, 05 | DONE |
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | DONE |
-| P08 | Reinforcement learning | CP08 | 07 | TODO |
+| P08 | Reinforcement learning | CP08 | 07 | APPROVED |
 | P09 | Self-play e cooperazione | CP09 | 08 | TODO |
 | P10 | Bench ufficiale | CP10 | 04, 05, 09 | TODO |
 | P11 | Arena backend | CP11 | 10 | TODO |
@@ -382,3 +382,47 @@ inventory); the docs commit `0c9d59f` also passed CI run `46494439690`. ADR-0009
 the optional-torch policy and the environment-scoped reproducibility
 boundary: it needs an independent review PASS **and human sign-off** before
 merge. Status **WAITING_INDEPENDENT_REVIEW**; no self-approval, no merge.
+
+Note P08 (2026-12-01): DQN implemented on branch `p08-rl` (from `main` @
+`207f17b`): `asso-dqn-0.1.0` over candidate actions (Q-network = runtime
+scorer on the canonical encoder, NumPy only), per-seat transitions
+`asso-transition-0.1.0` (same seat's next decision, move `+4`, terminal
+after the tenth), terminal team reward `asso-team-reward-0.1.0` shared by
+both partners, seeded replay buffer, Huber TD loss, target network, frozen
+baseline opponents, greedy development evaluations on seeds disjoint from
+training, `.asso` export, CLI `python -m asso.lab rl`. CP08 evidence in
+`reports/P08-rl.md`: repeat of seed 0 bit-identical (run digest
+`e64752cf…fa9521`), 3 training seeds with development evaluation vs Classic
+from −6.6/−6.0/−7.8 to −0.75/−0.48/−0.89 (mean −0.71, std 0.21), contained
+comparisons vs Random/Greedy/Classic (diagnostic on Windows, never
+certified), all packages valid with parity 9.5e-07 and conformance PASS,
+timings 114–198 s per seed. **No improvement or strength is claimed**
+(descriptive development numbers; P10 owns the protocol). 71 new tests;
+suite 869 passed / 4 skipped, ruff/mypy green. One pre-existing P07 test
+(`test_cli_compare_numpy_backend_and_budget_override`, 50 ms budget) failed
+once under load and passes in isolation — recorded, not changed.
+ADR-0010 **Proposed**: needs independent review PASS and human sign-off.
+Branch pushed (code `6865c3f`, evidence `535a797`); CI run `46622055743`
+on `535a797` success (Quality 3.12/3.14, Secret scan, dependency
+inventory). Status **WAITING_INDEPENDENT_REVIEW**; no self-approval, no merge.
+
+Independent review 2026-12-01 (`docs/review/P08-rl.md`, commit `0edd815`,
+reviewed HEAD `62c53d9`): **PASS**, no blocking findings; full suite, CI
+`46623012222`, transition/autograd probes and the complete three-seed +
+repeat reference run reproduced. Non-blocking notes, all fixed in R1:
+**N1** learner team always led the hand (schedule coupled to the dealer
+rotation) → period-4 schedule `A, A, B, B`, `learner_leads` recorded,
+trainer `asso-dqn-0.2.0`, reference evidence regenerated (learner leads
+300/600 hands per seed; seed-0 repeat identical, run `e0a634ea…fa7882`;
+final dev eval vs Classic +0.19/−0.98/−1.48, mean −0.76, std 0.86 — still no
+improvement claim); **N2** `Transition` stores detached read-only float32
+snapshots (caller-mutation regression); **N3** epsilon boundary documented
+as intervals (end at episode 401) and pinned by a test. Suite **873 passed /
+4 skipped**, ruff/mypy green. Status stays **WAITING_INDEPENDENT_REVIEW**
+for the human gate: ADR-0010 **Proposed** — human sign-off required before
+APPROVED and merge.
+
+Final gate P08 (2026-12-01): review **PASS** and **human sign-off**
+("Review PASS, ADR-0010 approvato") on the R1 implementation `2183551`
+(`asso-dqn-0.2.0`). **ADR-0010 Accepted**, P08 **APPROVED**; merge
+`p08-rl` → `main` follows this record.

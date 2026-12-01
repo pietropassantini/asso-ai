@@ -1,6 +1,6 @@
-"""Command line runner of the lab: ``python -m asso.lab`` (P07).
+"""Command line runner of the lab: ``python -m asso.lab`` (P07, P08).
 
-Three reproducible subcommands covering the supervised pipeline:
+Four reproducible subcommands covering the supervised and RL pipelines:
 
 - ``generate`` — build an imitation dataset from a baseline teacher and
   save it in the deterministic ``asso-dataset-0.3.0`` container;
@@ -8,7 +8,10 @@ Three reproducible subcommands covering the supervised pipeline:
   the optional PyTorch trainer, export a validated ``.asso`` package and
   write the training log (metrics, versions, digests, budget);
 - ``compare`` — development paired comparison of the exported model against
-  a baseline (descriptive only; P10 owns the official protocol).
+  a baseline (descriptive only; P10 owns the official protocol);
+- ``rl`` — DQN over candidate actions against a frozen baseline (P08):
+  trains, exports a validated ``.asso`` and writes the run log (curves,
+  development evaluations, timings, digests).
 
 Exit codes follow the ``asso`` CLI convention: 0 success, 1 runtime
 failure (lab errors, missing torch, invalid artifacts), 2 usage errors
@@ -31,9 +34,11 @@ from asso.sdk import AgentError
 
 from .compare import development_comparison
 from .dataset import DatasetConfig, ImitationDataset, generate_dataset
+from .dqn import DqnConfig, train_dqn
 from .errors import LabError
 from .export import export_package
 from .numpy_train import train_numpy
+from .rl_export import export_dqn_package
 from .train import TrainConfig
 
 TEACHERS = ("classic", "greedy", "random")
@@ -45,7 +50,7 @@ OPPONENTS = ("random", "greedy", "classic")
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m asso.lab",
-        description="ASSO lab: imitation datasets, supervised training and export (P07)",
+        description="ASSO lab: imitation datasets, supervised and RL training, export (P07-P08)",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -124,7 +129,95 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    rl = subparsers.add_parser(
+        "rl", help="train a DQN against a frozen baseline and export a .asso package"
+    )
+    rl.add_argument("--out-model", required=True, help="output .asso path")
+    rl.add_argument(
+        "--out-log", default=None, help="run log JSON path (default: <out-model>.rl.json)"
+    )
+    rl.add_argument("--name", default="dqn-mlp", help="model name in the .asso manifest")
+    rl.add_argument("--seed", type=int, default=0, help="training seed")
+    rl.add_argument("--episodes", type=int, default=600, help="training hands")
+    rl.add_argument("--deal-seed-base", type=int, default=10_000, help="first training deal seed")
+    rl.add_argument("--opponent", choices=OPPONENTS, default="classic", help="frozen opponent")
+    rl.add_argument("--opponent-seed", type=int, default=0)
+    rl.add_argument("--hidden", type=int, nargs="+", default=[64, 32])
+    rl.add_argument("--activation", choices=ACTIVATIONS, default="relu")
+    rl.add_argument("--lr", type=float, default=0.01, help="SGD learning rate")
+    rl.add_argument("--gamma", type=float, default=1.0, help="discount in (0, 1]")
+    rl.add_argument("--batch", type=int, default=64, help="transitions per update")
+    rl.add_argument("--buffer", type=int, default=8192, help="replay capacity")
+    rl.add_argument("--warmup", type=int, default=256, help="transitions before learning")
+    rl.add_argument("--updates", type=int, default=8, help="updates per episode")
+    rl.add_argument("--target-sync", type=int, default=50, help="updates between target syncs")
+    rl.add_argument("--eps-start", type=float, default=1.0)
+    rl.add_argument("--eps-end", type=float, default=0.05)
+    rl.add_argument("--eps-decay", type=int, default=400, help="episodes of linear decay")
+    rl.add_argument("--eval-every", type=int, default=100, help="episodes between evaluations")
+    rl.add_argument("--eval-seeds", type=int, default=32, help="number of evaluation deal seeds")
+    rl.add_argument("--eval-seed-base", type=int, default=500, help="first evaluation seed")
+    rl.add_argument("--eval-opponent", choices=OPPONENTS, default=None)
+    rl.add_argument("--time-budget", type=float, default=900.0, help="soft budget (s)")
+
     return parser
+
+
+def _cmd_rl(args: argparse.Namespace) -> dict[str, Any]:
+    if args.eval_seeds < 1:
+        raise LabError("--eval-seeds must be >= 1")
+    if args.eval_seed_base < 0:
+        raise LabError("--eval-seed-base must be >= 0")
+    config = DqnConfig(
+        seed=args.seed,
+        episodes=args.episodes,
+        deal_seed_base=args.deal_seed_base,
+        opponent=args.opponent,
+        opponent_seed=args.opponent_seed,
+        hidden=tuple(args.hidden),
+        activation=args.activation,
+        learning_rate=args.lr,
+        gamma=args.gamma,
+        batch_transitions=args.batch,
+        buffer_capacity=args.buffer,
+        warmup_transitions=args.warmup,
+        updates_per_episode=args.updates,
+        target_sync_updates=args.target_sync,
+        epsilon_start=args.eps_start,
+        epsilon_end=args.eps_end,
+        epsilon_decay_episodes=args.eps_decay,
+        eval_every=args.eval_every,
+        eval_seeds=tuple(range(args.eval_seed_base, args.eval_seed_base + args.eval_seeds)),
+        eval_opponent=args.eval_opponent,
+        time_budget_s=args.time_budget,
+    )
+    result = train_dqn(config)
+    data = export_dqn_package(result, name=args.name)
+    Path(args.out_model).write_bytes(data)
+    log_path = args.out_log or f"{args.out_model}.rl.json"
+    Path(log_path).write_text(
+        json.dumps({"digest": result.digest(), **result.to_dict()}, indent=2, sort_keys=True)
+        + "\n",
+        encoding="utf-8",
+    )
+    initial, final = result.initial_evaluation, result.final_evaluation
+    return {
+        "command": "rl",
+        "trainer_version": result.trainer_version,
+        "model_path": str(Path(args.out_model)),
+        "model_sha256": _sha256_file(Path(args.out_model)),
+        "log_path": str(Path(log_path)),
+        "episodes_run": result.episodes_run,
+        "updates": result.updates,
+        "initial_eval_mean_diff": None if initial is None else initial.mean_diff,
+        "final_eval_mean_diff": None if final is None else final.mean_diff,
+        "eval_opponent": config.effective_eval_opponent,
+        "stopped_early": result.stopped_early,
+        "weights_sha256": result.weights_sha256,
+        "run_sha256": result.digest(),
+        "elapsed_s": round(result.elapsed_s, 3),
+        "note": "development numbers only; no improvement is claimed (P10 owns the protocol)",
+    }
 
 
 def _cmd_generate(args: argparse.Namespace) -> dict[str, Any]:
@@ -269,6 +362,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             summary = _cmd_train(args)
         elif args.command == "compare":
             summary = _cmd_compare(args)
+        elif args.command == "rl":
+            summary = _cmd_rl(args)
         else:  # pragma: no cover - argparse enforces the choices
             parser.error(f"unknown command {args.command!r}")
     except (LabError, AssoRuntimeError, AgentError, OSError) as exc:

@@ -1,0 +1,721 @@
+{
+  "config": {
+    "activation": "relu",
+    "batch_transitions": 64,
+    "buffer_capacity": 8192,
+    "deal_seed_base": 10000,
+    "episodes": 600,
+    "epsilon_decay_episodes": 400,
+    "epsilon_end": 0.05,
+    "epsilon_start": 1.0,
+    "eval_every": 100,
+    "eval_opponent": "classic",
+    "eval_seeds": [
+      500,
+      501,
+      502,
+      503,
+      504,
+      505,
+      506,
+      507,
+      508,
+      509,
+      510,
+      511,
+      512,
+      513,
+      514,
+      515,
+      516,
+      517,
+      518,
+      519,
+      520,
+      521,
+      522,
+      523,
+      524,
+      525,
+      526,
+      527,
+      528,
+      529,
+      530,
+      531
+    ],
+    "gamma": 1.0,
+    "hidden": [
+      64,
+      32
+    ],
+    "huber_delta": 1.0,
+    "learning_rate": 0.01,
+    "opponent": "classic",
+    "opponent_seed": 0,
+    "seed": 0,
+    "target_sync_updates": 50,
+    "time_budget_s": 900.0,
+    "updates_per_episode": 8,
+    "warmup_transitions": 256
+  },
+  "note": "Descriptive development numbers only. No playing strength or improvement is claimed; the official statistical protocol (frozen budget, CIs, reserved seeds) is P10.",
+  "platform_strict_isolation": false,
+  "repeat": {
+    "elapsed_s": 76.21,
+    "identical_run_digest": true,
+    "identical_weights": true,
+    "run_sha256": "e0a634ea71f36e64728b01f8512c133e8a4611cba59f285c2e286abaa8fa7882",
+    "seed": 0,
+    "weights_sha256": "97f7f2611a03b34f7dbc1a512df7396621d208f1bc1e531f3c557781fea8bca7"
+  },
+  "runs": {
+    "0": {
+      "conformance": {
+        "decisions": 160,
+        "failures": [],
+        "hands": 4,
+        "passed": true
+      },
+      "development_comparisons": {
+        "classic": {
+          "digest": "37945a1cd0ba32f54d6dd32dc1b94a1d19c46cca3b7fd131ef02ce0f74689542",
+          "draws": 3,
+          "elapsed_s": 6.62,
+          "execution": {
+            "backend": "onnx",
+            "budget_sources": {
+              "decision_ms": "runtime",
+              "memory_mib": "runtime"
+            },
+            "certified": false,
+            "decision_ms": 100,
+            "isolation_mode": "diagnostic",
+            "limits_max_candidates": 4096,
+            "memory_mib": 512,
+            "worker_pid": 149220
+          },
+          "hands": 64,
+          "losses": 34,
+          "mean_diff": -0.890625,
+          "wins": 27
+        },
+        "greedy": {
+          "digest": "4f4d3f9cadab64ce38b2d81ede2e97f4d68bc13901ca9c8f824841e562d1dfbb",
+          "draws": 4,
+          "elapsed_s": 6.65,
+          "execution": {
+            "backend": "onnx",
+            "budget_sources": {
+              "decision_ms": "runtime",
+              "memory_mib": "runtime"
+            },
+            "certified": false,
+            "decision_ms": 100,
+            "isolation_mode": "diagnostic",
+            "limits_max_candidates": 4096,
+            "memory_mib": 512,
+            "worker_pid": 149432
+          },
+          "hands": 64,
+          "losses": 26,
+          "mean_diff": 0.625,
+          "wins": 34
+        },
+        "random": {
+          "digest": "d15886521b2483818ceea3448215f49d34793412d4643b8d92eec10961f537df",
+          "draws": 3,
+          "elapsed_s": 7.82,
+          "execution": {
+            "backend": "onnx",
+            "budget_sources": {
+              "decision_ms": "runtime",
+              "memory_mib": "runtime"
+            },
+            "certified": false,
+            "decision_ms": 100,
+            "isolation_mode": "diagnostic",
+            "limits_max_candidates": 4096,
+            "memory_mib": 512,
+            "worker_pid": 135888
+          },
+          "hands": 64,
+          "losses": 2,
+          "mean_diff": 5.078125,
+          "wins": 59
+        }
+      },
+      "elapsed_s": 120.06,
+      "environment": {
+        "byteorder": "little",
+        "implementation": "CPython",
+        "machine": "AMD64",
+        "mkl_num_threads": "unset",
+        "numpy": "2.5.5",
+        "omp_num_threads": "unset",
+        "openblas_num_threads": "unset",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "python": "3.14.0",
+        "torch": "2.15.0+cpu"
+      },
+      "episodes_run": 600,
+      "evaluations": [
+        {
+          "comparison_sha256": "6c226b8e32e235f511c02730dabe56e983dabf785dc7fbb71a29eeb72ff5b645",
+          "draws": 0,
+          "episode": 0,
+          "hands_played": 64,
+          "losses": 64,
+          "mean_diff": -6.609375,
+          "opponent": "classic",
+          "wins": 0
+        },
+        {
+          "comparison_sha256": "74ad92a461c37e12c035e7241fa10c3c5417668bf83d623ee46418c01790952b",
+          "draws": 0,
+          "episode": 100,
+          "hands_played": 64,
+          "losses": 64,
+          "mean_diff": -7.8125,
+          "opponent": "classic",
+          "wins": 0
+        },
+        {
+          "comparison_sha256": "3e397c42ac463769615cd04d841ea6d46b2f0971e816d06f744efa96a3885381",
+          "draws": 2,
+          "episode": 200,
+          "hands_played": 64,
+          "losses": 49,
+          "mean_diff": -3.234375,
+          "opponent": "classic",
+          "wins": 13
+        },
+        {
+          "comparison_sha256": "b8a39e2c1b329b28f29b3a19c8d0c1a4b27d491b62a510e618516e0535333a8a",
+          "draws": 2,
+          "episode": 300,
+          "hands_played": 64,
+          "losses": 41,
+          "mean_diff": -2.046875,
+          "opponent": "classic",
+          "wins": 21
+        },
+        {
+          "comparison_sha256": "668dfb0d66f3e1350ffdf5e63755cf8d15da17b0a530dd7aa45925ca0803842c",
+          "draws": 2,
+          "episode": 400,
+          "hands_played": 64,
+          "losses": 40,
+          "mean_diff": -1.65625,
+          "opponent": "classic",
+          "wins": 22
+        },
+        {
+          "comparison_sha256": "55c15c9b8bae5ab33e253262cabc0580cf20ad4b3806f71c220f05e4647b3a42",
+          "draws": 4,
+          "episode": 500,
+          "hands_played": 64,
+          "losses": 29,
+          "mean_diff": -0.078125,
+          "opponent": "classic",
+          "wins": 31
+        },
+        {
+          "comparison_sha256": "51a1a42c75ab3dc445f44e17b51364112ff9c17555ba83a76d5be9ed6f9de728",
+          "draws": 5,
+          "episode": 600,
+          "hands_played": 64,
+          "losses": 32,
+          "mean_diff": 0.1875,
+          "opponent": "classic",
+          "wins": 27
+        }
+      ],
+      "mean_loss_last_100": 0.4027829269857356,
+      "mean_reward_last_100": -1.43,
+      "package_file": "dqn-classic-seed0.asso",
+      "package_sha256": "6c2fd47a26df62eaaac5edf5f1d2112e3e745e5a77fef44b71dce53ea8520543",
+      "run_sha256": "e0a634ea71f36e64728b01f8512c133e8a4611cba59f285c2e286abaa8fa7882",
+      "stopped_early": false,
+      "target_syncs": 94,
+      "timings": {
+        "eval_s": 50.76,
+        "play_s": 58.02,
+        "update_s": 11.21
+      },
+      "transitions_added": 12000,
+      "updates": 4704,
+      "validation": {
+        "certified": false,
+        "errors": [],
+        "parity": {
+          "argmax_agreement": 1.0,
+          "atol": 1e-05,
+          "max_abs_diff": 9.5367431640625e-07,
+          "observations": 80,
+          "rows": 449,
+          "rtol": 0.0001,
+          "within_tolerance": true,
+          "worst_excess": -5.056273400783539e-05
+        },
+        "play": {
+          "decision_ms": 100,
+          "final_digest": "02be524738221a873e7ba2e73dbdc35455c823c33f159d7636969c16eb284b89",
+          "isolated_pid": 145432,
+          "moves": 40
+        },
+        "strict_mode": {
+          "certified": false,
+          "errors": [
+            "IsolationUnavailable: IsolationUnavailable: strict isolation unavailable on win32: missing ['native_network_denied']"
+          ],
+          "valid": false
+        },
+        "valid": true
+      },
+      "weights_sha256": "97f7f2611a03b34f7dbc1a512df7396621d208f1bc1e531f3c557781fea8bca7"
+    },
+    "1": {
+      "conformance": {
+        "decisions": 160,
+        "failures": [],
+        "hands": 4,
+        "passed": true
+      },
+      "development_comparisons": {
+        "classic": {
+          "digest": "def5350fe47814a9415b742a3b5ff18b909e2bd48630fce8de4093f8c4103ac3",
+          "draws": 6,
+          "elapsed_s": 7.36,
+          "execution": {
+            "backend": "onnx",
+            "budget_sources": {
+              "decision_ms": "runtime",
+              "memory_mib": "runtime"
+            },
+            "certified": false,
+            "decision_ms": 100,
+            "isolation_mode": "diagnostic",
+            "limits_max_candidates": 4096,
+            "memory_mib": 512,
+            "worker_pid": 137952
+          },
+          "hands": 64,
+          "losses": 29,
+          "mean_diff": 0.0,
+          "wins": 29
+        },
+        "greedy": {
+          "digest": "e772c09a49e7c60feaebaacfc2417545c59e99ddda6ac64cdc91eeed31acce50",
+          "draws": 5,
+          "elapsed_s": 7.35,
+          "execution": {
+            "backend": "onnx",
+            "budget_sources": {
+              "decision_ms": "runtime",
+              "memory_mib": "runtime"
+            },
+            "certified": false,
+            "decision_ms": 100,
+            "isolation_mode": "diagnostic",
+            "limits_max_candidates": 4096,
+            "memory_mib": 512,
+            "worker_pid": 147768
+          },
+          "hands": 64,
+          "losses": 31,
+          "mean_diff": -0.6875,
+          "wins": 28
+        },
+        "random": {
+          "digest": "3b916bcb41fb6c92828c15ab9d3dc9a09b7ad9f8d4a51c9397196149b1c5739e",
+          "draws": 3,
+          "elapsed_s": 7.41,
+          "execution": {
+            "backend": "onnx",
+            "budget_sources": {
+              "decision_ms": "runtime",
+              "memory_mib": "runtime"
+            },
+            "certified": false,
+            "decision_ms": 100,
+            "isolation_mode": "diagnostic",
+            "limits_max_candidates": 4096,
+            "memory_mib": 512,
+            "worker_pid": 149488
+          },
+          "hands": 64,
+          "losses": 2,
+          "mean_diff": 4.734375,
+          "wins": 59
+        }
+      },
+      "elapsed_s": 85.19,
+      "environment": {
+        "byteorder": "little",
+        "implementation": "CPython",
+        "machine": "AMD64",
+        "mkl_num_threads": "unset",
+        "numpy": "2.5.5",
+        "omp_num_threads": "unset",
+        "openblas_num_threads": "unset",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "python": "3.14.0",
+        "torch": "2.15.0+cpu"
+      },
+      "episodes_run": 600,
+      "evaluations": [
+        {
+          "comparison_sha256": "bf8c244c958665e4e40ec3141782ca43d6d7dfa9efd610baf92231cf7c0d2882",
+          "draws": 0,
+          "episode": 0,
+          "hands_played": 64,
+          "losses": 64,
+          "mean_diff": -6.015625,
+          "opponent": "classic",
+          "wins": 0
+        },
+        {
+          "comparison_sha256": "089e9ed33900fd3d404e04a232ecfe47e38a7fc4bf968daa943a3ee6354bf871",
+          "draws": 2,
+          "episode": 100,
+          "hands_played": 64,
+          "losses": 53,
+          "mean_diff": -4.53125,
+          "opponent": "classic",
+          "wins": 9
+        },
+        {
+          "comparison_sha256": "f6361faf7808f1f98542eae395bf548abee591b3d18a83b5ff37fb57ff700a96",
+          "draws": 2,
+          "episode": 200,
+          "hands_played": 64,
+          "losses": 36,
+          "mean_diff": -1.5625,
+          "opponent": "classic",
+          "wins": 26
+        },
+        {
+          "comparison_sha256": "bc71dae2e5b134b9e0aa6130190cf7040a87ea890080e5a57bfabb8c5bf5d006",
+          "draws": 1,
+          "episode": 300,
+          "hands_played": 64,
+          "losses": 37,
+          "mean_diff": -1.15625,
+          "opponent": "classic",
+          "wins": 26
+        },
+        {
+          "comparison_sha256": "f4ec24b987fe84fb181fae54cdcaa7039cae445ef1f09c361773b0ea6a8bc402",
+          "draws": 4,
+          "episode": 400,
+          "hands_played": 64,
+          "losses": 33,
+          "mean_diff": -0.734375,
+          "opponent": "classic",
+          "wins": 27
+        },
+        {
+          "comparison_sha256": "b6f245abf8d08fe43a6478b43ca0c6fd8b41c96e7af671516f7b27707669d45f",
+          "draws": 2,
+          "episode": 500,
+          "hands_played": 64,
+          "losses": 35,
+          "mean_diff": -0.546875,
+          "opponent": "classic",
+          "wins": 27
+        },
+        {
+          "comparison_sha256": "121c22f388c1b7a2c303d13430da46ff6838958b2e23e2b5f33c84d20ae0c511",
+          "draws": 5,
+          "episode": 600,
+          "hands_played": 64,
+          "losses": 33,
+          "mean_diff": -0.984375,
+          "opponent": "classic",
+          "wins": 26
+        }
+      ],
+      "mean_loss_last_100": 0.41590821523055593,
+      "mean_reward_last_100": -0.8,
+      "package_file": "dqn-classic-seed1.asso",
+      "package_sha256": "26d29cc1d82b5bd1bbaaaa90092e97a9b8b9a75806750c6a34ac0f990a16d654",
+      "run_sha256": "a6b36ed189a9bcae07cc3d76be8baca7fd6ed92f3938fd8e2fe5a77b5b1213de",
+      "stopped_early": false,
+      "target_syncs": 94,
+      "timings": {
+        "eval_s": 32.85,
+        "play_s": 43.92,
+        "update_s": 8.41
+      },
+      "transitions_added": 12000,
+      "updates": 4704,
+      "validation": {
+        "certified": false,
+        "errors": [],
+        "parity": {
+          "argmax_agreement": 1.0,
+          "atol": 1e-05,
+          "max_abs_diff": 9.5367431640625e-07,
+          "observations": 80,
+          "rows": 449,
+          "rtol": 0.0001,
+          "within_tolerance": true,
+          "worst_excess": -8.975047826766968e-05
+        },
+        "play": {
+          "decision_ms": 100,
+          "final_digest": "7da25cbde60901ab0e9a464401ced7486c237946dcaa5c325e4fe75db4fed977",
+          "isolated_pid": 137160,
+          "moves": 40
+        },
+        "strict_mode": {
+          "certified": false,
+          "errors": [
+            "IsolationUnavailable: IsolationUnavailable: strict isolation unavailable on win32: missing ['native_network_denied']"
+          ],
+          "valid": false
+        },
+        "valid": true
+      },
+      "weights_sha256": "adbd8893d80f0119376fe20822cf98ee9f11c66d1d82aa2c3ff7345fb547a6bf"
+    },
+    "2": {
+      "conformance": {
+        "decisions": 160,
+        "failures": [],
+        "hands": 4,
+        "passed": true
+      },
+      "development_comparisons": {
+        "classic": {
+          "digest": "ed87ee043c2d0eaebc7c84a841e655081997c0bc25c4cb91ce438eac404cf3ca",
+          "draws": 2,
+          "elapsed_s": 6.35,
+          "execution": {
+            "backend": "onnx",
+            "budget_sources": {
+              "decision_ms": "runtime",
+              "memory_mib": "runtime"
+            },
+            "certified": false,
+            "decision_ms": 100,
+            "isolation_mode": "diagnostic",
+            "limits_max_candidates": 4096,
+            "memory_mib": 512,
+            "worker_pid": 148012
+          },
+          "hands": 64,
+          "losses": 33,
+          "mean_diff": -0.796875,
+          "wins": 29
+        },
+        "greedy": {
+          "digest": "47e02e301b7e44f5c28537406521139dce96234452ceea545e35fb651571e44e",
+          "draws": 6,
+          "elapsed_s": 5.36,
+          "execution": {
+            "backend": "onnx",
+            "budget_sources": {
+              "decision_ms": "runtime",
+              "memory_mib": "runtime"
+            },
+            "certified": false,
+            "decision_ms": 100,
+            "isolation_mode": "diagnostic",
+            "limits_max_candidates": 4096,
+            "memory_mib": 512,
+            "worker_pid": 138332
+          },
+          "hands": 64,
+          "losses": 35,
+          "mean_diff": -0.890625,
+          "wins": 23
+        },
+        "random": {
+          "digest": "d9c7cc057f15026b0cfda0dec30024884854d170e396973652706e51e900ec90",
+          "draws": 2,
+          "elapsed_s": 6.09,
+          "execution": {
+            "backend": "onnx",
+            "budget_sources": {
+              "decision_ms": "runtime",
+              "memory_mib": "runtime"
+            },
+            "certified": false,
+            "decision_ms": 100,
+            "isolation_mode": "diagnostic",
+            "limits_max_candidates": 4096,
+            "memory_mib": 512,
+            "worker_pid": 139800
+          },
+          "hands": 64,
+          "losses": 6,
+          "mean_diff": 4.609375,
+          "wins": 56
+        }
+      },
+      "elapsed_s": 73.14,
+      "environment": {
+        "byteorder": "little",
+        "implementation": "CPython",
+        "machine": "AMD64",
+        "mkl_num_threads": "unset",
+        "numpy": "2.5.5",
+        "omp_num_threads": "unset",
+        "openblas_num_threads": "unset",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "python": "3.14.0",
+        "torch": "2.15.0+cpu"
+      },
+      "episodes_run": 600,
+      "evaluations": [
+        {
+          "comparison_sha256": "f711cbd725978a80f296d94a949bb15f5321bcfae2b23f3e9376e25120f6c024",
+          "draws": 0,
+          "episode": 0,
+          "hands_played": 64,
+          "losses": 64,
+          "mean_diff": -7.828125,
+          "opponent": "classic",
+          "wins": 0
+        },
+        {
+          "comparison_sha256": "d8a005c026f876bb641c6f162d17b5cc40301993d847f8fa21ef0f52c394a867",
+          "draws": 1,
+          "episode": 100,
+          "hands_played": 64,
+          "losses": 63,
+          "mean_diff": -7.328125,
+          "opponent": "classic",
+          "wins": 0
+        },
+        {
+          "comparison_sha256": "8dd5223d379b7756d941b4f8c8b83930eca88546bbf40dd5ae9d8458dd3520b2",
+          "draws": 2,
+          "episode": 200,
+          "hands_played": 64,
+          "losses": 52,
+          "mean_diff": -4.359375,
+          "opponent": "classic",
+          "wins": 10
+        },
+        {
+          "comparison_sha256": "111135eaa20efffac8848cce28d93c0279ad52ae572f95763fec8df8fd64f678",
+          "draws": 4,
+          "episode": 300,
+          "hands_played": 64,
+          "losses": 45,
+          "mean_diff": -3.34375,
+          "opponent": "classic",
+          "wins": 15
+        },
+        {
+          "comparison_sha256": "af9dc77cf03e0d1f06eea69e0534da8bf9827ed555303665c76e0cf5d7763104",
+          "draws": 2,
+          "episode": 400,
+          "hands_played": 64,
+          "losses": 34,
+          "mean_diff": -1.609375,
+          "opponent": "classic",
+          "wins": 28
+        },
+        {
+          "comparison_sha256": "e2a533c291c3ea1c3e6914e5c692d53637c9301da4d2dac304b18a86ce0733cd",
+          "draws": 3,
+          "episode": 500,
+          "hands_played": 64,
+          "losses": 38,
+          "mean_diff": -1.484375,
+          "opponent": "classic",
+          "wins": 23
+        },
+        {
+          "comparison_sha256": "a1b1367bc6c1b0533a142c69c36519853bde39c7b4f376fbd2feb0638bb02378",
+          "draws": 6,
+          "episode": 600,
+          "hands_played": 64,
+          "losses": 33,
+          "mean_diff": -1.484375,
+          "opponent": "classic",
+          "wins": 25
+        }
+      ],
+      "mean_loss_last_100": 0.3982108374952285,
+      "mean_reward_last_100": -1.73,
+      "package_file": "dqn-classic-seed2.asso",
+      "package_sha256": "430d0e81df8b412c30bb601dcfa8deed4820a0390d84abd40213e716ed8b25b6",
+      "run_sha256": "de682db7a69c31817cef4f2a73f87e5f0a520bca223b310ade1871d009dc6a87",
+      "stopped_early": false,
+      "target_syncs": 94,
+      "timings": {
+        "eval_s": 28.33,
+        "play_s": 37.42,
+        "update_s": 7.37
+      },
+      "transitions_added": 12000,
+      "updates": 4704,
+      "validation": {
+        "certified": false,
+        "errors": [],
+        "parity": {
+          "argmax_agreement": 1.0,
+          "atol": 1e-05,
+          "max_abs_diff": 4.76837158203125e-07,
+          "observations": 80,
+          "rows": 449,
+          "rtol": 0.0001,
+          "within_tolerance": true,
+          "worst_excess": -5.395703971385956e-05
+        },
+        "play": {
+          "decision_ms": 100,
+          "final_digest": "c1be38a65c572098d0912022c0811d6a3db1f1d14ce0188fbcbaa23150a0fd7e",
+          "isolated_pid": 144892,
+          "moves": 40
+        },
+        "strict_mode": {
+          "certified": false,
+          "errors": [
+            "IsolationUnavailable: IsolationUnavailable: strict isolation unavailable on win32: missing ['native_network_denied']"
+          ],
+          "valid": false
+        },
+        "valid": true
+      },
+      "weights_sha256": "3751ecad289f6200e51c3d04471e6f4b3f0e9df43d11eba0da90bc9e6e52d69c"
+    }
+  },
+  "seed_summary": {
+    "final_max": 0.1875,
+    "final_mean": -0.7604166666666666,
+    "final_mean_diffs": [
+      0.1875,
+      -0.984375,
+      -1.484375
+    ],
+    "final_min": -1.484375,
+    "final_std": 0.8581430563771598,
+    "initial_mean_diffs": [
+      -6.609375,
+      -6.015625,
+      -7.828125
+    ],
+    "note": "Development evaluation spread across training seeds; descriptive only, no improvement is claimed (official protocol: P10).",
+    "seeds": [
+      0,
+      1,
+      2
+    ]
+  },
+  "vs_supervised_p07": {
+    "digest": "484ecb7f0daf22eead9eacf9ed6b65b324c082c92d9e6c5d24c820e9834b9e93",
+    "draws": 2,
+    "execution": "trusted in-process (both packages built by this repository)",
+    "hands": 64,
+    "losses": 34,
+    "mean_diff": -1.046875,
+    "supervised_sha256": "5ef594c2ef41aa040ba3db5c2e7b077a63544ea008cdf7e091e49be4b4161744",
+    "wins": 28
+  }
+}

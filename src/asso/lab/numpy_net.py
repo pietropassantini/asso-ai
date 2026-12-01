@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import itertools
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Final, Literal
 
 import numpy as np
@@ -267,6 +267,31 @@ class NumPyMlp:
         d_scores /= np.float32(n_decisions)
         grads = self._backward(activations, pre, d_scores.reshape(-1, 1))
         return loss, grads
+
+    def loss_and_grad_from_scores(
+        self,
+        rows: Array,
+        score_loss: Callable[[Array], tuple[float, Array]],
+    ) -> tuple[float, tuple[Layer, ...]]:
+        """Generic backprop: forward `rows`, let `score_loss` judge the scores.
+
+        ``score_loss(scores [N]) -> (loss, d_loss/d_scores [N])``; the result
+        is ``(loss, per-layer gradients)``. This is the same explicit backward
+        pass as :meth:`loss_and_grad`, exposed for objectives that are not the
+        imitation cross-entropy (P08: the DQN temporal-difference loss).
+        """
+        scores, activations, pre = self._forward(rows)
+        loss, d_scores = score_loss(scores)
+        if not math.isfinite(loss):
+            raise TrainingError("non-finite loss: reduce the learning rate")
+        d = np.ascontiguousarray(np.asarray(d_scores), dtype=np.float32).reshape(-1)
+        if d.shape != scores.shape:
+            raise TrainingError(
+                f"score gradient must have shape {scores.shape}, got {np.asarray(d_scores).shape}"
+            )
+        if not np.all(np.isfinite(d)):
+            raise TrainingError("non-finite score gradient")
+        return loss, self._backward(activations, pre, d.reshape(-1, 1))
 
     def _backward(
         self, activations: list[Array], pre: list[Array], d_out: Array
