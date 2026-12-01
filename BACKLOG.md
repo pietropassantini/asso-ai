@@ -16,7 +16,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | DONE |
 | P08 | Reinforcement learning | CP08 | 07 | DONE |
 | P09 | Self-play e cooperazione | CP09 | 08 | DONE |
-| P10 | Bench ufficiale | CP10 | 04, 05, 09 | TODO |
+| P10 | Bench ufficiale | CP10 | 04, 05, 09 | APPROVED |
 | P11 | Arena backend | CP11 | 10 | TODO |
 | P12 | Arena UI | CP12 | 11 | TODO |
 | P13 | Infrastruttura e laboratori | CP13 | 07, 11 | TODO |
@@ -489,3 +489,75 @@ Dependency inventory); this is also the first CI run over the R1 code. P09
 **APPROVED/DONE**; ADR-0011 **Accepted**. Note: the remote branch
 `p09-selfplay` was not updated and stays at the review commit `55b265f`;
 `main` is the published record.
+
+Note P10 (2026-12-01): official bench implemented on branch `p10-bench`
+(from `main` @ `22823bd`): package `asso.bench` with the frozen protocol
+`asso-bench-protocol-0.1.0` (digest `4d5e477b…4019157`, PRD §5 choices and
+budgets), public development seeds and keyed reserved holdout seeds,
+schedule `asso-bench-schedule-0.1.0` (8 plays per distribution: 4
+seat/dealer rotations × team swap; clone round robin and balanced mixed
+tables), entrants frozen by hash, technical forfeits with audit, block
+bootstrap CIs, sign-flip permutation test, Holm, sizing, separate
+clone/mixed Elo (draw 0.5), report `asso-bench-report-0.1.0` with results
+digest, recomputation and replay, frozen plans and a hash-chained holdout
+ledger (one run per plan, one shot per model per holdout key), CLI
+`python -m asso.bench`. CP10 evidence in `reports/P10-bench.md`: pilot on
+1000 development distributions (Classic/Greedy/Random, 24 000 plays, sizing
+up to 1717 distributions at 0.25 points/hand), mixed dev run (384 plays,
+all replayed), holdout demo with a throwaway key (re-run and re-test
+refused, 256 plays replayed with the key). ADR-0012 **Proposed**: needs
+independent review PASS and human sign-off (contract and the 0.25
+threshold). Status **WAITING_INDEPENDENT_REVIEW**; no self-approval, no
+merge.
+
+Independent review P10 2026-12-01 (`docs/review/P10-bench.md`, commit
+`e9a207d`, reviewed HEAD `4793f1c`): **FAIL**. Blocking: **B1** overlapping
+preregistered plans could both run on holdout; **B2** certification without
+registration evidence and contradictory claims accepted by verification;
+**B3** holdout key file created non-exclusively with umask-inherited mode.
+CI run `46713077327` failed at Gitleaks (two false positives on the public
+key commitment). Observations: sizing reference provenance, dating the
+protocol freeze.
+
+R1 P10 (2026-12-01): **B1** `run_holdout` claims the plan in the ledger
+before the first play, re-checking overlap with every plan already claimed
+under the same holdout commitment, under an exclusive lock file with a
+reload from disk (separate ledger instances serialized; aborted runs stay
+consumed); **B2** report `asso-bench-report-0.2.0`: registration record from
+the ledger claim (validated against the run), certification as a digested
+claim checked for consistency, `verify_report(..., ledger=)` with distinct
+numerical / replay / registration / certified outcomes; **B3** key created
+with `O_EXCL` and mode 0600 (+ fchmod), permissive key files refused on
+POSIX; Gitleaks: field renamed `holdout_commitment`, two exact fingerprints
+of `134e3bc` in `.gitleaksignore`; plan sizing reference hex-checked and
+taken by the CLI only from a verified pilot; ADR-0012 freeze-tag procedure.
+Evidence regenerated (pilot statistics identical to R0). Suite **1050
+passed / 9 skipped**, ruff/mypy green. Status **WAITING_INDEPENDENT_REVIEW**
+(re-review of B1–B3 and human sign-off of ADR-0012 pending); no merge.
+
+Recheck P10 2026-12-01 (`docs/review/P10-bench.md`, commit `72a7d7f`,
+reviewed `37df9c9`): **FAIL**. Closed: R1 (ledger claims, verified with
+concurrent Linux processes) and R3 (key mode 0600 under umask 000). Open:
+R2 residual (a registered run with all plays forfeited verified as
+`certified=true` with 0 plays replayed); CI secret scan stopped on a missing
+gitleaks-action license (run `46727518181`).
+
+R2 P10 (2026-12-01): certification now requires full replay coverage
+(`plays_replayed == plays`). Forfeited plays keep their forfeit score but are
+reported as `forfeits_not_replayed`, with replay `partially replayed`, and a
+report with any forfeit is never certified (ADR-0012 "Forfeits and
+certification"). Regression tests cover the all-forfeit and partial-forfeit
+cases on a registered run with certified entrants, plus a fully replayed
+certified run. CI secret scan now uses the open-source gitleaks CLI 8.30.1
+(pinned, SHA-256 verified, full history). Trailing blank line removed from
+this file. Status **WAITING_INDEPENDENT_REVIEW**; no merge.
+
+Final gate P10 (2026-12-01): independent recheck **PASS** on R2 `63ad838`
+(review record `40962b1`; forfeit certification probes 0/1/8 forfeits →
+certified true/false/false; CI run `46731883180` green: Quality 3.12/3.14,
+Gitleaks CLI 8.30.1 checksum OK, 129 commits, no leaks; dependency
+inventory) and **human sign-off** ("Review PASS e ADR0012 approvata").
+**ADR-0012 Accepted**, P10 **APPROVED**; protocol freeze tag
+`asso-bench-protocol-0.1.0` on `63ad838`. Non-blocking follow-up: count
+`forfeits_not_replayed` from the recorded plays when replay is skipped.
+Merge `p10-bench` → `main` follows this record.

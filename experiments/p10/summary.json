@@ -1,0 +1,439 @@
+{
+ "holdout_demo": {
+  "certification": {
+   "all_entrants_certified": false,
+   "claimed": false,
+   "holdout_namespace": true,
+   "note": "a claim: certified only when verify_report confirms the registration against the holdout ledger and replays every play with the key",
+   "official_protocol": true,
+   "registration_claimed": true
+  },
+  "file": "holdout-demo.json",
+  "forfeits": 0,
+  "latency": {
+   "asso-zero-memory-s0": {
+    "decisions": 5120,
+    "max_ms": 12.785500031895936,
+    "p50_ms": 0.7399999885819852,
+    "p95_ms": 1.4412999735213816
+   },
+   "classic": {
+    "decisions": 5120,
+    "max_ms": 19.556299957912415,
+    "p50_ms": 0.0344999716617167,
+    "p95_ms": 0.0860999571159482
+   }
+  },
+  "leaderboard": [
+   {
+    "entrant": "classic",
+    "mean_diff_ci": null,
+    "mean_diff_per_hand": 1.671875,
+    "rank": 1,
+    "rating": 1540.2721864418713,
+    "rating_ci": [
+     1499.6518275572914,
+     1594.8618371139182
+    ]
+   },
+   {
+    "entrant": "asso-zero-memory-s0",
+    "mean_diff_ci": null,
+    "mean_diff_per_hand": -1.671875,
+    "rank": 2,
+    "rating": 1459.7278135581287,
+    "rating_ci": [
+     1405.1381628860818,
+     1500.3481724427086
+    ]
+   }
+  ],
+  "pairs": [
+   {
+    "block_summary": {
+     "blocks": 32,
+     "ci": [
+      0.6875,
+      2.734375
+     ],
+     "ci_level": 0.95,
+     "mean": 1.671875,
+     "sd": 3.094243810378315,
+     "se": 0.5469901952407521
+    },
+    "draws": 12,
+    "first": "classic",
+    "hands": 256,
+    "losses": 84,
+    "mean_diff_per_hand": 1.671875,
+    "p_holm": 0.004,
+    "p_value": 0.004,
+    "permutation": "monte_carlo",
+    "required_distributions": 1203,
+    "second": "asso-zero-memory-s0",
+    "verdict": "difference detected: classic ahead",
+    "wins": 160
+   }
+  ],
+  "verify": {
+   "certification_claim": false,
+   "certified": false,
+   "forfeits_not_replayed": 0,
+   "numerical": "recomputed",
+   "ok": true,
+   "plays": 256,
+   "plays_replayed": 0,
+   "registration": "not verified: no holdout ledger supplied",
+   "replay": "not replayed: holdout key not supplied",
+   "replay_coverage": "0/256",
+   "results_digest": "609f29f00722b70d471bfa5fcd9c9b5edc9721b2d33cd35e8b40503fdf5823a0",
+   "schedule": "preregistered"
+  }
+ },
+ "mixed": {
+  "certification": {
+   "all_entrants_certified": false,
+   "claimed": false,
+   "holdout_namespace": false,
+   "note": "a claim: certified only when verify_report confirms the registration against the holdout ledger and replays every play with the key",
+   "official_protocol": true,
+   "registration_claimed": false
+  },
+  "entrants": {
+   "asso-zero-memory-s0": {
+    "block_summary": {
+     "blocks": 48,
+     "ci": [
+      -0.3880208333333333,
+      1.6276041666666667
+     ],
+     "ci_level": 0.95,
+     "mean": 0.6041666666666666,
+     "sd": 3.6168133283986705,
+     "se": 0.5220420371898997
+    },
+    "draws": 20,
+    "forfeits_caused": 0,
+    "hands": 384,
+    "losses": 161,
+    "mean_team_points": 4.786458333333333,
+    "wins": 203
+   },
+   "classic": {
+    "block_summary": {
+     "blocks": 48,
+     "ci": [
+      0.7890625,
+      2.6145833333333335
+     ],
+     "ci_level": 0.95,
+     "mean": 1.7604166666666667,
+     "sd": 3.2076654918805696,
+     "se": 0.4629866338018801
+    },
+    "draws": 20,
+    "forfeits_caused": 0,
+    "hands": 384,
+    "losses": 121,
+    "mean_team_points": 5.364583333333333,
+    "wins": 243
+   },
+   "greedy": {
+    "block_summary": {
+     "blocks": 48,
+     "ci": [
+      -0.1796875,
+      1.8463541666666667
+     ],
+     "ci_level": 0.95,
+     "mean": 0.8333333333333334,
+     "sd": 3.570000347656776,
+     "se": 0.5152851654316744
+    },
+    "draws": 20,
+    "forfeits_caused": 0,
+    "hands": 384,
+    "losses": 158,
+    "mean_team_points": 4.901041666666667,
+    "wins": 206
+   },
+   "random": {
+    "block_summary": {
+     "blocks": 48,
+     "ci": [
+      -3.6692708333333335,
+      -2.6953125
+     ],
+     "ci_level": 0.95,
+     "mean": -3.1979166666666665,
+     "sd": 1.7348955555457746,
+     "se": 0.2504106040025596
+    },
+    "draws": 20,
+    "forfeits_caused": 0,
+    "hands": 384,
+    "losses": 288,
+    "mean_team_points": 2.8854166666666665,
+    "wins": 76
+   }
+  },
+  "file": "mixed-dev-48.json",
+  "forfeits": 0,
+  "latency": {
+   "asso-zero-memory-s0": {
+    "decisions": 3840,
+    "max_ms": 27.486099977977574,
+    "p50_ms": 1.267499988898635,
+    "p95_ms": 2.587699971627444
+   },
+   "classic": {
+    "decisions": 3840,
+    "max_ms": 5.531099974177778,
+    "p50_ms": 0.056800025049597025,
+    "p95_ms": 0.14670001110062003
+   },
+   "greedy": {
+    "decisions": 3840,
+    "max_ms": 3.6417999654076993,
+    "p50_ms": 0.05169998621568084,
+    "p95_ms": 0.13399997260421515
+   },
+   "random": {
+    "decisions": 3840,
+    "max_ms": 4.323099972680211,
+    "p50_ms": 0.018900027498602867,
+    "p95_ms": 0.032599957194179296
+   }
+  },
+  "leaderboard": [
+   {
+    "entrant": "classic",
+    "mean_diff_ci": [
+     0.7890625,
+     2.6145833333333335
+    ],
+    "mean_diff_per_hand": 1.7604166666666667,
+    "rank": 1,
+    "rating": 1634.5702754688546,
+    "rating_ci": [
+     1581.3603320823438,
+     1693.9841064540144
+    ]
+   },
+   {
+    "entrant": "asso-zero-memory-s0",
+    "mean_diff_ci": [
+     -0.3880208333333333,
+     1.6276041666666667
+    ],
+    "mean_diff_per_hand": 0.6041666666666666,
+    "rank": 2,
+    "rating": 1552.407990892873,
+    "rating_ci": [
+     1481.2432558526289,
+     1611.4093818259653
+    ]
+   },
+   {
+    "entrant": "greedy",
+    "mean_diff_ci": [
+     -0.1796875,
+     1.8463541666666667
+    ],
+    "mean_diff_per_hand": 0.8333333333333334,
+    "rank": 3,
+    "rating": 1552.407990892873,
+    "rating_ci": [
+     1491.475112901292,
+     1604.7924710664936
+    ]
+   },
+   {
+    "entrant": "random",
+    "mean_diff_ci": [
+     -3.6692708333333335,
+     -2.6953125
+    ],
+    "mean_diff_per_hand": -3.1979166666666665,
+    "rank": 4,
+    "rating": 1260.6137427453996,
+    "rating_ci": [
+     1232.755205848503,
+     1311.771413608379
+    ]
+   }
+  ],
+  "verify": {
+   "certification_claim": false,
+   "certified": false,
+   "forfeits_not_replayed": 0,
+   "numerical": "recomputed",
+   "ok": true,
+   "plays": 384,
+   "plays_replayed": 384,
+   "registration": "none: no registration claimed",
+   "replay": "replayed",
+   "replay_coverage": "full",
+   "results_digest": "007019ca75849fc0ff16abffa4f17e48fa5a4cd0384351e93affd3842aa3823f",
+   "schedule": "preregistered"
+  }
+ },
+ "pilot": {
+  "certification": {
+   "all_entrants_certified": true,
+   "claimed": false,
+   "holdout_namespace": false,
+   "note": "a claim: certified only when verify_report confirms the registration against the holdout ledger and replays every play with the key",
+   "official_protocol": true,
+   "registration_claimed": false
+  },
+  "file": "pilot-dev-1000.json.gz",
+  "forfeits": 0,
+  "latency": {
+   "classic": {
+    "decisions": 320000,
+    "max_ms": 105.09309999179095,
+    "p50_ms": 0.042000028770416975,
+    "p95_ms": 0.12099999003112316
+   },
+   "greedy": {
+    "decisions": 320000,
+    "max_ms": 37.83839999232441,
+    "p50_ms": 0.03920000744983554,
+    "p95_ms": 0.10750000365078449
+   },
+   "random": {
+    "decisions": 320000,
+    "max_ms": 22.423800022806972,
+    "p50_ms": 0.01290004001930356,
+    "p95_ms": 0.025900022592395544
+   }
+  },
+  "leaderboard": [
+   {
+    "entrant": "classic",
+    "mean_diff_ci": null,
+    "mean_diff_per_hand": 3.4504375,
+    "rank": 1,
+    "rating": 1861.881991949506,
+    "rating_ci": [
+     1797.2144355787682,
+     1892.4904672751334
+    ]
+   },
+   {
+    "entrant": "greedy",
+    "mean_diff_ci": null,
+    "mean_diff_per_hand": 2.2605,
+    "rank": 2,
+    "rating": 1788.9416700309266,
+    "rating_ci": [
+     1759.1175695932652,
+     1853.8979419196341
+    ]
+   },
+   {
+    "entrant": "random",
+    "mean_diff_ci": null,
+    "mean_diff_per_hand": -5.7109375,
+    "rank": 3,
+    "rating": 849.1763380195656,
+    "rating_ci": [
+     847.736822255313,
+     849.6104546879437
+    ]
+   }
+  ],
+  "pairs": [
+   {
+    "block_summary": {
+     "blocks": 1000,
+     "ci": [
+      0.303,
+      0.697
+     ],
+     "ci_level": 0.95,
+     "mean": 0.4995,
+     "sd": 3.2009366981784795,
+     "se": 0.1012225061226294
+    },
+    "draws": 472,
+    "first": "classic",
+    "hands": 8000,
+    "losses": 3392,
+    "mean_diff_per_hand": 0.4995,
+    "p_holm": 0.00030000000000000003,
+    "p_value": 0.0001,
+    "permutation": "monte_carlo",
+    "required_distributions": 1717,
+    "second": "greedy",
+    "verdict": "difference detected: classic ahead",
+    "wins": 4136
+   },
+   {
+    "block_summary": {
+     "blocks": 1000,
+     "ci": [
+      6.332875,
+      6.47275
+     ],
+     "ci_level": 0.95,
+     "mean": 6.401375,
+     "sd": 1.1448414284394461,
+     "se": 0.036203064735893166
+    },
+    "draws": 103,
+    "first": "classic",
+    "hands": 8000,
+    "losses": 90,
+    "mean_diff_per_hand": 6.401375,
+    "p_holm": 0.00030000000000000003,
+    "p_value": 0.0001,
+    "permutation": "monte_carlo",
+    "required_distributions": 220,
+    "second": "random",
+    "verdict": "difference detected: classic ahead",
+    "wins": 7807
+   },
+   {
+    "block_summary": {
+     "blocks": 1000,
+     "ci": [
+      4.9475,
+      5.091625
+     ],
+     "ci_level": 0.95,
+     "mean": 5.0205,
+     "sd": 1.152972938362647,
+     "se": 0.036460205657628926
+    },
+    "draws": 190,
+    "first": "greedy",
+    "hands": 8000,
+    "losses": 249,
+    "mean_diff_per_hand": 5.0205,
+    "p_holm": 0.00030000000000000003,
+    "p_value": 0.0001,
+    "permutation": "monte_carlo",
+    "required_distributions": 223,
+    "second": "random",
+    "verdict": "difference detected: greedy ahead",
+    "wins": 7561
+   }
+  ],
+  "verify": {
+   "certification_claim": false,
+   "certified": false,
+   "forfeits_not_replayed": 0,
+   "numerical": "recomputed",
+   "ok": true,
+   "plays": 24000,
+   "plays_replayed": 0,
+   "registration": "none: no registration claimed",
+   "replay": "not replayed: action logs not included",
+   "replay_coverage": "0/24000",
+   "results_digest": "2602565ae0ea9636b71a13d0aa476e9bd2a423cfd95c153734a4071484035734",
+   "schedule": "preregistered"
+  }
+ }
+}

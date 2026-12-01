@@ -1,0 +1,5 @@
+# Gitleaks false positives, fingerprint-scoped (P10 review CI note).
+# Public SHA-256 key *commitments* (not keys) in the discarded holdout demo of
+# commit 134e3bc; the field is named holdout_commitment from R1 on.
+134e3bc93e513ed739cce3a09e66d22cfa55413b:experiments/p10/holdout-demo.json:generic-api-key:79
+134e3bc93e513ed739cce3a09e66d22cfa55413b:experiments/p10/holdout-demo.meta.json:generic-api-key:27
