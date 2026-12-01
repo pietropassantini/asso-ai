@@ -6,7 +6,7 @@ implementer). ADR-0010 **Proposed**.
 | Field | Value |
 |---|---|
 | Step | P08 — Reinforcement learning (PRD §4, CP08) |
-| Branch | `p08-rl` (from `main` @ `207f17b`) |
+| Branch | `p08-rl` (from `main` @ `207f17b`); code `6865c3f`, evidence `535a797` |
 | Dependencies | P07 DONE (merge `4d6a6c4`, ADR-0009 Accepted) |
 | Contracts | `asso-dqn-0.1.0`, `asso-transition-0.1.0`, `asso-team-reward-0.1.0` |
 | Environment | Windows 11 (AMD64), CPython 3.14.0, NumPy 2.5.5, BLAS thread vars unset |
@@ -118,7 +118,9 @@ All three: `validate_package(strict=False)` **valid**, NumPy/ORT parity
 strict mode reports `IsolationUnavailable` on win32 (documented platform
 fact, not a defect); `check_agent` PASS (4 hands / 160 decisions, all legal,
 deterministic, stateless). `experiments/p08/reference-run.json` SHA-256
-`6426e22a…173cee` (hashes over the files as written on this machine).
+`6bf17355…faa482` (computed over the committed LF blob,
+`git show <commit>:experiments/p08/reference-run.json | sha256sum`; `.asso`
+files are binary, so their hashes are identical on disk and in git).
 
 ### Timings (sequential, development laptop)
 
@@ -132,6 +134,14 @@ Repeat of seed 0: 110.3 s. The first run was slower (machine warm-up /
 background load); timings are wall-clock and excluded from digests. Mean
 team reward over the last 100 training episodes (ε≈0.05): −3.53, −2.48,
 −2.90; mean TD loss ≈ 0.368.
+
+## CI
+
+Branch pushed. Run `46622055743` on `535a797` (evidence commit, includes the
+code commit `6865c3f`): **success** in Quality (Python 3.12), Quality
+(Python 3.14) — Linux, strict-isolation tests included — Secret scan and
+Dependency inventory. This report-only commit follows; its own run is
+recorded by the reviewer.
 
 ## Flaky observation (pre-existing, not P08)
 
@@ -158,4 +168,4 @@ credentials added; generated artifacts are model weights, JSON logs and
   reserved seeds (P10).
 - Strict isolation unavailable on Windows: comparisons here are diagnostic,
   never certified. Linux CI runs the tests; the reference run was Windows.
-- CI for this branch not yet run (branch not pushed).
+- CI: branch pushed; see the CI note below.

@@ -402,4 +402,6 @@ suite 869 passed / 4 skipped, ruff/mypy green. One pre-existing P07 test
 (`test_cli_compare_numpy_backend_and_budget_override`, 50 ms budget) failed
 once under load and passes in isolation — recorded, not changed.
 ADR-0010 **Proposed**: needs independent review PASS and human sign-off.
-Status **WAITING_INDEPENDENT_REVIEW**; no self-approval, no merge.
+Branch pushed (code `6865c3f`, evidence `535a797`); CI run `46622055743`
+on `535a797` success (Quality 3.12/3.14, Secret scan, dependency
+inventory). Status **WAITING_INDEPENDENT_REVIEW**; no self-approval, no merge.
