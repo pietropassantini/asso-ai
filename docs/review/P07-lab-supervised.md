@@ -1,5 +1,12 @@
 # Independent review — P07 (Dataset e training supervisionato)
 
+**Latest re-check (2026-12-01, HEAD `61a1ea7`, rework `b86f249`): FAIL.**
+B2 and N1/N2 are resolved. B1 rejects the original seed alias and unchanged-
+provenance clone, but remains open: copied decision rows can be stored under
+another hand's valid seed/deal metadata and still cross the split. Full
+suite: **792 passed, 4 expected platform skips**; exact-HEAD CI green.
+See the re-check below; the original verdict/probes are historical.
+
 | Field | Value |
 |---|---|
 | Reviewer | Codex, independent reviewer; authored none of the implementation |
@@ -10,7 +17,7 @@
 | Base main | `dc67e1e` (P06 approved and merged) |
 | Date | 2026-11-30 |
 
-## Verdict
+## Original verdict (see latest re-check below)
 
 - [ ] PASS
 - [x] **FAIL — B1/B2 require rework and independent re-check**
@@ -258,7 +265,203 @@ do not explain or negate B1/B2.
 - [ ] Human sign-off on ADR-0009 (dataset/trainer identities, optional torch closure, reproducibility boundary).
 - [ ] P07 APPROVED, followed by merge only after the gates above.
 
-## Reproducible bounded independent probes
+## Re-check — rework `b86f249`, submitted HEAD `61a1ea7` (2026-12-01)
+
+| Field | Value |
+|---|---|
+| Reviewer | Codex, independent reviewer; no implementation changes authored |
+| Reviewed HEAD | `61a1ea7dadf4459dc94349bf38258cf834bef6da` |
+| Reworked implementation | `b86f249` |
+| Verdict | **FAIL — B1 remains open on the link between samples and claimed deal provenance** |
+
+### Repeated checks
+
+Same Linux Python 3.12.14 venv and exact dependency pins as the first review,
+including torch 2.15.0+cpu. Tests/probes/reference use
+`OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1`.
+
+| Check | Result |
+|---|---|
+| `.venv/bin/python -m pytest` | **792 passed, 4 skipped in 117.56s** |
+| `.venv/bin/python -m ruff check .` | All checks passed! |
+| `.venv/bin/python -m ruff format --check .` | 105 files already formatted |
+| `.venv/bin/python -m mypy` | Success: no issues found in 103 source files |
+| `.venv/bin/python -m pip check` | No broken requirements found |
+| `git diff --check 9e1bf37..HEAD` | Clean |
+| Independent credential-pattern scan | **157 tracked files, no matches** (same bounded patterns as original review) |
+
+All 22 changed paths were inspected; dependency pins and lower-layer runtime
+implementation are unchanged. Four skips are platform-specific strict-mode
+rejection cases on this Linux host; the strict comparison path does execute.
+The report's hash table matches five committed LF files and thirteen files
+only after rendering them as Windows CRLF; the step-document hash still does
+not match either form (N3). This does not indicate thirteen code mismatches,
+but the hash basis needs to be explicit.
+
+Exact submitted-HEAD CI independently verified:
+[run 46587692086](https://github.com/pietropassantini/asso-ai/actions/runs/46587692086),
+SHA `61a1ea7dadf4459dc94349bf38258cf834bef6da`, success. Quality Python
+3.12/3.14, Secret scan and Dependency inventory all succeeded; every
+inspected step succeeded. The report's pending-push note is stale: the
+review fetched this published HEAD, newer than its cited `46511214648`.
+There is no outstanding push/CI blocker on this revision.
+
+### Corrections confirmed
+
+| Finding | Disposition |
+|---|---|
+| B1 — effective deal identity | **Partially corrected.** 64-bit seed range, duplicate deal ids and seed/number/id metadata consistency are enforced. The original alias and unchanged-provenance clone are rejected. The samples themselves remain unbound to that provenance; see reproduction below. |
+| B2 — caller execution | **Resolved.** Public comparison now owns an isolated worker, applies the effective manifest/runtime budget, defaults to strict, exposes diagnostic mode and execution facts, and closes on success/failure. |
+| N1 — environment/reproducibility | **Resolved.** Logs capture Python/platform/NumPy/torch and thread variables; fingerprint is explicitly outside numerical run identity, and time-budget reproducibility is conditional on the completed epoch count. |
+| N2 — weight snapshot aliases | **Resolved.** `layers()` uses real copies; detached-storage regression passes. |
+| N3 — evidence hygiene | **Partially resolved.** New run/count evidence exists, but mixed LF/CRLF hash bases and the stale step hash/push note remain minor documentation issues. |
+
+The implementer's adapted `experiments/p07/reviewer_probes.py` was run and
+all its checks pass: the original seed alias and renamed clone are rejected;
+the comparison records a child PID with zero caller-side backend calls;
+a real slow-model comparison fails closed at a 1 ms decision budget
+(observed total including startup/cleanup 0.39 s). Those positive results do
+not cover the remaining copied-samples variant of B1.
+
+Independently, both **strict ONNX** and **diagnostic NumPy** comparisons
+completed two hands with caller-side scoring methods replaced by failure
+sentinels. Both used the manifest's **50 ms / 64 MiB** effective budgets;
+strict certification was true only in the strict run. Captured worker facts
+showed cap minus import baseline = 64 MiB, and the worker process and workdir
+were gone on return. The submitted actual-timeout and failure-cleanup
+regressions also execute and pass.
+
+### Reference pipeline repeated
+
+The complete default reference script was copied outside the checkout and
+executed again, preserving the submitted JSON. It completed successfully:
+
+- Dataset `asso-imitation-0.2.0`: 200 hands, digest
+  `db406fbd6d8b9d36258ae7ca559900b0d2200158f4b031928e20db06245d34b5`,
+  **identical to submitted rework evidence**.
+- NumPy: 20 epochs, final validation accuracy **0.963750**, strict runtime
+  validation valid/certified, conformance **240 decisions / 6 hands PASS**.
+- Contained strict ONNX development comparisons: Random **63/0/1**,
+  mean difference **+6.703125**; Classic **27/7/30**, mean difference
+  **-0.046875**, each on 64 hands. Isolation and budget facts accompany
+  the results. No P10 strength conclusion is implied.
+- PyTorch: four epochs and identical repeated run in this environment;
+  exported model conformance **160 decisions / 4 hands PASS**.
+
+The ordinary generated reference dataset is coherent. The remaining finding
+concerns other inputs that the public dataset constructors/loader/trainer
+accept as coherent and split safely, despite carrying duplicated contents.
+
+### Remaining B1 — P1: valid metadata can label another deal's decision rows
+
+Locations: `src/asso/lab/dataset.py` (`_check_deal_provenance`, `_rebuild`,
+`DatasetSplit`), plus the trainer's trust in those checked ids.
+
+The new check re-derives a deal id from the **claimed seed/hand number**, but
+never verifies that the **recorded samples** belong to that deal. This turns
+the seed into a second label for split purposes: copied samples can retain
+another, fully valid hand's provenance and pass every check.
+
+**Independent bounded reproduction using only public dataclasses/APIs:**
+
+1. Generate a valid five-hand Classic dataset with seeds `(0,1,2,3,4)`.
+2. Keep the fifth hand's correct `seed=4`, `hand_number=5`, `deal_id`, and
+   `hand_key="4:5"` unchanged. Replace only its samples with copies of the
+   first hand's samples, updating each sample's key to `"4:5"`.
+3. Rebuild `ImitationDataset`, save it with its correctly recomputed digest,
+   and load it. **All stages accept it.**
+4. Split with `val_fraction=0.4, seed=1` and run one NumPy training epoch.
+
+Observed result:
+
+```
+accepted_roundtrip: true
+distinct_claimed_deals: 5
+train_keys: ("2:3", "3:4", "4:5")
+validation_keys: ("0:1", "1:2")
+shared recorded deal ids: none
+exact duplicated decisions across train/validation: 40
+training epochs completed: 1
+training record's reported deal overlap: false
+```
+
+The first and fifth hand positions have the same dealer rotation, so this
+also preserves the expected seat/move-number pattern. Their 40 recorded
+observations/candidates/teacher targets are identical; this is a complete
+copied hand, not a coincidental equal feature row in different deals. The
+fifth hand's physical cards encoded in the samples are from seed 0, while
+the accepted provenance and logged id say seed 4.
+
+This continues the original B1 requirement that deal identity follow the
+data rather than renamed labels. Checking metadata against other metadata
+does not establish the necessary link. It also contradicts the rework's
+claim that every hand proves which physical deal its samples came from.
+
+**Required correction:** bind the canonical deal identity to the recorded
+hand data, not only to its declared seed. For example, validate each seat's
+initial own-hand features against the seeded physical deal, or replay and
+re-encode the stored hand using verifiable source observations/actions.
+Choose an explicit contract appropriate to this local teaching artifact;
+a cryptographic signature or generic hostile-file hardening is not required.
+At minimum the complete-hand copy above must be rejected before training
+or grouped with its actual source deal so it cannot cross the split.
+Run the same consistency check through public construction and load; retain
+seed/id range, duplicate-id and split checks already implemented. Add the
+reproduction as a regression including save/load and trainer consumption.
+Do not reject ordinary coincidental equality of individual rows from
+legitimately different deals. Update the schema/version if the chosen
+representation requires it, then repeat the independent check.
+
+### Current review / merge gate
+
+- [x] Original seed-alias and unchanged-provenance clone rejected.
+- [x] B2 isolated comparison/budgets/modes/cleanup independently verified.
+- [x] N1/N2 corrected and verified; standard reference pipeline reproduced.
+- [ ] B1 recorded samples verifiably bound to their deal identity; copied-hand variant rejected or safely grouped before training.
+- [ ] N3 evidence details corrected or explicitly dispositioned.
+- [ ] Independent reviewer PASS on the revised implementation SHA.
+- [ ] Human sign-off on ADR-0009 revision R1/new dataset/trainer contracts.
+- [ ] P07 APPROVED, followed by merge only after the gates above.
+
+No implementation change, ADR acceptance, approval or merge was performed.
+P07 remains WAITING_INDEPENDENT_REVIEW; ADR-0009 remains Proposed.
+
+### Reproducible remaining-B1 probe
+
+Save outside the repository and run from its root with the dev venv and
+`PYTHONPATH=src`. It uses only five hands and one small training epoch;
+temporary artifacts are removed. It asserts the defect on the reviewed
+revision and should assert rejection/safe grouping after the fix.
+
+```python
+from dataclasses import replace
+from pathlib import Path
+import tempfile
+from asso.lab import DatasetConfig, generate_dataset, ImitationDataset, TrainConfig, train_numpy
+
+def identity(sample):
+ return sample.rows.shape,sample.row_bytes(),sample.action_ids,sample.target
+
+source=generate_dataset(DatasetConfig(seeds=(0,1,2,3,4)))
+first,fifth=source.hands[0],source.hands[4]
+# Retain the fifth hand's correct seed, number and real deal id, but insert
+# copies of the first hand's samples under the fifth hand's label.
+replaced=replace(fifth,samples=tuple(replace(s,hand_key=fifth.hand_key) for s in first.samples))
+dataset=ImitationDataset(config=source.config,hands=(*source.hands[:4],replaced))
+with tempfile.TemporaryDirectory(prefix='p07-recheck-') as tmp:
+ path=Path(tmp)/'copied.assodset';dataset.save(path);loaded=ImitationDataset.load(path)
+ split=loaded.split(val_fraction=.4,seed=1)
+ shared=set(map(identity,split.train.samples))&set(map(identity,split.validation.samples))
+ assert len(shared)==40
+ assert set(split.train.deal_ids).isdisjoint(split.validation.deal_ids)
+ result=train_numpy(loaded,TrainConfig(hidden=(8,),epochs=1,val_fraction=.4,split_seed=1))
+ print({'accepted_roundtrip':True,'distinct_claimed_deals':len(set(loaded.deal_ids)),
+        'train_keys':split.train.hand_keys,'validation_keys':split.validation.hand_keys,
+        'duplicate_decisions':len(shared),'training_epochs':result.epochs_run,
+        'recorded_deal_overlap':bool(set(result.train_deal_ids)&set(result.val_deal_ids))})
+```
+
+## Original reproducible bounded independent probes
 
 Save as `reviewer_p07_probes.py` outside the repository. From its root:
 
