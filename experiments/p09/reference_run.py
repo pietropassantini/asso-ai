@@ -41,7 +41,7 @@ from asso.lab import (
     check_held_out,
     development_comparison,
     export_selfplay_package,
-    mixed_evaluation,
+    held_out_evaluation,
     train_dqn,
     train_selfplay,
     trusted_teaching_agent_factory,
@@ -119,18 +119,20 @@ def run_arm(arm: str) -> int:
         )
         contained_s = time.monotonic() - started
         started = time.monotonic()
-        mixed = mixed_evaluation(
+        mixed = held_out_evaluation(
             trusted_teaching_agent_factory(data),
             held_out,
             held_out,
             seeds=MIXED_SEEDS,
-            learner_name=f"asso-zero-{arm}-seed{seed}",
+            training_members=base.training_members,
             excluded_seed=base.overlaps_training,
+            learner_name=f"asso-zero-{arm}-seed{seed}",
         )
         mixed_s = time.monotonic() - started
         (HERE / f"asso-zero-{arm}-seed{seed}.mixed.json").write_text(
             json.dumps(mixed.to_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
+        mixed_block = _mixed_block(mixed, mixed_s)
         report["runs"][str(seed)] = {
             "run_sha256": result.digest(),
             "weights_sha256": result.weights_sha256,
@@ -170,19 +172,7 @@ def run_arm(arm: str) -> int:
                 "execution": contained.execution.to_dict(),
                 "elapsed_s": round(contained_s, 2),
             },
-            "mixed": {
-                "digest": mixed.digest(),
-                "elapsed_s": round(mixed_s, 2),
-                **mixed.to_dict()["summary"],
-                "pairs": [
-                    {
-                        k: v
-                        for k, v in pair.to_dict().items()
-                        if k not in ("learner_diffs", "reference_diffs")
-                    }
-                    for pair in mixed.pairs
-                ],
-            },
+            "mixed": mixed_block,
         }
         print(
             f"{arm} seed {seed}: train {result.elapsed_s:.1f}s mixed {mixed_s:.1f}s "
@@ -205,6 +195,68 @@ def run_arm(arm: str) -> int:
     (HERE / f"reference-{arm}.json").write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
+    return 0
+
+
+def _mixed_block(mixed: Any, elapsed: float) -> dict[str, Any]:
+    record = mixed.to_dict()
+    return {
+        "digest": mixed.digest(),
+        "elapsed_s": round(elapsed, 2),
+        "held_out_checks": record["held_out_checks"],
+        **record["summary"],
+        "pairs": [
+            {
+                k: v
+                for k, v in pair.to_dict().items()
+                if k not in ("learner_diffs", "reference_diffs")
+            }
+            for pair in mixed.pairs
+        ],
+    }
+
+
+def run_remix(arm: str) -> int:
+    """Re-run only the mixed evaluation from the exported packages (review N2).
+
+    Training artifacts are untouched; the per-pair numbers must be identical to
+    the recorded ones (the evaluation is deterministic), only the recorded
+    held-out checks and the digest change.
+    """
+    path = HERE / f"reference-{arm}.json"
+    report = json.loads(path.read_text(encoding="utf-8"))
+    base = dataclasses.replace(SelfPlayConfig(), encoder=ENCODERS[arm])
+    held_out = _held_out()
+    for seed in SEEDS:
+        run = report["runs"][str(seed)]
+        data = (HERE / run["package_file"]).read_bytes()
+        assert _sha256(data) == run["package_sha256"], "package changed since training"
+        started = time.monotonic()
+        mixed = held_out_evaluation(
+            trusted_teaching_agent_factory(data),
+            held_out,
+            held_out,
+            seeds=MIXED_SEEDS,
+            training_members=base.training_members,
+            excluded_seed=base.overlaps_training,
+            learner_name=f"asso-zero-{arm}-seed{seed}",
+        )
+        block = _mixed_block(mixed, time.monotonic() - started)
+        old = [
+            (p["partner"], p["opponent"], p["learner_mean"], p["reference_mean"])
+            for p in run["mixed"]["pairs"]
+        ]
+        new = [
+            (p["partner"], p["opponent"], p["learner_mean"], p["reference_mean"])
+            for p in block["pairs"]
+        ]
+        assert old == new, f"{arm} seed {seed}: mixed numbers changed"
+        run["mixed"] = block
+        (HERE / f"asso-zero-{arm}-seed{seed}.mixed.json").write_text(
+            json.dumps(mixed.to_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        print(f"{arm} seed {seed}: mixed re-run identical, digest {block['digest']}", flush=True)
+    path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return 0
 
 
@@ -308,10 +360,14 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     arm = sub.add_parser("arm")
     arm.add_argument("--encoder", choices=sorted(ENCODERS), required=True)
+    remix = sub.add_parser("remix")
+    remix.add_argument("--encoder", choices=sorted(ENCODERS), required=True)
     sub.add_parser("summary")
     args = parser.parse_args()
     if args.command == "arm":
         return run_arm(args.encoder)
+    if args.command == "remix":
+        return run_remix(args.encoder)
     return run_summary()
 
 

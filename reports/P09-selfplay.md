@@ -143,9 +143,14 @@ cooperation delta equals the grand-mean learner difference by construction
   −0.526 ± 0.677.
 
 **Interpretation limits.** The seed-to-seed spread is larger than every
-memory−canonical difference and the signs disagree across metrics: the
-ablation shows **no detectable effect** of the public-memory block at this
-budget. Replacing Classic or the P07 model with ASSO Zero lowers the team
+memory−canonical difference and the signs disagree across metrics: these
+runs show **no consistent descriptive advantage** for the public-memory
+block, and the evidence is **inconclusive** (review N3). No inferential test
+or power analysis was run, so this does not establish the absence of an
+effect nor practical equivalence. The wider first layer (417 vs 257 inputs)
+also changes the parameter count and the seeded initialisation, so the
+comparison is an end-to-end feature ablation, not an isolated causal
+estimate of the public information alone. Replacing Classic or the P07 model with ASSO Zero lowers the team
 result; replacing a P08 DQN partner is neutral to slightly positive.
 Nothing here is a significance test or a strength claim (official protocol
 P10).
@@ -179,6 +184,34 @@ memory seed 0 247 s.
 parametrised by encoder: run digest `e0a634ea…fa7882`, **identical** to the
 committed P08 reference.
 
+## Review notes and dispositions (R1)
+
+Independent review on `b3c36b9` (`docs/review/P09-selfplay.md`, commit
+`55b265f`): **PASS**, no blocking findings; three non-blocking notes, all
+fixed:
+
+- **N1 empty memory batches declared 257 features** — `EncodedBatch` now
+  carries the producing encoder's `width` (`asso-memory@0.1.0` → 417), `dim`
+  returns it also for empty batches, and construction rejects misaligned or
+  wrong-width rows. Regressions: empty canonical/memory batches, an idle
+  seat's observation (no legal candidates), inconsistent batches.
+- **N2 generic mixed API implied held-out status** — `mixed_evaluation`
+  records `held_out_checks = None` and a note saying held-out status is NOT
+  verified; the new CP09 entry point `held_out_evaluation` requires the
+  training members and the training-deal predicate, runs `check_held_out`
+  and the deal check, and records them (name-based basis stated). The
+  reference run uses it. The mixed evidence was **re-run from the unchanged
+  exported packages** (`reference_run.py remix`): all 6 learners reproduce
+  identical per-pair numbers; only digests and the recorded checks change
+  (new digests in `experiments/p09/remix-*.log`). No retraining was needed.
+- **N3 ablation wording** — the report and backlog now say "no consistent
+  descriptive advantage; inconclusive", and state that this neither shows an
+  effect nor its absence and that the wider first layer makes it an
+  end-to-end feature ablation.
+
+R1 verification: suite **937 passed / 4 skipped** (451.8 s), ruff check/format
+and mypy (116 files) green.
+
 ## Dependencies and secrets
 
 No new dependency. No secrets added.
@@ -189,8 +222,8 @@ No new dependency. No secrets added.
   curve/contained); no CIs (P10).
 - Held-out agents are few and correlated (P07/P08 lineage) and run
   in-process (trusted, repository-built).
-- The ablation shows no effect at this budget; it does not show that memory
-  is useless in general.
+- The ablation is inconclusive at this budget (3 seeds, 12 mixed deals, no
+  inferential test); it neither shows an advantage nor the absence of one.
 - Results are environment-scoped; strict isolation Linux-only.
 - CI: branch pushed (code `5a41c18`, evidence `b3c36b9`); run `46652677651` on
   `b3c36b9` success (Quality 3.12/3.14 on Linux — strict-isolation tests

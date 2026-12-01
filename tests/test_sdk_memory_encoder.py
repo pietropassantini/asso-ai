@@ -11,6 +11,7 @@ from asso.sdk import (
     MEMORY_FEATURE_DIM,
     MEMORY_FEATURE_NAMES,
     BaselineRandom,
+    EncodedBatch,
     EncoderError,
     encode_batch,
     encode_memory_batch,
@@ -111,3 +112,31 @@ def test_empty_history_gives_an_empty_block_and_duplicates_are_rejected() -> Non
     action = observation.legal_actions[0]
     with pytest.raises(EncoderError, match="duplicate"):
         encode_memory_batch(observation, [action, action])
+
+
+def test_empty_batches_keep_their_encoder_width() -> None:
+    """Review N1: an empty batch still declares its encoder's dimension."""
+    state = deal_hand(BaselineRandom(3))
+    seat = state.hand.turn
+    assert seat is not None
+    observation = observe(state, seat, [])
+    memory = encode_memory_batch(observation, [])
+    canonical = encode_batch(observation, [])
+    assert len(memory) == 0 and len(canonical) == 0
+    assert memory.dim == MEMORY_FEATURE_DIM
+    assert canonical.dim == FEATURE_DIM
+    other = next(s for s in POSITIONS if s != seat)
+    idle = observe(state, other, [])  # not this seat's turn: no legal candidates
+    assert encode_memory_batch(idle).dim == MEMORY_FEATURE_DIM
+    assert encode_batch(idle).dim == FEATURE_DIM
+
+
+def test_encoded_batch_rejects_inconsistent_rows() -> None:
+    with pytest.raises(EncoderError, match="align"):
+        EncodedBatch(action_ids=("a",), rows=())
+    with pytest.raises(EncoderError, match="features"):
+        EncodedBatch(action_ids=("a",), rows=((0.0,) * 3,))
+    with pytest.raises(EncoderError, match="417 features"):
+        EncodedBatch(
+            action_ids=("a",), rows=((0.0,) * FEATURE_DIM,), encoder=MEMORY_ENCODER_ID, width=417
+        )

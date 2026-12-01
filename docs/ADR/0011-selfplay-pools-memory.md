@@ -30,7 +30,8 @@ seat and hand (ADR-0005). Training is CPU, seeded and logged (ADR-0009/0010).
   redistribution). It is **stateless**: memory lives in the observation, never
   in agent objects, so per-seat/per-hand state separation is unchanged.
 - Spec digest pinned (`46be58e2…22cc2`); the spec embeds the canonical spec
-  digest it extends.
+  digest it extends. Encoded batches carry the encoder's width, so an empty
+  memory batch still reports 417 features.
 - A recurrent (GRU) memory stays optional/future (PRD §6 day 8, P1).
 
 ### Runtime encoder registry (additive amendment of ADR-0005/0007)
@@ -86,6 +87,10 @@ seat and hand (ADR-0005). Training is CPU, seeded and logged (ADR-0009/0010).
   `cooperation_delta = mean(L+P) − mean(P+P)`.
 - `check_held_out` refuses partners/opponents the training could draw and
   requires ≥ 3 of each (CP09); evaluation deals must not overlap training.
+  The CP09 entry point `held_out_evaluation` runs both checks and records them
+  in the result (`held_out_checks`); the generic `mixed_evaluation` grid
+  records none and says held-out status is not verified. Checks are
+  name-based: callers map each name to the agent/package it claims.
 - Reference held-out set: Classic, the P07 supervised model, the P08 DQN
   models of seeds 1 and 2 (repository-built packages, trusted in-process).
 - Descriptive only: no CIs, permutation tests or ratings (P10).
@@ -116,6 +121,12 @@ difference is descriptive, not a significance test.
   encode; still far within the 100 ms decision budget.
 - Self-play is CPU-bound in Python encoding: ~0.3–0.5 s per episode on the
   development laptop; the reference run uses 600 episodes per seed.
+
+## Revision history
+
+| Round | Reviewed HEAD | Outcome | Change |
+|---|---|---|---|
+| Review 2026-12-01 | `b3c36b9` | PASS, notes N1–N3 (non-blocking) | R1: N1 `EncodedBatch.width` (empty memory batch = 417); N2 `held_out_evaluation` records the held-out checks, generic grid records none; N3 ablation described as inconclusive; mixed evidence re-run from unchanged packages with identical numbers |
 
 ## Accepted limits
 

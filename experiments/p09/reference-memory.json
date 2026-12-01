@@ -241,8 +241,32 @@
           "p08-dqn-seed1": -0.12499999999999997,
           "p08-dqn-seed2": -0.2552083333333333
         },
-        "digest": "b4248bdf088b7b9349ee874fe22915a35839f9a0d2c846e7a95444bfe70b44de",
-        "elapsed_s": 168.65,
+        "digest": "14dc40098749aa6655521115cc5bfe0f55c120d31eb9167c6c8b746d7b9680ec",
+        "elapsed_s": 146.09,
+        "held_out_checks": {
+          "basis": "names (caller maps each name to its agent/package)",
+          "deal_overlap_checked": true,
+          "held_out_opponents": [
+            "classic",
+            "p07-supervised",
+            "p08-dqn-seed1",
+            "p08-dqn-seed2"
+          ],
+          "held_out_partners": [
+            "classic",
+            "p07-supervised",
+            "p08-dqn-seed1",
+            "p08-dqn-seed2"
+          ],
+          "minimum": 3,
+          "training_members": [
+            "checkpoint",
+            "greedy",
+            "latest",
+            "random",
+            "self"
+          ]
+        },
         "mean_cooperation_delta": 0.019531250000000035,
         "mean_learner": 0.019531250000000014,
         "pairs": [
@@ -586,8 +610,32 @@
           "p08-dqn-seed1": -1.5885416666666667,
           "p08-dqn-seed2": -1.421875
         },
-        "digest": "240c69295235efab20d6d33bccaa15ec2c6df0daf20fead616de8819b591c4b0",
-        "elapsed_s": 157.3,
+        "digest": "9b30cd332134ff1156badba61b75b113492b3f57492aad6f8328bad83b9059fc",
+        "elapsed_s": 113.22,
+        "held_out_checks": {
+          "basis": "names (caller maps each name to its agent/package)",
+          "deal_overlap_checked": true,
+          "held_out_opponents": [
+            "classic",
+            "p07-supervised",
+            "p08-dqn-seed1",
+            "p08-dqn-seed2"
+          ],
+          "held_out_partners": [
+            "classic",
+            "p07-supervised",
+            "p08-dqn-seed1",
+            "p08-dqn-seed2"
+          ],
+          "minimum": 3,
+          "training_members": [
+            "checkpoint",
+            "greedy",
+            "latest",
+            "random",
+            "self"
+          ]
+        },
         "mean_cooperation_delta": -1.0625,
         "mean_learner": -1.0625,
         "pairs": [
@@ -931,8 +979,32 @@
           "p08-dqn-seed1": -0.6927083333333334,
           "p08-dqn-seed2": -1.125
         },
-        "digest": "61ec71d8ac866d8a8073fcaa3aa17ad11a432464c0b9c466c3bf326959e1af1c",
-        "elapsed_s": 144.37,
+        "digest": "528cc6170e0f8a1b1b6c52caca598119a8128d276169862b968c416848178453",
+        "elapsed_s": 144.33,
+        "held_out_checks": {
+          "basis": "names (caller maps each name to its agent/package)",
+          "deal_overlap_checked": true,
+          "held_out_opponents": [
+            "classic",
+            "p07-supervised",
+            "p08-dqn-seed1",
+            "p08-dqn-seed2"
+          ],
+          "held_out_partners": [
+            "classic",
+            "p07-supervised",
+            "p08-dqn-seed1",
+            "p08-dqn-seed2"
+          ],
+          "minimum": 3,
+          "training_members": [
+            "checkpoint",
+            "greedy",
+            "latest",
+            "random",
+            "self"
+          ]
+        },
         "mean_cooperation_delta": -0.44140625000000006,
         "mean_learner": -0.44140625,
         "pairs": [

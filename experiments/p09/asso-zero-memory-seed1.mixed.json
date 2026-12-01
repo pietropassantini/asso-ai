@@ -1,7 +1,31 @@
 {
+  "held_out_checks": {
+    "basis": "names (caller maps each name to its agent/package)",
+    "deal_overlap_checked": true,
+    "held_out_opponents": [
+      "classic",
+      "p07-supervised",
+      "p08-dqn-seed1",
+      "p08-dqn-seed2"
+    ],
+    "held_out_partners": [
+      "classic",
+      "p07-supervised",
+      "p08-dqn-seed1",
+      "p08-dqn-seed2"
+    ],
+    "minimum": 3,
+    "training_members": [
+      "checkpoint",
+      "greedy",
+      "latest",
+      "random",
+      "self"
+    ]
+  },
   "learner": "asso-zero-memory-seed1",
   "mixed_version": "asso-mixed-dev-0.1.0",
-  "note": "Descriptive development numbers with held-out partners/opponents; no strength or improvement is claimed (official protocol: P10).",
+  "note": "Descriptive development numbers with partners/opponents checked as held out from training (name-based, see held_out_checks); no strength or improvement is claimed (official protocol: P10).",
   "opponents": [
     "classic",
     "p07-supervised",

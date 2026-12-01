@@ -445,8 +445,8 @@ and 4 held-out opponents (Classic, P07 supervised, P08 DQN seeds 1/2) and a
 clone reference; CLI `python -m asso.lab selfplay`. CP09 evidence in
 `reports/P09-selfplay.md`: full cycle on 3 seeds × {memory, canonical}, memory
 seed 0 repeat identical (`19112cad…ac0e912`), state-separation tests, all six
-packages valid with parity and conformance PASS; history ablation shows **no
-detectable effect** (memory − canonical mixed +0.10 ± 0.75); per-partner
+packages valid with parity and conformance PASS; history ablation **inconclusive** —
+no consistent descriptive advantage (memory − canonical mixed +0.10 ± 0.75); per-partner
 cooperation negative with Classic/P07, neutral to positive with P08 DQN
 partners — descriptive only, no strength claim. P08 reference digest
 reproduces unchanged. Suite **933 passed / 4 skipped**, ruff/mypy green.
@@ -455,3 +455,14 @@ and human sign-off. Branch pushed (code `5a41c18`, evidence `b3c36b9`); CI run `
 `b3c36b9` success (Quality 3.12/3.14, Secret scan, dependency inventory).
 Status **WAITING_INDEPENDENT_REVIEW**; no self-approval,
 no merge.
+
+Independent review P09 2026-12-01 (`docs/review/P09-selfplay.md`, commit
+`55b265f`, reviewed HEAD `b3c36b9`): **PASS**, no blocking findings; all six
+trainings, the mixed evaluations and the P08 regression reproduced, strict
+Linux isolation for validation and comparisons. Non-blocking notes fixed in
+R1: **N1** `EncodedBatch.width` (empty memory batches report 417); **N2**
+`held_out_evaluation` runs and records the held-out checks, the generic grid
+says held-out status is not verified (mixed evidence re-run from the
+unchanged packages: identical numbers, new digests); **N3** ablation
+described as inconclusive. Status stays **WAITING_INDEPENDENT_REVIEW** for
+the human gate: ADR-0011 **Proposed** (amends ADR-0005/0007 additively).

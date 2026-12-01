@@ -98,6 +98,7 @@ from .mixed_eval import (
     MixedEvaluation,
     PairResult,
     check_held_out,
+    held_out_evaluation,
     mixed_evaluation,
 )
 from .numpy_net import ACTIVATIONS, MlpSpec, NumPyMlp, initialize_layers
@@ -186,6 +187,7 @@ __all__ = [
     "export_selfplay_package",
     "generate_dataset",
     "greedy_q_factory",
+    "held_out_evaluation",
     "initialize_layers",
     "mixed_evaluation",
     "model_card",

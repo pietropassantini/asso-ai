@@ -89,6 +89,7 @@ def encode_memory_batch(
         action_ids=tuple(action.action_id for action in candidates),
         rows=rows,
         encoder=MEMORY_ENCODER_ID,
+        width=MEMORY_FEATURE_DIM,
     )
 
 

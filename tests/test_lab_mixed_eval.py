@@ -9,6 +9,7 @@ from asso.lab import (
     LabError,
     SelfPlayConfig,
     check_held_out,
+    held_out_evaluation,
     mixed_evaluation,
 )
 from asso.sdk import (
@@ -127,3 +128,51 @@ def test_grand_mean_references_cancel_and_per_partner_cooperation_is_reported() 
     for partner, value in by_partner.items():
         rows = [p for p in result.pairs if p.partner == partner]
         assert value == pytest.approx(sum(p.cooperation_delta for p in rows) / len(rows))
+
+
+def test_generic_grid_does_not_claim_held_out_status() -> None:
+    """Review N2: the generic API records no held-out checks and says so."""
+    result = mixed_evaluation(
+        classic_factory(), {"greedy": greedy_factory()}, {"greedy": greedy_factory()}, seeds=[1]
+    )
+    record = result.to_dict()
+    assert result.held_out_checks is None
+    assert record["held_out_checks"] is None
+    assert "NOT verified" in record["note"]
+
+
+def test_held_out_evaluation_runs_and_records_the_checks() -> None:
+    config = SelfPlayConfig()
+    agents = {"classic": classic_factory(), "a": greedy_factory(), "b": random_factory(9)}
+    with pytest.raises(LabError, match="available to training"):
+        held_out_evaluation(
+            classic_factory(),
+            {"greedy": greedy_factory(), "x": classic_factory(), "y": classic_factory()},
+            agents,
+            seeds=[1],
+            training_members=config.training_members,
+            excluded_seed=config.overlaps_training,
+        )
+    with pytest.raises(LabError, match="overlaps"):
+        held_out_evaluation(
+            classic_factory(),
+            agents,
+            agents,
+            seeds=[20_000],
+            training_members=config.training_members,
+            excluded_seed=config.overlaps_training,
+        )
+    result = held_out_evaluation(
+        classic_factory(),
+        agents,
+        agents,
+        seeds=[1],
+        training_members=config.training_members,
+        excluded_seed=config.overlaps_training,
+    )
+    checks = result.to_dict()["held_out_checks"]
+    assert checks["training_members"] == sorted(config.training_members)
+    assert checks["held_out_partners"] == ["a", "b", "classic"]
+    assert checks["deal_overlap_checked"] is True
+    assert "names" in checks["basis"]
+    assert "checked as held out" in result.to_dict()["note"]

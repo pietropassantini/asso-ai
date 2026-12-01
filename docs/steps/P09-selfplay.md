@@ -69,6 +69,10 @@ pubblica; addestra ASSO Zero.
 
 ## Review
 
+- Independent review 2026-12-01 (`docs/review/P09-selfplay.md`, commit
+  `55b265f`, reviewed HEAD `b3c36b9`): **PASS**, no blocking findings; notes
+  N1 (empty memory batch width), N2 (held-out claim of the generic mixed
+  API), N3 (ablation wording) — all fixed in R1.
 - ADR-0011 is **Proposed**: it freezes the memory encoder, the runtime
   encoder registry (additive amendment of ADR-0005/0007), the self-play and
   mixed-evaluation contracts; needs independent PASS and human sign-off.

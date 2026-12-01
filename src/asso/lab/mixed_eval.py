@@ -18,8 +18,16 @@ training". Contract ``asso-mixed-dev-0.1.0`` (descriptive, development):
 - every hand is re-verified with :func:`~asso.sdk.verify_record`; one
   :class:`~asso.sdk.AgentLifetimeGuard` spans the whole evaluation, so no
   agent object is ever reused across seats, hands or arrangements;
-- :func:`check_held_out` refuses any partner/opponent name that the training
-  could draw, and evaluation deals that overlap training deals.
+- **held-out status is recorded, never assumed** (review N2):
+  :func:`mixed_evaluation` is the generic grid and does not know the training
+  provenance, so its result carries ``held_out_checks = None`` and a neutral
+  note. :func:`held_out_evaluation` is the CP09 entry point: it requires the
+  training members and the training-deal predicate, runs
+  :func:`check_held_out` (names the training could draw, at least three
+  partners and three opponents) and the deal-overlap check, and records them
+  in ``held_out_checks``. The checks are **name-based**: the caller must make
+  sure each name maps to the agent/package it claims (names alone cannot
+  authenticate aliased factories or packages).
 
 Numbers are per-hand team point differences (PRD §5 unit), descriptive only:
 no confidence intervals, no permutation tests, no rating, no strength claim
@@ -116,6 +124,8 @@ class MixedEvaluation:
     seeds: tuple[int, ...]
     pairs: tuple[PairResult, ...]
     version: str = MIXED_VERSION
+    held_out_checks: Mapping[str, Any] | None = None
+    """Checks run by :func:`held_out_evaluation`; ``None`` for the generic grid."""
 
     @property
     def partners(self) -> tuple[str, ...]:
@@ -166,9 +176,18 @@ class MixedEvaluation:
                 "mean_cooperation_delta": self.mean_cooperation_delta,
                 "by_partner": self.by_partner(),
             },
+            "held_out_checks": (
+                None if self.held_out_checks is None else dict(self.held_out_checks)
+            ),
             "note": (
-                "Descriptive development numbers with held-out partners/opponents; "
-                "no strength or improvement is claimed (official protocol: P10)."
+                (
+                    "Descriptive development numbers with partners/opponents checked "
+                    "as held out from training (name-based, see held_out_checks); "
+                    if self.held_out_checks is not None
+                    else "Descriptive development numbers; held-out status NOT verified "
+                    "by this call (use held_out_evaluation for CP09); "
+                )
+                + "no strength or improvement is claimed (official protocol: P10)."
             ),
         }
 
@@ -264,6 +283,51 @@ def mixed_evaluation(
     return MixedEvaluation(learner=learner_name, seeds=seed_tuple, pairs=tuple(pairs))
 
 
+def held_out_evaluation(
+    learner: AgentFactory,
+    partners: Mapping[str, AgentFactory],
+    opponents: Mapping[str, AgentFactory],
+    *,
+    seeds: Sequence[int],
+    training_members: Iterable[str],
+    excluded_seed: Callable[[int], bool],
+    learner_name: str = "learner",
+    minimum: int = MIN_HELD_OUT,
+) -> MixedEvaluation:
+    """CP09 mixed evaluation: held-out checks run **and recorded** (review N2).
+
+    Refuses partners/opponents the training could draw, fewer than `minimum`
+    of each, and deals for which `excluded_seed` is true; the result records
+    the training members, the held-out names and the deal check.
+    """
+    members = sorted(set(training_members))
+    check_held_out(members, partners, opponents, minimum=minimum)
+    if not callable(excluded_seed):
+        raise LabError("excluded_seed must be the training-deal predicate")
+    result = mixed_evaluation(
+        learner,
+        partners,
+        opponents,
+        seeds=seeds,
+        learner_name=learner_name,
+        excluded_seed=excluded_seed,
+    )
+    checks = {
+        "training_members": members,
+        "held_out_partners": sorted(partners),
+        "held_out_opponents": sorted(opponents),
+        "minimum": minimum,
+        "deal_overlap_checked": True,
+        "basis": "names (caller maps each name to its agent/package)",
+    }
+    return MixedEvaluation(
+        learner=result.learner,
+        seeds=result.seeds,
+        pairs=result.pairs,
+        held_out_checks=checks,
+    )
+
+
 def _play(
     factories: Mapping[int, AgentFactory],
     state: Any,
@@ -285,5 +349,6 @@ __all__ = [
     "MixedEvaluation",
     "PairResult",
     "check_held_out",
+    "held_out_evaluation",
     "mixed_evaluation",
 ]
