@@ -15,7 +15,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P06 | CLI e server | CP06 | 04, 05 | DONE |
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | DONE |
 | P08 | Reinforcement learning | CP08 | 07 | DONE |
-| P09 | Self-play e cooperazione | CP09 | 08 | APPROVED |
+| P09 | Self-play e cooperazione | CP09 | 08 | DONE |
 | P10 | Bench ufficiale | CP10 | 04, 05, 09 | TODO |
 | P11 | Arena backend | CP11 | 10 | TODO |
 | P12 | Arena UI | CP12 | 11 | TODO |
@@ -480,3 +480,12 @@ push` needs interactive credentials in the implementer environment
 (`could not read Username`). The operator must push `p09-selfplay` and
 `main`; the exact-merge CI run must be recorded after that push before P09
 is marked DONE.
+
+Publication 2026-12-01: the operator pushed `main`; `origin/main` at
+`ffd9428` contains the merge `559c8ee` and every P09 commit (R1 `1714cdc`
+included). Exact-HEAD CI run `46673548860` on `ffd9428` **success**
+(Quality 3.12/3.14 on Linux — strict-isolation tests included — Secret scan,
+Dependency inventory); this is also the first CI run over the R1 code. P09
+**APPROVED/DONE**; ADR-0011 **Accepted**. Note: the remote branch
+`p09-selfplay` was not updated and stays at the review commit `55b265f`;
+`main` is the published record.

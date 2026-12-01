@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P09 |
 | Title | Self-play e cooperazione |
-| Status | **APPROVED** (independent review PASS; notes N1–N3 fixed in R1 `1714cdc`; human sign-off 2026-12-01; ADR-0011 Accepted) |
+| Status | **DONE** (independent review PASS; notes N1–N3 fixed in R1 `1714cdc`; human sign-off 2026-12-01; ADR-0011 Accepted; merged into `main` as `559c8ee`, CI `46673548860` green on `ffd9428`) |
 | Depends on | P08 (DONE, merged `a955172`, ADR-0010 Accepted) |
 | PRD section | docs/PRD.md §4 P09 |
 | Branch | `p09-selfplay` |
