@@ -1,32 +1,27 @@
 # Independent review — P07 (Dataset e training supervisionato)
 
-**Latest state (2026-12-01, R2 implementation `3b08198`): PASS + human
-sign-off; ADR-0009 Accepted; P07 APPROVED and merged.** B1 is closed by the
-trace binding (`verify_hand_trace` replays and re-encodes every recorded
-decision from the claimed deal, so copied rows cannot carry another hand's
-valid metadata into a split), B2/N1/N2 were closed in R1 and N3 in R2.
-Suite on the R2 tree: **798 passed, 4 expected platform skips**; ruff and
-mypy green. The round-by-round record below is kept verbatim as the audit
-trail: the banner, tables and findings sections describe **earlier review
-rounds**, and the authoritative outcome is the "Final gate" section at the
-end.
+**Latest re-check (2026-12-01, HEAD `a97f302`, rework `3b08198`): PASS.**
+B1/B2 and N1–N3 are resolved within the reviewed P07 scope. Recorded samples
+are now replayed and re-encoded against their claimed deal at construction
+and load; the copied-hand reproduction is rejected even with a valid file
+digest. Full suite: **798 passed, 4 expected platform skips**; exact-HEAD CI
+green. Earlier FAIL verdicts/probes below are historical.
 
-> **Final gate (2026-12-01): PASS + human sign-off, ADR-0009 Accepted.**
-> Read the outcome on the R2 implementation `3b08198` in "Final gate" at the
-> end of this document; everything above it is history.
+**Human gate (2026-12-01): sign-off given — ADR-0009 Accepted, P07 APPROVED
+and merged into `main` as `4d6a6c4`.** See "Human gate" at the end; the
+reviewer's text below is kept verbatim.
 
 | Field | Value |
 |---|---|
 | Reviewer | Codex, independent reviewer; authored none of the implementation |
 | Step / checkpoint | P07 / CP07 |
 | Branch | `p07-lab-supervised` |
-| Reviewed HEAD (round 1) | `7fe3c3aceb45ef17f4e7f51ada7959dcead53dcd` |
-| Implementation (round 1) | `6924d8d66a3f57ecbc49dcd370e61f7e37b2cf40` |
-| Final implementation (round 3) | `3b08198` (R2) |
+| Reviewed HEAD | `7fe3c3aceb45ef17f4e7f51ada7959dcead53dcd` |
+| Implementation | `6924d8d66a3f57ecbc49dcd370e61f7e37b2cf40` |
 | Base main | `dc67e1e` (P06 approved and merged) |
-| Date | 2026-11-30 (round 1) · 2026-12-01 (final gate) |
+| Date | 2026-11-30 |
 
-## Original verdict (round 1 — superseded by the final gate below)
+## Original verdict (see latest re-check below)
 
 - [ ] PASS
 - [x] **FAIL — B1/B2 require rework and independent re-check**
@@ -274,7 +269,7 @@ do not explain or negate B1/B2.
 - [ ] Human sign-off on ADR-0009 (dataset/trainer identities, optional torch closure, reproducibility boundary).
 - [ ] P07 APPROVED, followed by merge only after the gates above.
 
-## Re-check — rework `b86f249`, submitted HEAD `61a1ea7` (round 2, 2026-12-01)
+## Re-check — rework `b86f249`, submitted HEAD `61a1ea7` (2026-12-01)
 
 | Field | Value |
 |---|---|
@@ -421,7 +416,7 @@ Do not reject ordinary coincidental equality of individual rows from
 legitimately different deals. Update the schema/version if the chosen
 representation requires it, then repeat the independent check.
 
-### Round 2 review / merge gate (superseded by the final gate at the end)
+### Round 2 review / merge gate (superseded by the final re-check below)
 
 - [x] Original seed-alias and unchanged-provenance clone rejected.
 - [x] B2 isolated comparison/budgets/modes/cleanup independently verified.
@@ -434,8 +429,7 @@ representation requires it, then repeat the independent check.
 
 At the time of round 2 no implementation change, ADR acceptance, approval or
 merge had been performed: P07 was WAITING_INDEPENDENT_REVIEW and ADR-0009
-Proposed. Both were resolved by the R2 implementation and the final gate
-recorded at the end of this document.
+Proposed. The R2 implementation and the human gate below resolved both.
 
 ### Reproducible remaining-B1 probe
 
@@ -471,6 +465,123 @@ with tempfile.TemporaryDirectory(prefix='p07-recheck-') as tmp:
         'duplicate_decisions':len(shared),'training_epochs':result.epochs_run,
         'recorded_deal_overlap':bool(set(result.train_deal_ids)&set(result.val_deal_ids))})
 ```
+
+## Final re-check — R2 `3b08198`, submitted HEAD `a97f302` (2026-12-01)
+
+| Field | Value |
+|---|---|
+| Reviewer | Codex, independent reviewer; no implementation changes authored |
+| Reviewed HEAD | `a97f3029af5ab9849c286e16f8f553e73a169ece` |
+| R2 implementation | `3b08198` |
+| Verdict | **PASS — B1/B2 and N1–N3 resolved in the reviewed scope** |
+
+### Independent verification
+
+Same Linux Python 3.12.14 venv and exact dependency pins as the earlier
+reviews, including torch 2.15.0+cpu. Tests/reference/probes use
+`OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1`.
+
+| Check | Result |
+|---|---|
+| `.venv/bin/python -m pytest` | **798 passed, 4 skipped in 165.17s** |
+| `.venv/bin/python -m ruff check .` | All checks passed! |
+| `.venv/bin/python -m ruff format --check .` | 105 files already formatted |
+| `.venv/bin/python -m mypy` | Success: no issues found in 103 source files |
+| `.venv/bin/python -m pip check` | No broken requirements found |
+| `git diff --check 5f9ef55..HEAD` | Clean |
+| Report hash table, committed LF content | **20/20 match** |
+| Independent credential-pattern scan | **157 tracked files, no matches** (same bounded patterns as original review) |
+
+All ten changed paths were inspected: semantic trace verification and its
+public export, dataset regressions, adapted probes and updated
+schema/evidence/docs. Dependencies and lower-layer implementations remain
+unchanged. Four inherited platform-specific strict-rejection cases are
+skipped on Linux; torch and strict runtime/comparison tests execute.
+
+Exact submitted-HEAD CI independently verified:
+[run 46596044533](https://github.com/pietropassantini/asso-ai/actions/runs/46596044533),
+SHA `a97f3029af5ab9849c286e16f8f553e73a169ece`, completed **success**.
+Quality Python 3.12/3.14, Secret scan and Dependency inventory all succeeded;
+every inspected step succeeded. The report's local-only/pending-push R2
+note describes the implementer's earlier environment and is superseded by
+this fetched published HEAD and its green CI. No push/CI blocker remains.
+
+### B1 closure: samples are bound to their physical deal
+
+`DatasetHand.__post_init__` now calls `verify_hand_trace`. Starting from the
+seeded initial engine state, it consumes each seat's recorded actions in
+move order, rebuilds every acting-seat observation, re-encodes all legal
+candidates and compares candidate ids and float32 rows against the stored
+sample. It also checks missing/extra/repeated/out-of-order decisions. The
+loader reconstructs each `DatasetHand` through the same check, so digest
+validation alone can no longer admit a relabelled copy. Existing seed-domain,
+metadata/deal-id consistency and split disjointness checks remain.
+
+Dataset/container contracts are explicitly bumped to **0.3.0**; older
+0.2.0 files are rejected and must be regenerated. The added replay/encoding
+cost is documented. Trainer record contracts remain 0.2.0.
+
+Independent probes repeated the last failing variant and exercised the
+loader without relying on the constructor to reject the fixture:
+
+| Probe | Result |
+|---|---|
+| Copy all first-hand decisions under the fifth hand's correct seed/number/deal-id/key | **DatasetError at construction**, candidate moves do not match the claimed deal |
+| Build a ZIP with consistent sample arrays/header and a correctly recomputed digest carrying that copy | **DatasetError during load**, after the digest check, from semantic trace verification |
+| Change one finite feature in a genuine hand | **DatasetError**, encoded rows differ from that deal's observations |
+| Genuine five-hand dataset: save/load/digest/split/one NumPy epoch | **Pass**, five hands and one completed epoch, no shared deal ids |
+
+The crafted loader probe used ordinary JSON/NPY/ZIP construction to copy
+hand-one rows, offsets, targets, seats, moves and sample metadata into
+hand-five entries while retaining the fifth hand's valid deal provenance.
+The header digest was recomputed over the exact revised header/array bytes.
+This tests the actual semantic loader boundary, not just rejection of a bad
+checksum. No hostile memory allocation or external network was used.
+
+This closes the original alias/clone issue and the copied-samples variant
+from the first re-check. Coincidental equal rows from genuinely different
+deals remain legal; validation follows the actual complete hand trace.
+
+### Retained corrections and end-to-end evidence
+
+B2's public isolated comparison, effective budgets, strict/diagnostic modes,
+timeout/failure cleanup and trusted-only teaching helper remain unchanged
+and their regressions pass. N1's environment logging/conditional
+reproducibility and N2's detached weight copies remain green. N3's hash basis
+is now explicit and all twenty listed artifacts match committed content;
+the new exact-HEAD CI/publication evidence is recorded above.
+
+The full default reference script was copied outside the checkout and run
+again without overwriting the submitted JSON:
+
+- Dataset: **200 hands / 8,000 decisions**, digest
+  `4d1a0dfaa4048bbb6e6b6ee850c9d0b77bdfba5dbdb69a7601ac34384a91fee3`,
+  identical to submitted 0.3.0 evidence.
+- NumPy: **20 epochs**, validation accuracy **0.963750**; strict runtime
+  validation valid/certified; legal-play conformance **240 decisions /
+  6 hands PASS**.
+- Torch: **4 epochs**, repeated run identical within this environment;
+  exported-model conformance **160 decisions / 4 hands PASS**.
+- Contained development comparisons: Random **63/0/1**, mean difference
+  **+6.703125**; Classic **27/7/30**, mean difference **-0.046875**, each
+  on 64 hands. These remain descriptive measurements, not P10 claims.
+
+No new blocking finding was identified in the changed scope. Historical
+FAIL gates/probes above apply to their earlier revisions; this final gate
+supersedes them.
+
+### Final review / merge gate
+
+- [x] B1 physical deal identity and sample binding corrected and independently verified through construction/load/training.
+- [x] B2 contained public comparison and budgets retained and verified.
+- [x] N1–N3 addressed/dispositioned; reference pipeline and exact-HEAD CI green.
+- [x] Independent technical review PASS on submitted implementation `a97f302`.
+- [ ] Human sign-off on ADR-0009 revisions R1/R2: optional torch policy and pins, dataset/container 0.3.0 with replay validation, trainer 0.2.0/reproducibility, contained comparison contract.
+- [ ] P07 APPROVED, followed by merge only after the human gate.
+
+No implementation change, ADR acceptance, P07 approval or merge was performed
+by the reviewer. ADR-0009 remains Proposed; P07 stays
+WAITING_INDEPENDENT_REVIEW pending human sign-off.
 
 ## Original reproducible bounded independent probes
 
@@ -558,48 +669,32 @@ if __name__ == '__main__':
     main()
 ```
 
-## Final gate — R2 implementation `3b08198` (2026-12-01)
+## Human gate — 2026-12-01
 
 | Field | Value |
 |---|---|
-| Implementation | `3b08198` (rework R2: trace binding, contract bump, evidence hygiene) |
-| Independent verdict | **PASS** |
-| Human gate | **Sign-off 2026-12-01**: "Review PASS ADR 0009 approvato" |
-| ADR-0009 | **Accepted** (revisions R1/R2 folded into the decision) |
-| P07 | **APPROVED**, merge to `main` |
+| Decision | **Sign-off given**: "Review PASS ADR 0009 approvato" |
+| ADR-0009 | **Accepted** (revisions R1/R2 folded into the decision; final version identifiers only) |
+| P07 | **APPROVED**, merged into `main` as `4d6a6c4` (branch head `fcdcdeb`) |
 
-### Findings closed
+What the human gate approved, in the reviewer's terms:
 
-- **B1** — closed by the trace binding: `verify_hand_trace` replays the
-  recorded actions from the seeded deal, rebuilds each observation, re-encodes
-  it with the official encoder and requires identical candidate ids and rows;
-  it runs in `DatasetHand.__post_init__`, so the reviewer's copied-hand probe
-  (valid metadata, another deal's samples) is rejected at construction and on
-  the load path, and cannot reach a split or a trainer. Dataset contract
-  `asso-imitation-0.3.0` / container `asso-dataset-0.3.0`.
-- **B2** — closed in R1 (isolated worker, effective budgets, strict default,
-  diagnostic opt-in, execution facts, cleanup and fail-closed timeout).
-- **N1/N2** — closed in R1 (environment fingerprint outside the run digest and
-  time-budget qualification; `layers()` returns copies).
-- **N3** — closed in R2: evidence hashes are computed over the committed LF
-  blobs with the basis stated, the step-document hash is current and the stale
-  push note is replaced by the publication state.
+- **Optional torch policy and exact pins** — `asso[lab]` extra with
+  `torch==2.15.0+cpu` and its closure from the official CPU index; the NumPy
+  path stays complete without it.
+- **Dataset/container `asso-imitation-0.3.0` / `asso-dataset-0.3.0`** — deal
+  identity (64-bit seed domain, canonical deal id, provenance checks) and the
+  replay/re-encode trace binding at construction and load.
+- **Trainer `asso-numpy-train-0.2.0` / `asso-torch-train-0.2.0` and the
+  reproducibility boundary** — environment fingerprint recorded outside the
+  run digest, time-budget reproducibility conditional on the completed epoch
+  count.
+- **Contained comparison `asso-lab-compare-0.1.0`** — supplied `.asso` files
+  run in the isolated worker with effective budgets, strict by default,
+  diagnostic only on explicit request, execution facts recorded.
 
-### Evidence used for this gate
-
-- Suite `798 passed / 4 skipped` (4 Linux-only/strict skips) on the R2 tree;
-  `ruff check`, `ruff format --check` and `mypy` green.
-- `experiments/p07/reviewer_probes.py` (original probes + the re-check copied
-  hand) all hold on the R2 tree: seed alias, renamed clone and copied hand
-  rejected; contained comparison with zero caller-side model calls; 1 ms
-  budget fails closed.
-- Reference run: dataset digest `4d1a0dfa…1fee3`, split 160/40 with empty deal
-  overlap, NumPy val accuracy 0.9638 with unchanged weights, torch repeat
-  bit-identical, both exported packages valid with NumPy/ORT parity within
-  tolerance, contained comparisons 63/0/1 and 27/7/30 (descriptive only).
-- Contract tidying for acceptance: ADR-0009 re-stated with the **final**
-  version identifiers and a compact revision-history table; superseded
-  `0.x` references removed from the lab docstrings and the step document.
-- Note: `git push` was unavailable in the implementer environment (credential
-  helper needs an interactive session), so the R2 commits and this record
-  reach `origin` with the merge; the operator records the merge-commit CI run.
+Housekeeping performed for the acceptance: ADR-0009 re-stated with the final
+contract values and a compact revision-history table, and superseded `0.x`
+references removed from the lab docstrings and the step document. Post-merge
+verification on `main`: suite **798 passed / 4 platform skips**,
+`ruff check`, `ruff format --check` and `mypy` green.
