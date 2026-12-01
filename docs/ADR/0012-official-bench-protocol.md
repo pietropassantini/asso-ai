@@ -126,7 +126,21 @@ outcomes (R1, review B2):
   claim hash and recorded results digest all match), `not verified` (no
   ledger supplied) or `none`;
 - `certified`: true **only** if the claim holds, the registration was
-  verified against the ledger and every play was replayed.
+  verified against the ledger and **every** play was replayed
+  (`plays_replayed == plays`, `replay_coverage = full`).
+
+**Forfeits and certification (R2).** A forfeited play keeps its published
+forfeit score in every statistic, but it has no complete action log, so it
+cannot be replay-verified. `verify_report` reports it in
+`forfeits_not_replayed`, and the replay outcome becomes `partially
+replayed`. A report with any forfeit is therefore **never certified** by
+this contract, even when the plan is registered and the entrants are
+certified. Forfeits go to the audit trail (seat, entrant, move, reason) and
+to the contestation procedure under the published rules. Making forfeits
+independently certifiable would need a specified evidence format, such as
+the replayable action prefix up to the failing decision plus signed worker
+timing facts. That would be a contract amendment with its own ADR and human
+sign-off; it is not part of this protocol.
 
 ### Holdout: frozen plans and ledger (no tuning on holdout)
 
@@ -205,3 +219,4 @@ records it; only holdout plans frozen after that tag count as official.
 | Round | Reviewed HEAD | Outcome | Change |
 |---|---|---|---|
 | Review 2026-12-01 | `4793f1c` | FAIL, B1–B3 + CI Gitleaks | R1: B1 claim before play with overlap re-check under an exclusive ledger lock; B2 registration record from the ledger, certification as a digested claim, distinct verify outcomes, ledger verification; B3 exclusive owner-only key creation, permissive key files refused; Gitleaks: field renamed `holdout_commitment`, two fingerprints of `134e3bc` ignored; plan `sizing_reference` hex-checked and taken from a verified pilot; freeze tag procedure |
+| Recheck 2026-12-01 | `37df9c9` | FAIL: R1, R3 closed; R2 residual (all-forfeit registered run verified as certified with 0 plays replayed); CI secret scan stopped (gitleaks-action license) | R2: certification requires full replay coverage, forfeits counted as not replay-verified and never certified; CI uses the open-source gitleaks CLI 8.30.1, pinned and SHA-256 verified, full-history scan |

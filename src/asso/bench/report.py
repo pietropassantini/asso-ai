@@ -518,13 +518,18 @@ def verify_report(
     - ``numerical`` - schedule, results digest and every result recomputed
       from the plays (always, or the call raises);
     - ``replay`` - every completed play replayed from its seed and log
-      (needs the logs, and the key for holdout);
+      (needs the logs, and the key for holdout); forfeited plays keep their
+      forfeit score but have no complete log, so a report with any forfeit is
+      only ``partially replayed`` (``replay_coverage`` = replayed/plays);
     - ``registration`` - the plan/claim/result confirmed in the supplied
       holdout ledger, or explicitly not verified;
     - ``certification_claim`` - what the report claims (checked consistent
       with its own content);
     - ``certified`` - true only when the claim holds **and** the registration
-      was verified against the ledger **and** every play was replayed.
+      was verified against the ledger **and** every play was replayed
+      (``plays_replayed == plays``). A run with technical forfeits is
+      therefore never certified by this contract: its forfeits go to the
+      audit and contestation procedure (ADR-0012), not to replay evidence.
     """
     try:
         return _verify(report, key, ledger)
@@ -601,6 +606,7 @@ def _verify(
         raise BenchError("the certification block contradicts the report content")
 
     replayed = 0
+    forfeits_unreplayable = 0
     replay_status: str
     if namespace == "holdout" and key is None:
         replay_status = "not replayed: holdout key not supplied"
@@ -623,6 +629,10 @@ def _verify(
             if hashlib.sha256(log.encode("ascii")).hexdigest() != play["log_sha256"]:
                 raise BenchError(f"play d={play['d']} r={play['r']} s={play['s']} log hash")
             if play["forfeit"] is not None:
+                # A forfeited play has no complete action log: its score is the
+                # published forfeit rule, kept numerically, but it is NOT replayed
+                # and cannot count as replay evidence (review recheck, R2).
+                forfeits_unreplayable += 1
                 continue
             record = record_from_actions(
                 rotated_deal(bases[play["d"]], play["r"]), log.split(" ") if log else []
@@ -631,7 +641,15 @@ def _verify(
             if record.final_digest != play["final_digest"] or list(points) != play["points"]:
                 raise BenchError(f"play d={play['d']} r={play['r']} s={play['s']} replay mismatch")
             replayed += 1
-        replay_status = "replayed"
+        if replayed + forfeits_unreplayable != len(plays):  # pragma: no cover - loop invariant
+            raise BenchError("replay accounting mismatch")
+        replay_status = (
+            "replayed"
+            if forfeits_unreplayable == 0
+            else f"partially replayed: {forfeits_unreplayable} forfeited play(s) have no "
+            "complete log and are not replay-verified"
+        )
+    full_replay = replay_status == "replayed" and replayed == len(plays) > 0
 
     if registration is None:
         registration_status = "none: no registration claimed"
@@ -648,12 +666,14 @@ def _verify(
         "replay": replay_status,
         "plays_replayed": replayed,
         "plays": len(plays),
+        "forfeits_not_replayed": forfeits_unreplayable,
+        "replay_coverage": "full" if full_replay else f"{replayed}/{len(plays)}",
         "registration": registration_status,
         "certification_claim": claim["claimed"],
         "certified": bool(
             claim["claimed"]
             and registration_status == "verified against the holdout ledger"
-            and replay_status == "replayed"
+            and full_replay
         ),
     }
 

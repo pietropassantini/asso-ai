@@ -341,3 +341,76 @@ def test_record_run_needs_the_claimed_plan_report(tmp_path: Path) -> None:
         ledger.record_run(
             plan, {"registration": {"plan_digest": "f" * 64}, "results_digest": "0" * 64}
         )
+
+
+# -- recheck R2: certification needs full replay coverage ----------------------
+
+
+class TimeoutAgent(Agent):
+    def act(self, observation: Observation) -> str:
+        raise TimeoutError("decision budget exceeded")
+
+
+def _forfeiting_greedy(fail_hands: set[int] | None) -> Entrant:
+    """The Greedy baseline identity (certified) whose agent times out on `fail_hands`.
+
+    ``None`` = every hand. Simulates the reviewer's injected decision timeouts
+    on a certified entrant.
+    """
+    greedy = baseline_entrant("greedy")
+
+    def factory(context: SeatContext) -> Agent:
+        if fail_hands is None or context.hand_number in fail_hands:
+            return TimeoutAgent()
+        return greedy.factory(context)
+
+    return Entrant(
+        name="greedy",
+        kind="baseline",
+        sha256=greedy.sha256,
+        factory=factory,
+        execution=dict(greedy.execution),
+    )
+
+
+@pytest.mark.parametrize(
+    ("fail_hands", "forfeits"),
+    [(None, 8), ({2}, 2)],  # all plays forfeited / rotation 1 only (hand number 2)
+)
+def test_forfeited_plays_block_certification(
+    tmp_path: Path, fail_hands: set[int] | None, forfeits: int
+) -> None:
+    key = generate_key()
+    path = tmp_path / "ledger.jsonl"
+    ledger = HoldoutLedger(path)
+    plan = make_plan(key)
+    ledger.freeze_plan(plan)
+    entrants = [_forfeiting_greedy(fail_hands), baseline_entrant("random")]
+    report = roundtrip(run_holdout(plan, entrants, key=key, ledger=ledger))
+    assert report["certification"]["claimed"] is True  # certified entrants, registered plan
+    assert sum(play["forfeit"] is not None for play in report["plays"]) == forfeits
+    pair = report["results"]["pairs"][0]
+    assert pair["hands"] == 8  # forfeit scores are kept numerically
+    if fail_hands is None:
+        assert pair["mean_diff_per_hand"] == -OFFICIAL_PROTOCOL.forfeit_margin
+    check = verify_report(report, key=key, ledger=HoldoutLedger(path))
+    assert check["registration"] == "verified against the holdout ledger"
+    assert check["plays_replayed"] == 8 - forfeits
+    assert check["forfeits_not_replayed"] == forfeits
+    assert check["replay"].startswith("partially replayed")
+    assert check["replay_coverage"] == f"{8 - forfeits}/8"
+    assert check["certified"] is False
+
+
+def test_full_replay_coverage_is_certified(tmp_path: Path) -> None:
+    key = generate_key()
+    path = tmp_path / "ledger.jsonl"
+    ledger = HoldoutLedger(path)
+    plan = make_plan(key)
+    ledger.freeze_plan(plan)
+    entrants = [_forfeiting_greedy(set()), baseline_entrant("random")]  # never fails
+    report = roundtrip(run_holdout(plan, entrants, key=key, ledger=ledger))
+    check = verify_report(report, key=key, ledger=HoldoutLedger(path))
+    assert (check["plays_replayed"], check["forfeits_not_replayed"]) == (8, 0)
+    assert check["replay_coverage"] == "full" and check["replay"] == "replayed"
+    assert check["certified"] is True

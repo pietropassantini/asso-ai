@@ -78,12 +78,14 @@
   "verify": {
    "certification_claim": false,
    "certified": false,
+   "forfeits_not_replayed": 0,
    "numerical": "recomputed",
    "ok": true,
    "plays": 256,
    "plays_replayed": 0,
    "registration": "not verified: no holdout ledger supplied",
    "replay": "not replayed: holdout key not supplied",
+   "replay_coverage": "0/256",
    "results_digest": "609f29f00722b70d471bfa5fcd9c9b5edc9721b2d33cd35e8b40503fdf5823a0",
    "schedule": "preregistered"
   }
@@ -264,12 +266,14 @@
   "verify": {
    "certification_claim": false,
    "certified": false,
+   "forfeits_not_replayed": 0,
    "numerical": "recomputed",
    "ok": true,
    "plays": 384,
    "plays_replayed": 384,
    "registration": "none: no registration claimed",
    "replay": "replayed",
+   "replay_coverage": "full",
    "results_digest": "007019ca75849fc0ff16abffa4f17e48fa5a4cd0384351e93affd3842aa3823f",
    "schedule": "preregistered"
   }
@@ -420,12 +424,14 @@
   "verify": {
    "certification_claim": false,
    "certified": false,
+   "forfeits_not_replayed": 0,
    "numerical": "recomputed",
    "ok": true,
    "plays": 24000,
    "plays_replayed": 0,
    "registration": "none: no registration claimed",
    "replay": "not replayed: action logs not included",
+   "replay_coverage": "0/24000",
    "results_digest": "2602565ae0ea9636b71a13d0aa476e9bd2a423cfd95c153734a4071484035734",
    "schedule": "preregistered"
   }

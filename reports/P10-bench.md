@@ -1,15 +1,24 @@
 # Report P10 — Bench ufficiale
 
-Status: **WAITING_INDEPENDENT_REVIEW** (R1).
+Status: **WAITING_INDEPENDENT_REVIEW** (R2).
 
-- The first submission (`4793f1c`) was reviewed **FAIL**, with blocking findings B1–B3 and the Gitleaks CI gate (`docs/review/P10-bench.md`, commit `e9a207d`).
-- R1 addresses all of them; see "R1 — response to the review".
-- PASS is **not** declared here. It needs a re-review of the three blocking cases and human sign-off of ADR-0012 (Proposed), which covers the contract, the 0.25 points/hand minimum relevant difference and the freeze tag.
+- The first submission (`4793f1c`) was reviewed **FAIL**: blocking findings B1–B3 and the Gitleaks CI gate (`docs/review/P10-bench.md`, commit `e9a207d`). R1 addressed them.
+- The recheck of R1 (`37df9c9`, review commit `72a7d7f`) was **FAIL**. R1 and R3 are closed. Still open: a residual of R2 (a run with forfeits could be certified without replay) and the CI secret scan, which stopped on a missing action license.
+- R2 addresses both; see "R2 — response to the recheck".
+- PASS is **not** declared here. It needs a recheck and human sign-off of ADR-0012 (Proposed).
+
+## R2 — response to the recheck
+
+| Finding | Fix | Regression tests |
+|---|---|---|
+| **R2 residual.** A registered all-forfeit run with certified entrants was verified as `certified=true` with `plays_replayed=0/8`. | **Full replay coverage.** `verify_report` counts forfeited plays separately (`forfeits_not_replayed`). The replay outcome is `partially replayed` when any play is forfeited. It reports `replay_coverage` (`full` or `replayed/plays`). **`certified` now requires `plays_replayed == plays`.**<br><br>Forfeit scores stay in the statistics unchanged. A report with any forfeit is never certified by this contract: forfeits go to the audit and contestation procedure. Certifying forfeits independently would need a specified evidence format and a contract amendment (ADR-0012 "Forfeits and certification"). Report format and evidence digests are unchanged; only the verification outcome changed. | `test_forfeited_plays_block_certification` on a registered plan with certified baseline identities and injected decision timeouts: **all-forfeit** (8/8) and **partial** (2/8, rotation 1). Both keep the forfeit scores, are verified against the ledger, give `partially replayed` and `certified=false`. `test_full_replay_coverage_is_certified` covers the same setup with no failure: 8/8 replayed, `full`, `certified=true`. |
+| **CI secret scan stopped** (gitleaks-action reported a missing license, run `46727518181`) | The Secret scan job now runs the **open-source gitleaks CLI 8.30.1**. It downloads the official release archive and checks it against a pinned SHA-256 (`551f6fc8…2470eb`, taken from the release's checksums file). It scans the **full git history** with `--redact --exit-code 1`. `.gitleaksignore` still holds only the two exact R0 fingerprints. | CI run on the R2 commit (pending, after push). This could not be run locally: Windows host, no gitleaks binary. |
+| Whitespace: trailing blank line in BACKLOG.md | Removed; `git diff --check` is clean. | — |
 
 | Field | Value |
 |---|---|
 | Step | P10 — Bench ufficiale (PRD §4, CP10; protocol PRD §5) |
-| Branch | `p10-bench` (from `main` @ `22823bd`); R0 `134e3bc`/`4793f1c`, review `e9a207d`, R1 `069109c` |
+| Branch | `p10-bench` (from `main` @ `22823bd`); R0 `134e3bc`/`4793f1c`, review `e9a207d`, R1 `069109c`, recheck `72a7d7f`, R2 see BACKLOG |
 | Dependencies | P04 APPROVED, P05 APPROVED, P09 DONE (`559c8ee`, ADR-0011 Accepted) |
 | Contracts | `asso-bench-protocol-0.1.0` (digest `4d5e477b449d93f2a453ba9d3aed1b06bc48013a2104fec51003b8ebe4019157`, **unchanged in R1**), `asso-bench-schedule-0.1.0`, `asso-bench-report-0.2.0` (R1), `asso-bench-plan-0.1.0`, `asso-bench-ledger-0.1.0` (R1 events) |
 | Environment | Windows 11 (AMD64), CPython 3.14.0, NumPy 2.5.5 |
@@ -63,7 +72,7 @@ Out of scope (P11): arena registry, upload, scheduler, database, anchoring the l
 | `.venv/Scripts/python -m ruff check .` | All checks passed |
 | `.venv/Scripts/python -m ruff format --check .` | 136 files already formatted |
 | `.venv/Scripts/python -m mypy` | Success: no issues found in 131 source files |
-| `.venv/Scripts/python -m pytest -o addopts="" -q` | **1050 passed, 9 skipped** (588 s, run in parallel with the pilot). The skips are the Linux-only isolation tests and the 4 POSIX key-permission tests (Windows host). |
+| `.venv/Scripts/python -m pytest -o addopts="" -q` | R2: **1053 passed, 9 skipped** (568 s). R1: 1050 passed, 9 skipped (588 s, run in parallel with the pilot). The skips are the Linux-only isolation tests and the 4 POSIX key-permission tests (Windows host). |
 | `reference_run.py pilot` | exit 0; 24 000 plays; 2135.3 s |
 | `reference_run.py mixed` | exit 0; 384 plays |
 | `reference_run.py holdout-demo` | exit 0; 256 plays; 3 refusals triggered |

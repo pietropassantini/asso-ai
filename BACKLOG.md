@@ -535,3 +535,19 @@ Evidence regenerated (pilot statistics identical to R0). Suite **1050
 passed / 9 skipped**, ruff/mypy green. Status **WAITING_INDEPENDENT_REVIEW**
 (re-review of B1–B3 and human sign-off of ADR-0012 pending); no merge.
 
+Recheck P10 2026-12-01 (`docs/review/P10-bench.md`, commit `72a7d7f`,
+reviewed `37df9c9`): **FAIL**. Closed: R1 (ledger claims, verified with
+concurrent Linux processes) and R3 (key mode 0600 under umask 000). Open:
+R2 residual (a registered run with all plays forfeited verified as
+`certified=true` with 0 plays replayed); CI secret scan stopped on a missing
+gitleaks-action license (run `46727518181`).
+
+R2 P10 (2026-12-01): certification now requires full replay coverage
+(`plays_replayed == plays`). Forfeited plays keep their forfeit score but are
+reported as `forfeits_not_replayed`, with replay `partially replayed`, and a
+report with any forfeit is never certified (ADR-0012 "Forfeits and
+certification"). Regression tests cover the all-forfeit and partial-forfeit
+cases on a registered run with certified entrants, plus a fully replayed
+certified run. CI secret scan now uses the open-source gitleaks CLI 8.30.1
+(pinned, SHA-256 verified, full history). Trailing blank line removed from
+this file. Status **WAITING_INDEPENDENT_REVIEW**; no merge.

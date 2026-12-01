@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P10 |
 | Title | Bench ufficiale |
-| Status | **WAITING_INDEPENDENT_REVIEW** (R1 after review FAIL on `4793f1c`; ADR-0012 Proposed: needs review PASS and human sign-off) |
+| Status | **WAITING_INDEPENDENT_REVIEW** (R2 after recheck FAIL on `37df9c9`; ADR-0012 Proposed: needs review PASS and human sign-off) |
 | Depends on | P04 (APPROVED), P05 (APPROVED), P09 (DONE, merged `559c8ee`, ADR-0011 Accepted) |
 | PRD section | docs/PRD.md §4 P10, §5 |
 | Branch | `p10-bench` (from `main` @ `22823bd`) |
@@ -89,5 +89,9 @@ paired deals, rotazione posti, report e rating.
   B2 certification evidence, B3 key file permissions; CI Gitleaks false
   positives. All addressed in R1 (see `reports/P10-bench.md`, "R1 —
   response to the review").
-- Pending: re-review of R1 and human sign-off of ADR-0012 (contract, the
+- Recheck 2026-12-01 (commit `72a7d7f`, reviewed `37df9c9`): **FAIL** —
+  R1/R3 closed; R2 residual (certified with forfeited, unreplayed plays)
+  and CI secret scan (gitleaks-action license). Addressed in R2: full
+  replay coverage required for certification; pinned gitleaks CLI.
+- Pending: recheck of R2 and human sign-off of ADR-0012 (contract, the
   0.25 minimum relevant difference, freeze tag `asso-bench-protocol-0.1.0`).
