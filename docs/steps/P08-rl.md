@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P08 |
 | Title | Reinforcement learning |
-| Status | **APPROVED** (independent review PASS; notes N1–N3 fixed in R1 `2183551`; human sign-off 2026-12-01; ADR-0010 Accepted) |
+| Status | **DONE** (independent review PASS; notes N1–N3 fixed in R1 `2183551`; human sign-off 2026-12-01; ADR-0010 Accepted; merged into `main` as `a955172`, CI `46631655660` green) |
 | Depends on | P07 (DONE, merged `4d6a6c4`, ADR-0009 Accepted) |
 | PRD section | docs/PRD.md §4 P08 |
 | Branch | `p08-rl` |

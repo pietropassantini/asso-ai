@@ -14,7 +14,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P05 | Runtime e formato | CP05 | 03 | APPROVED |
 | P06 | CLI e server | CP06 | 04, 05 | DONE |
 | P07 | Dataset e training supervisato | CP07 | 04, 05 | DONE |
-| P08 | Reinforcement learning | CP08 | 07 | APPROVED |
+| P08 | Reinforcement learning | CP08 | 07 | DONE |
 | P09 | Self-play e cooperazione | CP09 | 08 | TODO |
 | P10 | Bench ufficiale | CP10 | 04, 05, 09 | TODO |
 | P11 | Arena backend | CP11 | 10 | TODO |
@@ -426,3 +426,9 @@ Final gate P08 (2026-12-01): review **PASS** and **human sign-off**
 ("Review PASS, ADR-0010 approvato") on the R1 implementation `2183551`
 (`asso-dqn-0.2.0`). **ADR-0010 Accepted**, P08 **APPROVED**; merge
 `p08-rl` → `main` follows this record.
+
+Merge 2026-12-01: `p08-rl` → `main` merge commit `a955172` (branch head
+`0a05031`); merge tree re-verified locally (suite **873 passed / 4
+skipped**, ruff check/format and mypy green); exact-merge CI run
+`46631655660` on `a955172` **success** (Quality 3.12/3.14, Secret scan,
+Dependency inventory). P08 **APPROVED/DONE**; ADR-0010 **Accepted**.
