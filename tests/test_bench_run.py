@@ -20,7 +20,7 @@ from asso.bench import (
     build_report,
     custom_entrant,
     generate_key,
-    key_commitment,
+    holdout_commitment,
     open_package_entrant,
     run_bench,
     verify_report,
@@ -118,7 +118,8 @@ def test_runs_are_reproducible_and_verifiable() -> None:
     assert first["results_digest"] == second["results_digest"]
     check = verify_report(roundtrip(first))
     assert check["ok"] and check["replay"] == "replayed" and check["plays_replayed"] == 16
-    assert first["certification"]["certified"] is False
+    assert first["certification"]["claimed"] is False
+    assert check["certified"] is False and check["registration"].startswith("none")
     assert first["certification"]["official_protocol"] is False  # FAST protocol
 
 
@@ -222,7 +223,7 @@ def test_reports_without_logs_are_recomputed_but_not_replayed() -> None:
     assert "actions" not in report["plays"][0]
     assert build_report(run, logs=True)["results_digest"] == report["results_digest"]
     check = verify_report(roundtrip(report))
-    assert check["replay"].startswith("not replayed") and check["results"] == "recomputed"
+    assert check["replay"].startswith("not replayed") and check["numerical"] == "recomputed"
 
 
 # -- holdout --------------------------------------------------------------------
@@ -239,14 +240,14 @@ def test_holdout_runs_need_the_key_to_replay() -> None:
         protocol=FAST,
     )
     report = roundtrip(build_report(run))
-    assert report["key_commitment"] == key_commitment(key)
+    assert report["holdout_commitment"] == holdout_commitment(key)
     assert key.hex() not in json.dumps(report)
     assert verify_report(report)["replay"] == "not replayed: holdout key not supplied"
     assert verify_report(report, key=key)["plays_replayed"] == 8
     with pytest.raises(BenchError, match="commitment"):
         verify_report(report, key=generate_key())
     assert report["certification"]["holdout_namespace"] is True
-    assert report["certification"]["certified"] is False  # no plan, uncertified entrants
+    assert report["certification"]["claimed"] is False  # no plan, uncertified entrants
 
 
 def test_holdout_without_key_is_refused_before_play() -> None:

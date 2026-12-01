@@ -27,7 +27,7 @@ from .errors import BenchError
 
 BENCH_PROTOCOL_VERSION: Final[str] = "asso-bench-protocol-0.1.0"
 SCHEDULE_VERSION: Final[str] = "asso-bench-schedule-0.1.0"
-REPORT_VERSION: Final[str] = "asso-bench-report-0.1.0"
+REPORT_VERSION: Final[str] = "asso-bench-report-0.2.0"
 PLAN_VERSION: Final[str] = "asso-bench-plan-0.1.0"
 LEDGER_VERSION: Final[str] = "asso-bench-ledger-0.1.0"
 

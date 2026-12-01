@@ -2,48 +2,49 @@
  "holdout_demo": {
   "certification": {
    "all_entrants_certified": false,
-   "certified": false,
+   "claimed": false,
    "holdout_namespace": true,
+   "note": "a claim: certified only when verify_report confirms the registration against the holdout ledger and replays every play with the key",
    "official_protocol": true,
-   "registered_plan": true
+   "registration_claimed": true
   },
   "file": "holdout-demo.json",
   "forfeits": 0,
   "latency": {
    "asso-zero-memory-s0": {
     "decisions": 5120,
-    "max_ms": 5.894100002478808,
-    "p50_ms": 0.8360000210814178,
-    "p95_ms": 1.666500000283122
+    "max_ms": 12.785500031895936,
+    "p50_ms": 0.7399999885819852,
+    "p95_ms": 1.4412999735213816
    },
    "classic": {
     "decisions": 5120,
-    "max_ms": 2.1015999955125153,
-    "p50_ms": 0.03789999755099416,
-    "p95_ms": 0.09520002640783787
+    "max_ms": 19.556299957912415,
+    "p50_ms": 0.0344999716617167,
+    "p95_ms": 0.0860999571159482
    }
   },
   "leaderboard": [
    {
-    "entrant": "asso-zero-memory-s0",
+    "entrant": "classic",
     "mean_diff_ci": null,
-    "mean_diff_per_hand": -0.328125,
+    "mean_diff_per_hand": 1.671875,
     "rank": 1,
-    "rating": 1506.035543065327,
+    "rating": 1540.2721864418713,
     "rating_ci": [
-     1432.678320376798,
-     1536.4702992616992
+     1499.6518275572914,
+     1594.8618371139182
     ]
    },
    {
-    "entrant": "classic",
+    "entrant": "asso-zero-memory-s0",
     "mean_diff_ci": null,
-    "mean_diff_per_hand": 0.328125,
+    "mean_diff_per_hand": -1.671875,
     "rank": 2,
-    "rating": 1493.964456934673,
+    "rating": 1459.7278135581287,
     "rating_ci": [
-     1463.5297007383008,
-     1567.321679623202
+     1405.1381628860818,
+     1500.3481724427086
     ]
    }
   ],
@@ -52,45 +53,49 @@
     "block_summary": {
      "blocks": 32,
      "ci": [
-      -0.9375,
-      1.609375
+      0.6875,
+      2.734375
      ],
      "ci_level": 0.95,
-     "mean": 0.328125,
-     "sd": 3.7494287199260707,
-     "se": 0.6628116183588302
+     "mean": 1.671875,
+     "sd": 3.094243810378315,
+     "se": 0.5469901952407521
     },
-    "draws": 4,
+    "draws": 12,
     "first": "classic",
     "hands": 256,
-    "losses": 116,
-    "mean_diff_per_hand": 0.328125,
-    "p_holm": 0.6412,
-    "p_value": 0.6412,
+    "losses": 84,
+    "mean_diff_per_hand": 1.671875,
+    "p_holm": 0.004,
+    "p_value": 0.004,
     "permutation": "monte_carlo",
-    "required_distributions": 1766,
+    "required_distributions": 1203,
     "second": "asso-zero-memory-s0",
-    "verdict": "inconclusive at the preregistered alpha",
-    "wins": 136
+    "verdict": "difference detected: classic ahead",
+    "wins": 160
    }
   ],
   "verify": {
+   "certification_claim": false,
+   "certified": false,
+   "numerical": "recomputed",
    "ok": true,
    "plays": 256,
    "plays_replayed": 0,
+   "registration": "not verified: no holdout ledger supplied",
    "replay": "not replayed: holdout key not supplied",
-   "results": "recomputed",
-   "results_digest": "39bd7f1d0f431f97e5458f520669b0bdfd736b2f0b2c4e0ea8a5019c18ef5a5d",
+   "results_digest": "609f29f00722b70d471bfa5fcd9c9b5edc9721b2d33cd35e8b40503fdf5823a0",
    "schedule": "preregistered"
   }
  },
  "mixed": {
   "certification": {
    "all_entrants_certified": false,
-   "certified": false,
+   "claimed": false,
    "holdout_namespace": false,
+   "note": "a claim: certified only when verify_report confirms the registration against the holdout ledger and replays every play with the key",
    "official_protocol": true,
-   "registered_plan": false
+   "registration_claimed": false
   },
   "entrants": {
    "asso-zero-memory-s0": {
@@ -175,27 +180,27 @@
   "latency": {
    "asso-zero-memory-s0": {
     "decisions": 3840,
-    "max_ms": 315.9361000289209,
-    "p50_ms": 1.366600045002997,
-    "p95_ms": 2.947599976323545
+    "max_ms": 27.486099977977574,
+    "p50_ms": 1.267499988898635,
+    "p95_ms": 2.587699971627444
    },
    "classic": {
     "decisions": 3840,
-    "max_ms": 6.337400001939386,
-    "p50_ms": 0.06029999349266291,
-    "p95_ms": 0.15189999248832464
+    "max_ms": 5.531099974177778,
+    "p50_ms": 0.056800025049597025,
+    "p95_ms": 0.14670001110062003
    },
    "greedy": {
     "decisions": 3840,
-    "max_ms": 2.839100023265928,
-    "p50_ms": 0.055699958465993404,
-    "p95_ms": 0.1379000023007393
+    "max_ms": 3.6417999654076993,
+    "p50_ms": 0.05169998621568084,
+    "p95_ms": 0.13399997260421515
    },
    "random": {
     "decisions": 3840,
-    "max_ms": 1.4702000189572573,
-    "p50_ms": 0.02069998299703002,
-    "p95_ms": 0.03300001844763756
+    "max_ms": 4.323099972680211,
+    "p50_ms": 0.018900027498602867,
+    "p95_ms": 0.032599957194179296
    }
   },
   "leaderboard": [
@@ -257,43 +262,47 @@
    }
   ],
   "verify": {
+   "certification_claim": false,
+   "certified": false,
+   "numerical": "recomputed",
    "ok": true,
    "plays": 384,
    "plays_replayed": 384,
+   "registration": "none: no registration claimed",
    "replay": "replayed",
-   "results": "recomputed",
-   "results_digest": "9969271c30aeae07501aca902ae2f625a3bbbb7a2ca59c31655701799bf35e0b",
+   "results_digest": "007019ca75849fc0ff16abffa4f17e48fa5a4cd0384351e93affd3842aa3823f",
    "schedule": "preregistered"
   }
  },
  "pilot": {
   "certification": {
    "all_entrants_certified": true,
-   "certified": false,
+   "claimed": false,
    "holdout_namespace": false,
+   "note": "a claim: certified only when verify_report confirms the registration against the holdout ledger and replays every play with the key",
    "official_protocol": true,
-   "registered_plan": false
+   "registration_claimed": false
   },
   "file": "pilot-dev-1000.json.gz",
   "forfeits": 0,
   "latency": {
    "classic": {
     "decisions": 320000,
-    "max_ms": 131.580000044778,
-    "p50_ms": 0.042599975131452084,
-    "p95_ms": 0.12640003114938736
+    "max_ms": 105.09309999179095,
+    "p50_ms": 0.042000028770416975,
+    "p95_ms": 0.12099999003112316
    },
    "greedy": {
     "decisions": 320000,
-    "max_ms": 241.24240002129227,
-    "p50_ms": 0.03980001201853156,
-    "p95_ms": 0.11220003943890333
+    "max_ms": 37.83839999232441,
+    "p50_ms": 0.03920000744983554,
+    "p95_ms": 0.10750000365078449
    },
    "random": {
     "decisions": 320000,
-    "max_ms": 184.18030004249886,
-    "p50_ms": 0.013599987141788006,
-    "p95_ms": 0.02659996971487999
+    "max_ms": 22.423800022806972,
+    "p50_ms": 0.01290004001930356,
+    "p95_ms": 0.025900022592395544
    }
   },
   "leaderboard": [
@@ -409,12 +418,15 @@
    }
   ],
   "verify": {
+   "certification_claim": false,
+   "certified": false,
+   "numerical": "recomputed",
    "ok": true,
    "plays": 24000,
    "plays_replayed": 0,
+   "registration": "none: no registration claimed",
    "replay": "not replayed: action logs not included",
-   "results": "recomputed",
-   "results_digest": "ee356536ea3c6222c8f4858acb51a60cc38ae69b1c338355be0e48afa865e3f9",
+   "results_digest": "2602565ae0ea9636b71a13d0aa476e9bd2a423cfd95c153734a4071484035734",
    "schedule": "preregistered"
   }
  }

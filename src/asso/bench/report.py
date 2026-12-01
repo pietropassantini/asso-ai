@@ -28,7 +28,9 @@ from asso.runtime.quantiles import nearest_rank_percentile
 from asso.sdk import record_from_actions
 
 from .errors import BenchError
+from .ledger import BenchPlan, HoldoutLedger, is_sha256_hex
 from .protocol import (
+    LEDGER_VERSION,
     OFFICIAL_PROTOCOL_DIGEST,
     REPORT_VERSION,
     BenchProtocol,
@@ -37,7 +39,7 @@ from .protocol import (
 )
 from .runner import BenchRun, Mode
 from .schedule import base_deal, clone_seatings, mixed_seatings, mixed_tables, rotated_deal
-from .seeds import deal_seed, key_commitment
+from .seeds import deal_seed, holdout_commitment
 from .stats import (
     TeamGame,
     analysis_rng,
@@ -63,7 +65,8 @@ NOTES = (
     "A scientific report: separate from any show tournament. Points and "
     "uncertainty are always reported next to the ratings.",
     "Development-namespace runs may be used for tuning; only holdout runs of a "
-    "registered plan with certified entrants are certified results.",
+    "plan frozen and claimed in the holdout ledger, with certified entrants and "
+    "every play replayed, are certified (see verify_report).",
 )
 
 
@@ -346,17 +349,23 @@ def _latency(samples: Sequence[float]) -> dict[str, Any]:
 
 
 def _results_core(report: Mapping[str, Any]) -> dict[str, Any]:
+    """Everything the results digest covers (deterministic content + claims)."""
     return {
         "report_version": report["report_version"],
         "protocol_digest": report["protocol_digest"],
-        "plan_digest": report["plan_digest"],
+        "registration": report["registration"],
         "mode": report["mode"],
         "namespace": report["namespace"],
-        "key_commitment": report["key_commitment"],
+        "holdout_commitment": report["holdout_commitment"],
         "start": report["start"],
         "distributions": report["distributions"],
         "entrants": [
-            {"name": entrant["name"], "kind": entrant["kind"], "sha256": entrant["sha256"]}
+            {
+                "name": entrant["name"],
+                "kind": entrant["kind"],
+                "sha256": entrant["sha256"],
+                "certified": bool(entrant["execution"].get("certified", False)),
+            }
             for entrant in report["entrants"]
         ],
         "deal_digests": report["deal_digests"],
@@ -365,21 +374,93 @@ def _results_core(report: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _certification_claim(report: Mapping[str, Any]) -> dict[str, Any]:
+    """The certification a report *claims*, derived from its digested content only.
+
+    ``registration_claimed`` means the report carries a ledger registration
+    record; whether the ledger confirms it is a separate outcome of
+    :func:`verify_report` (``registration`` / ``certified``).
+    """
+    official = report["protocol_digest"] == OFFICIAL_PROTOCOL_DIGEST
+    holdout = report["namespace"] == "holdout"
+    registered = report["registration"] is not None
+    entrants_ok = all(
+        bool(entrant["execution"].get("certified", False)) for entrant in report["entrants"]
+    )
+    return {
+        "official_protocol": official,
+        "holdout_namespace": holdout,
+        "registration_claimed": registered,
+        "all_entrants_certified": entrants_ok,
+        "claimed": bool(official and holdout and registered and entrants_ok),
+        "note": "a claim: certified only when verify_report confirms the registration "
+        "against the holdout ledger and replays every play with the key",
+    }
+
+
+def _check_registration(
+    registration: Mapping[str, Any],
+    *,
+    protocol_digest: str,
+    mode: str,
+    namespace: str,
+    commitment: str | None,
+    start: int,
+    distributions: int,
+    entrants: Sequence[tuple[str, str]],
+) -> None:
+    """A registration must describe exactly this run (internal consistency)."""
+    if set(registration) != {"ledger_version", "plan", "plan_digest", "claim_hash"}:
+        raise BenchError("malformed registration record")
+    if registration["ledger_version"] != LEDGER_VERSION:
+        raise BenchError(f"unsupported ledger version {registration['ledger_version']!r}")
+    plan = BenchPlan.from_dict(registration["plan"])
+    if plan.digest() != registration["plan_digest"]:
+        raise BenchError("registration plan digest does not match its plan")
+    if not is_sha256_hex(registration["claim_hash"]):
+        raise BenchError("registration claim hash is not a SHA-256")
+    if (
+        namespace != "holdout"
+        or plan.protocol_digest != protocol_digest
+        or plan.mode != mode
+        or plan.holdout_commitment != commitment
+        or plan.start != start
+        or plan.distributions != distributions
+        or plan.entrants != tuple(entrants)
+    ):
+        raise BenchError("registration plan does not describe this run")
+
+
 def build_report(
-    run: BenchRun, *, logs: bool = True, plan_digest: str | None = None
+    run: BenchRun, *, logs: bool = True, registration: Mapping[str, Any] | None = None
 ) -> dict[str, Any]:
-    """Assemble the report of `run` (results + operational + certification)."""
+    """Assemble the report of `run` (results + operational + certification claim).
+
+    `registration` is the record returned by :meth:`HoldoutLedger.claim`; it
+    must describe exactly this run (protocol, mode, holdout commitment,
+    distributions, entrants by name/hash/order) or the report is refused.
+    """
+    if registration is not None:
+        _check_registration(
+            registration,
+            protocol_digest=run.protocol.digest(),
+            mode=run.mode,
+            namespace=run.namespace,
+            commitment=run.holdout_commitment,
+            start=run.start,
+            distributions=run.distributions,
+            entrants=[(entrant.name, entrant.sha256) for entrant in run.entrants],
+        )
     names = [entrant.name for entrant in run.entrants]
     plays = [play.to_dict(logs=logs) for play in run.plays]
-    protocol_digest = run.protocol.digest()
     report: dict[str, Any] = {
         "report_version": REPORT_VERSION,
         "protocol": run.protocol.to_dict(),
-        "protocol_digest": protocol_digest,
-        "plan_digest": plan_digest,
+        "protocol_digest": run.protocol.digest(),
+        "registration": None if registration is None else dict(registration),
         "mode": run.mode,
         "namespace": run.namespace,
-        "key_commitment": run.key_commitment,
+        "holdout_commitment": run.holdout_commitment,
         "start": run.start,
         "distributions": run.distributions,
         "entrants": [entrant.describe() for entrant in run.entrants],
@@ -401,17 +482,7 @@ def build_report(
         "recorded in each entrant's execution facts",
         "forfeit_audit": forfeits,
     }
-    official = protocol_digest == OFFICIAL_PROTOCOL_DIGEST
-    all_certified = all(entrant.certified for entrant in run.entrants)
-    report["certification"] = {
-        "official_protocol": official,
-        "holdout_namespace": run.namespace == "holdout",
-        "registered_plan": plan_digest is not None,
-        "all_entrants_certified": all_certified,
-        "certified": bool(
-            official and run.namespace == "holdout" and plan_digest is not None and all_certified
-        ),
-    }
+    report["certification"] = _certification_claim(report)
     report["notes"] = list(NOTES)
     return report
 
@@ -434,10 +505,29 @@ def _expected_seatings(
     ]
 
 
-def verify_report(report: Mapping[str, Any], *, key: bytes | None = None) -> dict[str, Any]:
-    """Like :func:`_verify`, but a malformed report is a :class:`BenchError` too."""
+def verify_report(
+    report: Mapping[str, Any],
+    *,
+    key: bytes | None = None,
+    ledger: HoldoutLedger | None = None,
+) -> dict[str, Any]:
+    """Check a report; a malformed or inconsistent one is a :class:`BenchError`.
+
+    Distinct outcomes (review B2):
+
+    - ``numerical`` - schedule, results digest and every result recomputed
+      from the plays (always, or the call raises);
+    - ``replay`` - every completed play replayed from its seed and log
+      (needs the logs, and the key for holdout);
+    - ``registration`` - the plan/claim/result confirmed in the supplied
+      holdout ledger, or explicitly not verified;
+    - ``certification_claim`` - what the report claims (checked consistent
+      with its own content);
+    - ``certified`` - true only when the claim holds **and** the registration
+      was verified against the ledger **and** every play was replayed.
+    """
     try:
-        return _verify(report, key)
+        return _verify(report, key, ledger)
     except (
         KeyError,
         TypeError,
@@ -450,14 +540,9 @@ def verify_report(report: Mapping[str, Any], *, key: bytes | None = None) -> dic
         raise BenchError(f"malformed report: {exc!r}") from exc
 
 
-def _verify(report: Mapping[str, Any], key: bytes | None) -> dict[str, Any]:
-    """Re-derive and check everything a report claims; raise :class:`BenchError`.
-
-    Checks: versions and protocol digest, the preregistered schedule, the
-    results digest, every result recomputed from the plays and — when logs
-    are included and the seeds can be derived — a full replay of every
-    completed play (deal digests, final digests, points, log hashes).
-    """
+def _verify(
+    report: Mapping[str, Any], key: bytes | None, ledger: HoldoutLedger | None
+) -> dict[str, Any]:
     if report.get("report_version") != REPORT_VERSION:
         raise BenchError(f"unsupported report_version {report.get('report_version')!r}")
     try:
@@ -471,6 +556,7 @@ def _verify(report: Mapping[str, Any], key: bytes | None) -> dict[str, Any]:
     distributions = report["distributions"]
     start = report["start"]
     plays = report["plays"]
+    namespace = report["namespace"]
     if len(report["deal_digests"]) != distributions:
         raise BenchError("one deal digest per distribution is required")
 
@@ -498,7 +584,22 @@ def _verify(report: Mapping[str, Any], key: bytes | None) -> dict[str, Any]:
     if canonical_json(recomputed) != canonical_json(report["results"]):
         raise BenchError("results do not match a recomputation from the plays")
 
-    namespace = report["namespace"]
+    registration = report["registration"]
+    if registration is not None:
+        _check_registration(
+            registration,
+            protocol_digest=report["protocol_digest"],
+            mode=mode,
+            namespace=namespace,
+            commitment=report["holdout_commitment"],
+            start=start,
+            distributions=distributions,
+            entrants=[(entrant["name"], entrant["sha256"]) for entrant in report["entrants"]],
+        )
+    claim = _certification_claim(report)
+    if canonical_json(claim) != canonical_json(report["certification"]):
+        raise BenchError("the certification block contradicts the report content")
+
     replayed = 0
     replay_status: str
     if namespace == "holdout" and key is None:
@@ -507,7 +608,7 @@ def _verify(report: Mapping[str, Any], key: bytes | None) -> dict[str, Any]:
         replay_status = "not replayed: action logs not included"
     else:
         if namespace == "holdout" and (
-            key is None or key_commitment(key) != report["key_commitment"]
+            key is None or holdout_commitment(key) != report["holdout_commitment"]
         ):
             raise BenchError("holdout key does not match the report commitment")
         bases = {}
@@ -531,14 +632,29 @@ def _verify(report: Mapping[str, Any], key: bytes | None) -> dict[str, Any]:
                 raise BenchError(f"play d={play['d']} r={play['r']} s={play['s']} replay mismatch")
             replayed += 1
         replay_status = "replayed"
+
+    if registration is None:
+        registration_status = "none: no registration claimed"
+    elif ledger is None:
+        registration_status = "not verified: no holdout ledger supplied"
+    else:
+        ledger.verify_registration(report)
+        registration_status = "verified against the holdout ledger"
     return {
         "ok": True,
         "results_digest": report["results_digest"],
         "schedule": "preregistered",
-        "results": "recomputed",
+        "numerical": "recomputed",
         "replay": replay_status,
         "plays_replayed": replayed,
         "plays": len(plays),
+        "registration": registration_status,
+        "certification_claim": claim["claimed"],
+        "certified": bool(
+            claim["claimed"]
+            and registration_status == "verified against the holdout ledger"
+            and replay_status == "replayed"
+        ),
     }
 
 

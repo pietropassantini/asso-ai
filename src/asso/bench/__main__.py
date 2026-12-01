@@ -7,11 +7,15 @@ Subcommands::
     run    --mode M --entrant ... --distributions N [--start S] --out R
                                      development run (public seeds; tuning allowed)
     plan   --mode M --entrant ... --distributions N --key KEY
-           --sizing-reference DIGEST --ledger L --out PLAN
-                                     freeze a holdout plan in the ledger
+           --pilot PILOT_REPORT --ledger L --out PLAN
+                                     freeze a holdout plan in the ledger (the pilot
+                                     report is verified; its digest becomes the
+                                     plan's sizing reference)
     holdout --plan PLAN --entrant ... --key KEY --ledger L --out R
                                      run a frozen plan once on the reserved seeds
-    verify REPORT [--key KEY]        recompute results and replay the plays (.json/.json.gz)
+    verify REPORT [--key KEY] [--ledger L]
+                                     recompute results, replay the plays, confirm the
+                                     registration in the ledger (.json/.json.gz)
 
 Entrant spec: ``NAME=baseline:<random|greedy|classic>[:SEED]`` or
 ``NAME=package:<path.asso>``. Packages run in the isolated worker
@@ -48,7 +52,7 @@ from .runner import (
     protocol_limits,
     run_bench,
 )
-from .seeds import generate_key, key_commitment, read_key, write_key
+from .seeds import generate_key, holdout_commitment, read_key, write_key
 
 
 def _parse_spec(spec: str) -> tuple[str, str, str]:
@@ -91,6 +95,25 @@ def _plan_entrants(specs: Sequence[str]) -> tuple[tuple[str, str], ...]:
             package = load_package(Path(target).read_bytes(), protocol_limits(OFFICIAL_PROTOCOL))
             result.append((name, package.archive_sha256))
     return tuple(result)
+
+
+def _read_report(path: Path) -> Any:
+    raw = path.read_bytes()
+    if path.suffix == ".gz":
+        raw = gzip.decompress(raw)
+    return json.loads(raw.decode("utf-8"))
+
+
+def _pilot_reference(path: Path) -> str:
+    """Results digest of a verified official development pilot (plan sizing evidence)."""
+    report = _read_report(path)
+    verify_report(report)
+    if report["protocol_digest"] != OFFICIAL_PROTOCOL_DIGEST:
+        raise BenchError("the pilot report does not use the frozen official protocol")
+    if report["namespace"] != "development":
+        raise BenchError("the sizing pilot must run on the public development seeds")
+    digest: str = report["results_digest"]
+    return digest
 
 
 def _write_json(path: Path, data: Any) -> None:
@@ -136,7 +159,7 @@ def _build_parser() -> argparse.ArgumentParser:
     plan = sub.add_parser("plan")
     add_field(plan)
     plan.add_argument("--key", type=Path, required=True)
-    plan.add_argument("--sizing-reference", required=True)
+    plan.add_argument("--pilot", type=Path, required=True)
     plan.add_argument("--ledger", type=Path, required=True)
     plan.add_argument("--out", type=Path, required=True)
 
@@ -151,6 +174,7 @@ def _build_parser() -> argparse.ArgumentParser:
     verify = sub.add_parser("verify")
     verify.add_argument("report", type=Path)
     verify.add_argument("--key", type=Path)
+    verify.add_argument("--ledger", type=Path)
     return parser
 
 
@@ -181,7 +205,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         return 0
     if args.command == "keygen":
         commitment = write_key(args.out, generate_key())
-        print(canonical_json({"key_file": str(args.out), "key_commitment": commitment}))
+        print(canonical_json({"key_file": str(args.out), "holdout_commitment": commitment}))
         return 0
     if args.command == "run":
         with ExitStack() as stack:
@@ -204,9 +228,9 @@ def _dispatch(args: argparse.Namespace) -> int:
             protocol_digest=OFFICIAL_PROTOCOL.digest(),
             mode=cast(Mode, args.mode),
             distributions=args.distributions,
-            key_commitment=key_commitment(key),
+            holdout_commitment=holdout_commitment(key),
             entrants=_plan_entrants(args.entrants),
-            sizing_reference=args.sizing_reference,
+            sizing_reference=_pilot_reference(args.pilot),
         )
         if args.out.exists():
             raise BenchError(f"refusing to overwrite existing plan {args.out}")
@@ -232,12 +256,12 @@ def _dispatch(args: argparse.Namespace) -> int:
         print(canonical_json(_summary(report)))
         return 0
     if args.command == "verify":
-        raw = args.report.read_bytes()
-        if args.report.suffix == ".gz":
-            raw = gzip.decompress(raw)
-        report = json.loads(raw.decode("utf-8"))
+        report = _read_report(args.report)
         verify_key = read_key(args.key) if args.key is not None else None
-        print(canonical_json(verify_report(report, key=verify_key)))
+        if args.ledger is not None and not args.ledger.exists():
+            raise BenchError(f"ledger {args.ledger} does not exist")
+        ledger = HoldoutLedger(args.ledger) if args.ledger is not None else None
+        print(canonical_json(verify_report(report, key=verify_key, ledger=ledger)))
         return 0
     raise BenchError(f"unknown command {args.command!r}")  # pragma: no cover - argparse
 

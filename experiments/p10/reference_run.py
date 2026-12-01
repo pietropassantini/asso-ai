@@ -18,9 +18,10 @@ Run from the repository root (``pilot`` is long; the others are independent):
   (16 cycles of the 3 tables), with action logs (full replay).
 - ``holdout-demo`` — exercises the official holdout flow end to end with a
   **throwaway** key created in a temporary directory and discarded: plan
-  frozen in a ledger, run once on reserved seeds, second run refused, report
-  verified and replayed with the key. Demonstration only: the key is gone,
-  the entrants include a trusted (uncertified) package, so the report is not
+  frozen in a ledger, run once on reserved seeds, second run refused, an
+  overlapping plan frozen before the run refused at claim time (R1), report
+  verified against the ledger and replayed with the key. Demonstration only:
+  the key is gone, the entrants include a trusted (uncertified) package, so the report is not
   certified by construction. The real holdout key is created by the operator
   (``python -m asso.bench keygen``) and never committed.
 - ``summary`` — verifies every report (schedule, digest, recomputation,
@@ -46,7 +47,7 @@ from asso.bench import (
     baseline_entrant,
     build_report,
     generate_key,
-    key_commitment,
+    holdout_commitment,
     open_package_entrant,
     run_bench,
     run_holdout,
@@ -121,7 +122,9 @@ def holdout_demo() -> None:
     pilot_report = _read(PILOT)
     with tempfile.TemporaryDirectory(prefix="asso-holdout-demo-") as tmp, ExitStack() as stack:
         key = generate_key()
-        ledger = HoldoutLedger(Path(tmp) / "ledger.jsonl")
+        path = Path(tmp) / "ledger.jsonl"
+        ledger = HoldoutLedger(path)
+        greedy = baseline_entrant("greedy")
         entrants = [
             baseline_entrant("classic"),
             open_package_entrant(
@@ -132,11 +135,22 @@ def holdout_demo() -> None:
             protocol_digest=OFFICIAL_PROTOCOL.digest(),
             mode="clone",
             distributions=32,
-            key_commitment=key_commitment(key),
+            holdout_commitment=holdout_commitment(key),
             entrants=tuple((e.name, e.sha256) for e in entrants),
             sizing_reference=pilot_report["results_digest"],
         )
         plan_digest = ledger.freeze_plan(plan)
+        # R1 (review B1): an overlapping plan frozen BEFORE the run (Classic again,
+        # with Greedy) must be refused at claim time, before any play.
+        overlapping = BenchPlan(
+            protocol_digest=plan.protocol_digest,
+            mode="clone",
+            distributions=8,
+            holdout_commitment=plan.holdout_commitment,
+            entrants=(("classic", entrants[0].sha256), ("greedy", greedy.sha256)),
+            sizing_reference=plan.sizing_reference,
+        )
+        ledger.freeze_plan(overlapping)
         report = run_holdout(plan, entrants, key=key, ledger=ledger, progress=_progress)
         refusals: dict[str, str] = {}
         try:
@@ -144,20 +158,26 @@ def holdout_demo() -> None:
         except BenchError as exc:
             refusals["rerun_same_plan"] = str(exc)
         try:
+            run_holdout(overlapping, [entrants[0], greedy], key=key, ledger=HoldoutLedger(path))
+        except BenchError as exc:
+            refusals["overlapping_preregistered_plan"] = str(exc)
+        try:
             ledger.freeze_plan(
                 BenchPlan(
                     protocol_digest=plan.protocol_digest,
                     mode="clone",
                     distributions=64,
-                    key_commitment=plan.key_commitment,
+                    holdout_commitment=plan.holdout_commitment,
                     entrants=plan.entrants,
                     sizing_reference=plan.sizing_reference,
                 )
             )
         except BenchError as exc:
             refusals["new_plan_same_models"] = str(exc)
-        replay = verify_report(json.loads(json.dumps(report)), key=key)
-        without_key = verify_report(json.loads(json.dumps(report)))
+        loaded = json.loads(json.dumps(report))
+        full = verify_report(loaded, key=key, ledger=HoldoutLedger(path))
+        replay_only = verify_report(loaded, key=key)
+        without_key = verify_report(loaded)
         ledger_entries = [
             {"seq": e["seq"], "event": e["event"], "hash": e["hash"]} for e in ledger.entries
         ]
@@ -170,7 +190,8 @@ def holdout_demo() -> None:
             "plan_digest": plan_digest,
             "ledger": ledger_entries,
             "refusals": refusals,
-            "verify_with_key": replay,
+            "verify_with_key_and_ledger": full,
+            "verify_with_key_only": replay_only,
             "verify_without_key": without_key,
         },
     )

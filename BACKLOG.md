@@ -509,3 +509,29 @@ refused, 256 plays replayed with the key). ADR-0012 **Proposed**: needs
 independent review PASS and human sign-off (contract and the 0.25
 threshold). Status **WAITING_INDEPENDENT_REVIEW**; no self-approval, no
 merge.
+
+Independent review P10 2026-12-01 (`docs/review/P10-bench.md`, commit
+`e9a207d`, reviewed HEAD `4793f1c`): **FAIL**. Blocking: **B1** overlapping
+preregistered plans could both run on holdout; **B2** certification without
+registration evidence and contradictory claims accepted by verification;
+**B3** holdout key file created non-exclusively with umask-inherited mode.
+CI run `46713077327` failed at Gitleaks (two false positives on the public
+key commitment). Observations: sizing reference provenance, dating the
+protocol freeze.
+
+R1 P10 (2026-12-01): **B1** `run_holdout` claims the plan in the ledger
+before the first play, re-checking overlap with every plan already claimed
+under the same holdout commitment, under an exclusive lock file with a
+reload from disk (separate ledger instances serialized; aborted runs stay
+consumed); **B2** report `asso-bench-report-0.2.0`: registration record from
+the ledger claim (validated against the run), certification as a digested
+claim checked for consistency, `verify_report(..., ledger=)` with distinct
+numerical / replay / registration / certified outcomes; **B3** key created
+with `O_EXCL` and mode 0600 (+ fchmod), permissive key files refused on
+POSIX; Gitleaks: field renamed `holdout_commitment`, two exact fingerprints
+of `134e3bc` in `.gitleaksignore`; plan sizing reference hex-checked and
+taken by the CLI only from a verified pilot; ADR-0012 freeze-tag procedure.
+Evidence regenerated (pilot statistics identical to R0). Suite **1050
+passed / 9 skipped**, ruff/mypy green. Status **WAITING_INDEPENDENT_REVIEW**
+(re-review of B1–B3 and human sign-off of ADR-0012 pending); no merge.
+

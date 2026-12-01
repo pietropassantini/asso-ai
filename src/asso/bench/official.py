@@ -10,7 +10,7 @@ from .ledger import BenchPlan, HoldoutLedger
 from .protocol import OFFICIAL_PROTOCOL, BenchProtocol, require_official
 from .report import build_report
 from .runner import Entrant, Mode, run_bench
-from .seeds import key_commitment
+from .seeds import holdout_commitment
 
 
 def run_pilot(
@@ -48,14 +48,21 @@ def run_holdout(
     logs: bool = True,
     progress: Callable[[int, int], None] | None = None,
 ) -> dict[str, Any]:
-    """Run a frozen plan on the reserved holdout seeds and record it (once)."""
+    """Run a frozen plan on the reserved holdout seeds and record it (once).
+
+    The plan is **claimed in the ledger before the first play** (under the
+    ledger lock, re-checking that no entrant hash was consumed by another
+    claim under this holdout commitment). The claim is permanent: if the run
+    fails, the plan and its models stay consumed and the ledger shows a
+    claim without a run.
+    """
     require_official(OFFICIAL_PROTOCOL)
     if plan.protocol_digest != OFFICIAL_PROTOCOL.digest():
         raise BenchError("the plan does not use the frozen official protocol")
-    if key_commitment(key) != plan.key_commitment:
+    if holdout_commitment(key) != plan.holdout_commitment:
         raise BenchError("the holdout key does not match the plan commitment")
     plan.check_entrants(entrants)
-    plan_digest = ledger.authorize_run(plan)
+    registration = ledger.claim(plan)
     run = run_bench(
         entrants,
         mode=plan.mode,
@@ -65,7 +72,7 @@ def run_holdout(
         protocol=OFFICIAL_PROTOCOL,
         progress=progress,
     )
-    report = build_report(run, logs=logs, plan_digest=plan_digest)
+    report = build_report(run, logs=logs, registration=registration)
     ledger.record_run(plan, report)
     return report
 

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import os
 import secrets
 from pathlib import Path
 from typing import Final, Literal
@@ -40,22 +41,48 @@ def generate_key() -> bytes:
     return secrets.token_bytes(KEY_BYTES)
 
 
-def key_commitment(key: bytes) -> str:
+def holdout_commitment(key: bytes) -> str:
     _check_key(key)
     return hashlib.sha256(_COMMITMENT_PREFIX + key).hexdigest()
 
 
+KEY_FILE_MODE: Final[int] = 0o600
+"""Owner read/write only (POSIX); enforced at creation, not after the fact."""
+
+
 def write_key(path: Path, key: bytes) -> str:
-    """Write `key` as hex to a **new** file; return its commitment."""
+    """Create `path` exclusively with owner-only permissions; return the commitment.
+
+    Review B3: the file is created atomically with ``O_CREAT | O_EXCL`` (no
+    check-then-write race, never overwrites) and mode ``0o600`` passed to
+    ``open`` itself, then ``fchmod`` to ``0o600`` so a permissive or unusual
+    umask can never widen it. On Windows the mode bits are not an access
+    control: keep the key in a directory only its owner can read.
+    """
     _check_key(key)
-    if path.exists():
-        raise BenchError(f"refusing to overwrite existing key file {path}")
-    path.write_text(key.hex() + "\n", encoding="ascii")
-    return key_commitment(key)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    try:
+        fd = os.open(path, flags, KEY_FILE_MODE)
+    except FileExistsError as exc:
+        raise BenchError(f"refusing to overwrite existing key file {path}") from exc
+    except OSError as exc:
+        raise BenchError(f"cannot create holdout key {path}: {exc}") from exc
+    try:
+        if hasattr(os, "fchmod"):
+            os.fchmod(fd, KEY_FILE_MODE)
+        os.write(fd, (key.hex() + "\n").encode("ascii"))
+    finally:
+        os.close(fd)
+    return holdout_commitment(key)
 
 
 def read_key(path: Path) -> bytes:
+    """Read a key; on POSIX refuse a key file readable by group or others."""
     try:
+        if os.name == "posix" and path.stat().st_mode & 0o077:
+            raise BenchError(
+                f"holdout key {path} is accessible to group/others; chmod 600 it first"
+            )
         text = path.read_text(encoding="ascii").strip()
         key = bytes.fromhex(text)
     except (OSError, UnicodeDecodeError, ValueError) as exc:
@@ -114,9 +141,9 @@ __all__ = [
     "deal_seed",
     "development_seed",
     "generate_key",
+    "holdout_commitment",
     "holdout_seed",
     "is_reserved",
-    "key_commitment",
     "read_key",
     "write_key",
 ]

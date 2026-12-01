@@ -41,7 +41,7 @@ from .runner import (
     run_bench,
 )
 from .schedule import base_deal, clone_seatings, mixed_seatings, mixed_tables, rotated_deal
-from .seeds import deal_seed, generate_key, holdout_seed, is_reserved, key_commitment
+from .seeds import deal_seed, generate_key, holdout_commitment, holdout_seed, is_reserved
 
 __all__ = [
     "BENCH_PROTOCOL_VERSION",
@@ -64,9 +64,9 @@ __all__ = [
     "custom_entrant",
     "deal_seed",
     "generate_key",
+    "holdout_commitment",
     "holdout_seed",
     "is_reserved",
-    "key_commitment",
     "mixed_seatings",
     "mixed_tables",
     "open_package_entrant",

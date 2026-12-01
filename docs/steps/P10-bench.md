@@ -4,7 +4,7 @@
 |-------|-------|
 | ID | P10 |
 | Title | Bench ufficiale |
-| Status | **WAITING_INDEPENDENT_REVIEW** (ADR-0012 Proposed: needs review PASS and human sign-off) |
+| Status | **WAITING_INDEPENDENT_REVIEW** (R1 after review FAIL on `4793f1c`; ADR-0012 Proposed: needs review PASS and human sign-off) |
 | Depends on | P04 (APPROVED), P05 (APPROVED), P09 (DONE, merged `559c8ee`, ADR-0011 Accepted) |
 | PRD section | docs/PRD.md §4 P10, §5 |
 | Branch | `p10-bench` (from `main` @ `22823bd`) |
@@ -36,11 +36,13 @@ paired deals, rotazione posti, report e rating.
   forfeits with audit, latency.
 - `src/asso/bench/stats.py` — block bootstrap CI, sign-flip permutation
   test, Holm, sizing, Elo and rating intervals.
-- `src/asso/bench/report.py` — `asso-bench-report-0.1.0`: analysis,
+- `src/asso/bench/report.py` — `asso-bench-report-0.2.0` (R1): analysis,
   results digest, certification flags, `verify_report` (schedule,
   recomputation, replay).
 - `src/asso/bench/ledger.py`, `official.py` — `BenchPlan`, hash-chained
-  `HoldoutLedger`, `run_pilot`, `run_holdout`.
+  `HoldoutLedger` (R1: exclusive lock, claim before play, registration
+  verification), `run_pilot`, `run_holdout`.
+- `.gitleaksignore` — two exact fingerprints of R0 false positives (R1).
 - `src/asso/bench/__main__.py` — `python -m asso.bench protocol|keygen|run|plan|holdout|verify`.
 - `experiments/p10/reference_run.py` — pilot, mixed dev run, holdout demo,
   summary.
@@ -82,5 +84,10 @@ paired deals, rotazione posti, report e rating.
 
 ## Review
 
-- Pending: independent review (`docs/review/P10-bench.md`) and human
-  sign-off of ADR-0012 (contract + the 0.25 minimum relevant difference).
+- Independent review 2026-12-01 (`docs/review/P10-bench.md`, commit
+  `e9a207d`, reviewed HEAD `4793f1c`): **FAIL** — B1 overlapping plans,
+  B2 certification evidence, B3 key file permissions; CI Gitleaks false
+  positives. All addressed in R1 (see `reports/P10-bench.md`, "R1 —
+  response to the review").
+- Pending: re-review of R1 and human sign-off of ADR-0012 (contract, the
+  0.25 minimum relevant difference, freeze tag `asso-bench-protocol-0.1.0`).

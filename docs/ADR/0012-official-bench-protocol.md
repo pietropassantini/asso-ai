@@ -51,8 +51,13 @@ ADR, human sign-off.
 - Holdout: first 8 bytes of `HMAC-SHA256(key, "asso-bench-protocol-0.1.0:holdout:i")`
   with bit 63 set (disjoint from public seeds by construction). The 32-byte
   key comes from the OS CSPRNG (`python -m asso.bench keygen`), stays out of
-  the repository; plans and reports carry only
-  `sha256("asso-bench-holdout-key:" + key)`.
+  the repository; plans and reports carry only the commitment
+  `holdout_commitment = sha256("asso-bench-holdout-key:" + key)`.
+- Key file (R1, review B3): created atomically with `O_CREAT | O_EXCL`
+  (never overwritten, no check-then-write race) and mode `0600` given to
+  `open` plus `fchmod`, so the umask can never widen it; on POSIX
+  `read_key` refuses a key file readable by group or others. On Windows
+  mode bits are not access control: keep the key in an owner-only folder.
 
 ### Schedule `asso-bench-schedule-0.1.0`
 
@@ -97,32 +102,65 @@ table count (exact balance).
 - Resampling uses the SDK SplitMix64 stream seeded by SHA-256 of the
   analysis seed and a per-analysis label: platform independent.
 
-### Report `asso-bench-report-0.1.0`, verification and replay
+### Report `asso-bench-report-0.2.0`, verification and replay
 
-`results_digest` = canonical JSON of protocol digest, plan digest, design,
-entrants (name/kind/hash), deal digests, plays and results.
-`verify_report` checks versions, the protocol digest, the preregistered
-schedule play by play, the results digest, **recomputes** all results, and
-— with action logs (and the key for holdout) — **replays** every completed
-play (deal digest, final digest, points, log hash).
-`certification.certified` is true only for: official protocol + holdout
-namespace + registered plan + every entrant certified.
+(0.2.0 since R1; 0.1.0 reports are not accepted.) `results_digest` =
+canonical JSON of protocol digest, **registration record**, design,
+entrants (name/kind/hash/**certified flag**), deal digests, plays and
+results. The `registration` is the record returned by the ledger claim
+(ledger version, full plan, plan digest, claim entry hash); `build_report`
+refuses one that does not describe exactly the run (protocol, holdout
+namespace, commitment, distributions, entrants by name/hash/order) or whose
+plan digest is not the plan's.
+
+The `certification` block is a **claim** derived from digested content
+(official protocol, holdout namespace, registration present, all entrants
+certified). `verify_report(report, key=, ledger=)` reports distinct
+outcomes (R1, review B2):
+
+- `numerical`: schedule play by play, results digest, every result
+  recomputed — and the certification block must equal the claim
+  recomputed from the content (a flipped flag is refused);
+- `replay`: every completed play replayed (logs, and the key for holdout);
+- `registration`: `verified against the holdout ledger` (plan frozen,
+  claim hash and recorded results digest all match), `not verified` (no
+  ledger supplied) or `none`;
+- `certified`: true **only** if the claim holds, the registration was
+  verified against the ledger and every play was replayed.
 
 ### Holdout: frozen plans and ledger (no tuning on holdout)
 
 `BenchPlan` (`asso-bench-plan-0.1.0`): protocol digest, mode, distributions,
 key commitment, entrants `(name, hash)` in schedule order, digest of the
 development pilot that justified the size. `HoldoutLedger`
-(`asso-bench-ledger-0.1.0`): append-only hash-chained JSON lines. A plan
-must be frozen in the ledger before its holdout run; a plan runs once; an
-entrant hash evaluated on holdout under a key commitment can never enter
-another plan under that commitment (one shot per model; a new edition uses
-a new key); loaded entrants must match the plan by name, hash and order.
+(`asso-bench-ledger-0.1.0`): append-only hash-chained JSON lines with events
+`plan_frozen`, `holdout_claimed` and `holdout_run`. A plan must be frozen
+before evaluation. `run_holdout` **claims** the plan before the first play;
+the claim consumes the plan and its entrant hashes permanently (an aborted
+run stays visible as a claim without a run). Under one holdout commitment
+an entrant hash can be claimed once: checked at freeze **and again at
+claim time**, so of overlapping preregistered plans only the first to start
+runs (R1, review B1). Every ledger mutation holds an exclusive lock file
+(`<ledger>.lock`, `O_EXCL`) and reloads the file first, so callers using
+different ledger objects on the same file are serialized; a stale lock is
+refused, never broken. A new edition uses a new key. Loaded entrants must
+match the plan by name, hash and order. The plan's `sizing_reference` must
+be a SHA-256 hex digest; the CLI takes it only from a pilot report it
+verifies (official protocol, development namespace). Whether the planned
+size is adequate stays a human-gate decision.
+
+**Freeze procedure.** The protocol digest is in code since the first P10
+commit, which also holds the development pilot, so branch history alone
+cannot date the freeze before the pilot (review observation). Before the
+first real holdout evaluation, at the human sign-off, the operator creates
+an annotated tag `asso-bench-protocol-0.1.0` on the signed-off commit and
+records it; only holdout plans frozen after that tag count as official.
 
 ### CLI
 
 `python -m asso.bench protocol | keygen | run | plan | holdout | verify`
-(exit 0 success, 1 refused/failed, 2 usage). `run` is development only.
+(exit 0 success, 1 refused/failed, 2 usage). `run` is development only;
+`plan` takes `--pilot REPORT`; `verify` takes `--key` and `--ledger`.
 
 ## Alternatives considered
 
@@ -152,8 +190,18 @@ a new key); loaded entrants must match the plan by name, hash and order.
 - Peak RAM is not measured; the memory budget is enforced by the worker.
 - Strict isolation is Linux-only (ADR-0007): on other platforms package
   entrants are never certified.
-- A holdout run aborted before completion leaves no ledger record; the
-  operator must report it (no partial results are printed).
+- A holdout run aborted after its claim consumes the plan and its models;
+  the operator must explain the claim without a run. A stale lock file after
+  a crash needs manual removal.
 - The ledger is tamper-evident, not tamper-proof: whoever controls the file
   can rewrite the whole chain; P11 must anchor the head hash (e.g. in the
-  audited arena database).
+  audited arena database). The lock file serializes processes sharing a
+  local filesystem, not a network share without `O_EXCL` semantics.
+- Entrant execution facts (certified isolation) are recorded by the runner
+  and covered by the digest, but cannot be re-checked after the fact.
+
+## Revision history
+
+| Round | Reviewed HEAD | Outcome | Change |
+|---|---|---|---|
+| Review 2026-12-01 | `4793f1c` | FAIL, B1–B3 + CI Gitleaks | R1: B1 claim before play with overlap re-check under an exclusive ledger lock; B2 registration record from the ledger, certification as a digested claim, distinct verify outcomes, ledger verification; B3 exclusive owner-only key creation, permissive key files refused; Gitleaks: field renamed `holdout_commitment`, two fingerprints of `134e3bc` ignored; plan `sizing_reference` hex-checked and taken from a verified pilot; freeze tag procedure |

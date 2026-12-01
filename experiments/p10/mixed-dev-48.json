@@ -1,10 +1,11 @@
 {
  "certification": {
   "all_entrants_certified": false,
-  "certified": false,
+  "claimed": false,
   "holdout_namespace": false,
+  "note": "a claim: certified only when verify_report confirms the registration against the holdout ledger and replays every play with the key",
   "official_protocol": true,
-  "registered_plan": false
+  "registration_claimed": false
  },
  "deal_digests": [
   "2f4e65fc45acba2a9f2bb4de4a964e76cf6971574e89b0279cee3b4ab3508479",
@@ -116,7 +117,7 @@
    "sha256": "3ad008c23bc8b181c4aacaee1c4500688fce41c9afd2a527f3b8fc04b2af67d8"
   }
  ],
- "key_commitment": null,
+ "holdout_commitment": null,
  "logs_included": true,
  "mode": "mixed",
  "namespace": "development",
@@ -124,40 +125,39 @@
   "Primary unit: team point difference per hand; blocks = distributions (8 correlated plays each), never treated as independent hands.",
   "Ratings are Elo on block outcomes (draw = 0.5), computed in schedule order; clone and mixed ratings are separate pools and never merged.",
   "A scientific report: separate from any show tournament. Points and uncertainty are always reported next to the ratings.",
-  "Development-namespace runs may be used for tuning; only holdout runs of a registered plan with certified entrants are certified results."
+  "Development-namespace runs may be used for tuning; only holdout runs of a plan frozen and claimed in the holdout ledger, with certified entrants and every play replayed, are certified (see verify_report)."
  ],
  "operational": {
-  "elapsed_s": 57.646502699994016,
+  "elapsed_s": 50.61017749999883,
   "forfeit_audit": [],
   "latency": {
    "asso-zero-memory-s0": {
     "decisions": 3840,
-    "max_ms": 315.9361000289209,
-    "p50_ms": 1.366600045002997,
-    "p95_ms": 2.947599976323545
+    "max_ms": 27.486099977977574,
+    "p50_ms": 1.267499988898635,
+    "p95_ms": 2.587699971627444
    },
    "classic": {
     "decisions": 3840,
-    "max_ms": 6.337400001939386,
-    "p50_ms": 0.06029999349266291,
-    "p95_ms": 0.15189999248832464
+    "max_ms": 5.531099974177778,
+    "p50_ms": 0.056800025049597025,
+    "p95_ms": 0.14670001110062003
    },
    "greedy": {
     "decisions": 3840,
-    "max_ms": 2.839100023265928,
-    "p50_ms": 0.055699958465993404,
-    "p95_ms": 0.1379000023007393
+    "max_ms": 3.6417999654076993,
+    "p50_ms": 0.05169998621568084,
+    "p95_ms": 0.13399997260421515
    },
    "random": {
     "decisions": 3840,
-    "max_ms": 1.4702000189572573,
-    "p50_ms": 0.02069998299703002,
-    "p95_ms": 0.03300001844763756
+    "max_ms": 4.323099972680211,
+    "p50_ms": 0.018900027498602867,
+    "p95_ms": 0.032599957194179296
    }
   },
   "ram": "peak RSS not measured; package workers run under the memory budget recorded in each entrant's execution facts"
  },
- "plan_digest": null,
  "plays": [
   {
    "actions": "AS:- 3B:- 4D:AS+3B 2C:- 2B:2C 6B:- 10C:- 6D:6B 10S:10C 6C:- 10D:- 5C:- 5D:5C 7C:- 7D:7C 3C:- 3D:3C 2D:- 8D:2D+6C 8C:- 3S:- 8S:8C 2S:- AB:- 5B:2S+3S AD:AB 5S:- 4B:- 9B:4B+5S 6S:- 8B:- 9C:- 7B:- 10B:10D 9S:9C 4S:- 7S:7B 4C:4S AC:- 9D:AC+8B",
@@ -7488,7 +7488,8 @@
   "version": "asso-bench-protocol-0.1.0"
  },
  "protocol_digest": "4d5e477b449d93f2a453ba9d3aed1b06bc48013a2104fec51003b8ebe4019157",
- "report_version": "asso-bench-report-0.1.0",
+ "registration": null,
+ "report_version": "asso-bench-report-0.2.0",
  "results": {
   "blocks": 48,
   "entrants": {
@@ -7668,6 +7669,6 @@
    }
   }
  },
- "results_digest": "9969271c30aeae07501aca902ae2f625a3bbbb7a2ca59c31655701799bf35e0b",
+ "results_digest": "007019ca75849fc0ff16abffa4f17e48fa5a4cd0384351e93affd3842aa3823f",
  "start": 0
 }

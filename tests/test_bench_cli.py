@@ -48,8 +48,14 @@ def test_run_then_verify(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
 def test_keygen_plan_holdout_verify(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     key, ledger = tmp_path / "holdout.key", tmp_path / "ledger.jsonl"
     plan, report = tmp_path / "plan.json", tmp_path / "holdout.json"
+    pilot = tmp_path / "pilot.json"
+    assert (
+        main(["run", "--mode", "clone", *BASELINES, "--distributions", "1", "--out", str(pilot)])
+        == 0
+    )
+    pilot_digest = _json_out(capsys)["results_digest"]
     assert main(["keygen", "--out", str(key)]) == 0
-    commitment = _json_out(capsys)["key_commitment"]
+    commitment = _json_out(capsys)["holdout_commitment"]
     assert main(["keygen", "--out", str(key)]) == 1  # never overwrite a key
     assert (
         main(
@@ -62,8 +68,8 @@ def test_keygen_plan_holdout_verify(tmp_path: Path, capsys: pytest.CaptureFixtur
                 "1",
                 "--key",
                 str(key),
-                "--sizing-reference",
-                "c" * 64,
+                "--pilot",
+                str(pilot),
                 "--ledger",
                 str(ledger),
                 "--out",
@@ -72,7 +78,9 @@ def test_keygen_plan_holdout_verify(tmp_path: Path, capsys: pytest.CaptureFixtur
         )
         == 0
     )
-    assert json.loads(plan.read_text(encoding="utf-8"))["key_commitment"] == commitment
+    frozen = json.loads(plan.read_text(encoding="utf-8"))
+    assert frozen["holdout_commitment"] == commitment
+    assert frozen["sizing_reference"] == pilot_digest
     assert (
         main(
             [
@@ -90,11 +98,18 @@ def test_keygen_plan_holdout_verify(tmp_path: Path, capsys: pytest.CaptureFixtur
         )
         == 0
     )
-    assert _json_out(capsys)["certification"]["certified"] is True
+    assert _json_out(capsys)["certification"]["claimed"] is True
     assert main(["verify", str(report)]) == 0
-    assert _json_out(capsys)["replay"].startswith("not replayed")
+    out = _json_out(capsys)
+    assert out["replay"].startswith("not replayed") and out["certified"] is False
     assert main(["verify", str(report), "--key", str(key)]) == 0
-    assert _json_out(capsys)["plays_replayed"] == 8
+    out = _json_out(capsys)
+    assert out["plays_replayed"] == 8 and out["certified"] is False
+    assert main(["verify", str(report), "--key", str(key), "--ledger", str(ledger)]) == 0
+    out = _json_out(capsys)
+    assert out["registration"] == "verified against the holdout ledger"
+    assert out["certified"] is True
+    assert main(["verify", str(report), "--ledger", str(tmp_path / "none.jsonl")]) == 1
     report.unlink()
     assert (
         main(
@@ -146,6 +161,25 @@ def test_keygen_plan_holdout_verify(tmp_path: Path, capsys: pytest.CaptureFixtur
             "x",
         ],
         ["verify", "missing.json"],
+        [
+            "plan",
+            "--mode",
+            "clone",
+            "--entrant",
+            "a=baseline:greedy",
+            "--entrant",
+            "b=baseline:random",
+            "--distributions",
+            "1",
+            "--key",
+            "k",
+            "--pilot",
+            "missing.json",
+            "--ledger",
+            "l",
+            "--out",
+            "p",
+        ],
     ],
 )
 def test_refusals_exit_one(

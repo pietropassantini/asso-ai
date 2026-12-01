@@ -2,13 +2,23 @@
  "ledger": [
   {
    "event": "plan_frozen",
-   "hash": "378319001006b63b64a45a8230ad432106abfded7f76b2423eb7516b8675df51",
+   "hash": "18bca5f4060247457865343448cb6f6e5d6b181f3a4fabc4539a3f21a204178a",
    "seq": 0
   },
   {
-   "event": "holdout_run",
-   "hash": "88c0d9197c4293b47875820e2602e821b571ffb9f64558ec457740baf5d2ceda",
+   "event": "plan_frozen",
+   "hash": "0874023e85bec1cb5d83929aac0e4bb3ec3381c465a3b437b3e27d763e0dfe92",
    "seq": 1
+  },
+  {
+   "event": "holdout_claimed",
+   "hash": "bfe45f888e85f4ea01db4377dd1959ab1799403033704082cb03bd464b7532e8",
+   "seq": 2
+  },
+  {
+   "event": "holdout_run",
+   "hash": "f952fe8d9cf43d9153b53f9e9a7652bb8057ac77c43949e2ae36ec81b17d6cf1",
+   "seq": 3
   }
  ],
  "note": "throwaway key, generated in a temporary directory and discarded",
@@ -24,35 +34,54 @@
     "sha256": "3ad008c23bc8b181c4aacaee1c4500688fce41c9afd2a527f3b8fc04b2af67d8"
    }
   ],
-  "key_commitment": "97f16612102b5656a8f39b82a7239c9da4f8bfa0953b7098e265683ee8602511",
+  "holdout_commitment": "26fc9926227d4d92eb7a4b34ff25cb39db973d303cf2075a51322a44f59fedd9",
   "mode": "clone",
   "namespace": "holdout",
   "protocol_digest": "4d5e477b449d93f2a453ba9d3aed1b06bc48013a2104fec51003b8ebe4019157",
-  "sizing_reference": "ee356536ea3c6222c8f4858acb51a60cc38ae69b1c338355be0e48afa865e3f9",
+  "sizing_reference": "2602565ae0ea9636b71a13d0aa476e9bd2a423cfd95c153734a4071484035734",
   "start": 0,
   "version": "asso-bench-plan-0.1.0"
  },
- "plan_digest": "7e46b7718302d721369c2ffa621b71fdff6eb7584a14ca1c1e1035e2472e7269",
+ "plan_digest": "243060ac65923aef51198432d82395fdf1981bb5ed73b9c2b731aaf853955211",
  "refusals": {
   "new_plan_same_models": "entrants already evaluated on this holdout (one shot per model): ['3ad008c23bc8b181c4aacaee1c4500688fce41c9afd2a527f3b8fc04b2af67d8', 'b1ed0bd32b8dad9c8b25b3facb5038875fde75bd054bf6c06768a77565ce5222']",
-  "rerun_same_plan": "plan 7e46b7718302d721369c2ffa621b71fdff6eb7584a14ca1c1e1035e2472e7269 was already run on holdout (no re-runs)"
+  "overlapping_preregistered_plan": "entrants already evaluated on this holdout (one shot per model): ['b1ed0bd32b8dad9c8b25b3facb5038875fde75bd054bf6c06768a77565ce5222']",
+  "rerun_same_plan": "plan 243060ac65923aef51198432d82395fdf1981bb5ed73b9c2b731aaf853955211 was already run on holdout (no re-runs)"
  },
- "verify_with_key": {
+ "verify_with_key_and_ledger": {
+  "certification_claim": false,
+  "certified": false,
+  "numerical": "recomputed",
   "ok": true,
   "plays": 256,
   "plays_replayed": 256,
+  "registration": "verified against the holdout ledger",
   "replay": "replayed",
-  "results": "recomputed",
-  "results_digest": "39bd7f1d0f431f97e5458f520669b0bdfd736b2f0b2c4e0ea8a5019c18ef5a5d",
+  "results_digest": "609f29f00722b70d471bfa5fcd9c9b5edc9721b2d33cd35e8b40503fdf5823a0",
+  "schedule": "preregistered"
+ },
+ "verify_with_key_only": {
+  "certification_claim": false,
+  "certified": false,
+  "numerical": "recomputed",
+  "ok": true,
+  "plays": 256,
+  "plays_replayed": 256,
+  "registration": "not verified: no holdout ledger supplied",
+  "replay": "replayed",
+  "results_digest": "609f29f00722b70d471bfa5fcd9c9b5edc9721b2d33cd35e8b40503fdf5823a0",
   "schedule": "preregistered"
  },
  "verify_without_key": {
+  "certification_claim": false,
+  "certified": false,
+  "numerical": "recomputed",
   "ok": true,
   "plays": 256,
   "plays_replayed": 0,
+  "registration": "not verified: no holdout ledger supplied",
   "replay": "not replayed: holdout key not supplied",
-  "results": "recomputed",
-  "results_digest": "39bd7f1d0f431f97e5458f520669b0bdfd736b2f0b2c4e0ea8a5019c18ef5a5d",
+  "results_digest": "609f29f00722b70d471bfa5fcd9c9b5edc9721b2d33cd35e8b40503fdf5823a0",
   "schedule": "preregistered"
  }
 }

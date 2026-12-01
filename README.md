@@ -152,12 +152,13 @@ python -m asso.bench protocol                       # frozen protocol + digest
 python -m asso.bench run --mode clone --entrant c=baseline:classic \
     --entrant g=baseline:greedy --distributions 100 --out dev.json   # public seeds
 python -m asso.bench verify dev.json                # recompute + replay
-python -m asso.bench keygen --out ~/holdout.key     # keep the key OUT of the repo
+python -m asso.bench keygen --out ~/holdout.key     # owner-only; keep it OUT of the repo
 python -m asso.bench plan --mode clone --entrant ... --distributions N \
-    --key ~/holdout.key --sizing-reference <pilot results_digest> \
+    --key ~/holdout.key --pilot pilot.json \
     --ledger ledger.jsonl --out plan.json
 python -m asso.bench holdout --plan plan.json --entrant ... \
     --key ~/holdout.key --ledger ledger.jsonl --out holdout.json
+python -m asso.bench verify holdout.json --key ~/holdout.key --ledger ledger.jsonl
 ```
 
 The protocol `asso-bench-protocol-0.1.0` is frozen and pinned by digest:
@@ -167,7 +168,10 @@ test, Holm), sizing comes from a 1000-distribution development pilot, and
 Elo ratings (draw = 0.5) are kept separate for clone and mixed. Tuning uses
 the public development seeds; the reserved holdout seeds derive from a
 private key, and a hash-chained ledger allows each frozen plan to run once
-and each model hash to be evaluated once per holdout key. Packages run in
+and each model hash to be evaluated once per holdout key (the plan is
+claimed before the first play, under a ledger lock). A report counts as
+certified only when `verify` confirms it against the ledger and replays
+it. Packages run in
 the isolated worker under the protocol budgets; a broken move is a technical
 forfeit with audit, never a fallback. Reference run and limits:
 `experiments/p10/reference_run.py`, `reports/P10-bench.md`; contracts:

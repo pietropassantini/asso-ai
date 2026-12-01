@@ -67,7 +67,7 @@ from .schedule import (
     rotated_deal,
     team_of_seat,
 )
-from .seeds import Namespace, deal_seed, key_commitment
+from .seeds import Namespace, deal_seed, holdout_commitment
 
 Mode = Literal["clone", "mixed"]
 Isolation = Literal["strict", "diagnostic", "trusted"]
@@ -292,7 +292,7 @@ class BenchRun:
     protocol: BenchProtocol
     mode: Mode
     namespace: Namespace
-    key_commitment: str | None
+    holdout_commitment: str | None
     start: int
     distributions: int
     entrants: tuple[Entrant, ...]
@@ -384,7 +384,7 @@ def run_bench(
         raise BenchError("start must be an int >= 0")
     field_entrants = _check_entrants(entrants, 2 if mode == "clone" else 4)
     names = tuple(entrant.name for entrant in field_entrants)
-    commitment = key_commitment(key) if key is not None else None
+    commitment = holdout_commitment(key) if key is not None else None
     # Derive every seed first: fails closed before any play on a bad namespace/key.
     seeds = [deal_seed(namespace, start + index, key) for index in range(distributions)]
 
@@ -421,7 +421,7 @@ def run_bench(
         protocol=protocol,
         mode=mode,
         namespace=namespace,
-        key_commitment=commitment,
+        holdout_commitment=commitment,
         start=start,
         distributions=distributions,
         entrants=field_entrants,

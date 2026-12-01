@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import dataclasses
+import os
+import stat
 from collections import Counter
 from pathlib import Path
 
@@ -26,9 +28,9 @@ from asso.bench.seeds import (
     deal_seed,
     development_seed,
     generate_key,
+    holdout_commitment,
     holdout_seed,
     is_reserved,
-    key_commitment,
     read_key,
     write_key,
 )
@@ -137,7 +139,7 @@ def test_key_files_and_commitment(tmp_path: Path) -> None:
     assert len(key) == 32 and generate_key() != key
     path = tmp_path / "holdout.key"
     commitment = write_key(path, key)
-    assert commitment == key_commitment(key) and len(commitment) == 64
+    assert commitment == holdout_commitment(key) and len(commitment) == 64
     assert key.hex() not in commitment
     assert read_key(path) == key
     with pytest.raises(BenchError, match="overwrite"):
@@ -148,6 +150,45 @@ def test_key_files_and_commitment(tmp_path: Path) -> None:
         read_key(bad)
     with pytest.raises(BenchError):
         read_key(tmp_path / "missing.key")
+
+
+POSIX = os.name == "posix"
+
+
+@pytest.mark.skipif(not POSIX, reason="POSIX permission bits")
+@pytest.mark.parametrize("umask", [0o022, 0o002, 0o000])
+def test_key_file_is_owner_only_whatever_the_umask(tmp_path: Path, umask: int) -> None:
+    """Review B3: created exclusively with mode 0600, never inheriting the umask."""
+    previous = os.umask(umask)
+    try:
+        path = tmp_path / "holdout.key"
+        write_key(path, generate_key())
+    finally:
+        os.umask(previous)
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
+@pytest.mark.skipif(not POSIX, reason="POSIX permission bits")
+def test_group_or_world_readable_keys_are_refused(tmp_path: Path) -> None:
+    path = tmp_path / "holdout.key"
+    key = generate_key()
+    write_key(path, key)
+    path.chmod(0o644)
+    with pytest.raises(BenchError, match="group/others"):
+        read_key(path)
+    path.chmod(0o600)
+    assert read_key(path) == key
+
+
+def test_key_creation_is_exclusive_even_for_empty_files(tmp_path: Path) -> None:
+    """No check-then-write: any existing path (even empty) is refused atomically."""
+    path = tmp_path / "holdout.key"
+    path.touch()
+    with pytest.raises(BenchError, match="overwrite"):
+        write_key(path, generate_key())
+    assert path.read_bytes() == b""
+    with pytest.raises(BenchError, match="cannot create"):
+        write_key(tmp_path / "missing-dir" / "holdout.key", generate_key())
 
 
 # -- schedule -------------------------------------------------------------------
