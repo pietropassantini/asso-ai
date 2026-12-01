@@ -1,11 +1,12 @@
 # Independent review — P07 (Dataset e training supervisionato)
 
-**Latest re-check (2026-12-01, HEAD `61a1ea7`, rework `b86f249`): FAIL.**
-B2 and N1/N2 are resolved. B1 rejects the original seed alias and unchanged-
-provenance clone, but remains open: copied decision rows can be stored under
-another hand's valid seed/deal metadata and still cross the split. Full
-suite: **792 passed, 4 expected platform skips**; exact-HEAD CI green.
-See the re-check below; the original verdict/probes are historical.
+**Latest re-check (2026-12-01, HEAD `a97f302`, rework `3b08198`): PASS.**
+B1/B2 and N1–N3 are resolved within the reviewed P07 scope. Recorded samples
+are now replayed and re-encoded against their claimed deal at construction
+and load; the copied-hand reproduction is rejected even with a valid file
+digest. Full suite: **798 passed, 4 expected platform skips**; exact-HEAD CI
+green. Earlier FAIL verdicts/probes below are historical. ADR-0009 remains
+Proposed pending human sign-off.
 
 | Field | Value |
 |---|---|
@@ -460,6 +461,123 @@ with tempfile.TemporaryDirectory(prefix='p07-recheck-') as tmp:
         'duplicate_decisions':len(shared),'training_epochs':result.epochs_run,
         'recorded_deal_overlap':bool(set(result.train_deal_ids)&set(result.val_deal_ids))})
 ```
+
+## Final re-check — R2 `3b08198`, submitted HEAD `a97f302` (2026-12-01)
+
+| Field | Value |
+|---|---|
+| Reviewer | Codex, independent reviewer; no implementation changes authored |
+| Reviewed HEAD | `a97f3029af5ab9849c286e16f8f553e73a169ece` |
+| R2 implementation | `3b08198` |
+| Verdict | **PASS — B1/B2 and N1–N3 resolved in the reviewed scope** |
+
+### Independent verification
+
+Same Linux Python 3.12.14 venv and exact dependency pins as the earlier
+reviews, including torch 2.15.0+cpu. Tests/reference/probes use
+`OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1`.
+
+| Check | Result |
+|---|---|
+| `.venv/bin/python -m pytest` | **798 passed, 4 skipped in 165.17s** |
+| `.venv/bin/python -m ruff check .` | All checks passed! |
+| `.venv/bin/python -m ruff format --check .` | 105 files already formatted |
+| `.venv/bin/python -m mypy` | Success: no issues found in 103 source files |
+| `.venv/bin/python -m pip check` | No broken requirements found |
+| `git diff --check 5f9ef55..HEAD` | Clean |
+| Report hash table, committed LF content | **20/20 match** |
+| Independent credential-pattern scan | **157 tracked files, no matches** (same bounded patterns as original review) |
+
+All ten changed paths were inspected: semantic trace verification and its
+public export, dataset regressions, adapted probes and updated
+schema/evidence/docs. Dependencies and lower-layer implementations remain
+unchanged. Four inherited platform-specific strict-rejection cases are
+skipped on Linux; torch and strict runtime/comparison tests execute.
+
+Exact submitted-HEAD CI independently verified:
+[run 46596044533](https://github.com/pietropassantini/asso-ai/actions/runs/46596044533),
+SHA `a97f3029af5ab9849c286e16f8f553e73a169ece`, completed **success**.
+Quality Python 3.12/3.14, Secret scan and Dependency inventory all succeeded;
+every inspected step succeeded. The report's local-only/pending-push R2
+note describes the implementer's earlier environment and is superseded by
+this fetched published HEAD and its green CI. No push/CI blocker remains.
+
+### B1 closure: samples are bound to their physical deal
+
+`DatasetHand.__post_init__` now calls `verify_hand_trace`. Starting from the
+seeded initial engine state, it consumes each seat's recorded actions in
+move order, rebuilds every acting-seat observation, re-encodes all legal
+candidates and compares candidate ids and float32 rows against the stored
+sample. It also checks missing/extra/repeated/out-of-order decisions. The
+loader reconstructs each `DatasetHand` through the same check, so digest
+validation alone can no longer admit a relabelled copy. Existing seed-domain,
+metadata/deal-id consistency and split disjointness checks remain.
+
+Dataset/container contracts are explicitly bumped to **0.3.0**; older
+0.2.0 files are rejected and must be regenerated. The added replay/encoding
+cost is documented. Trainer record contracts remain 0.2.0.
+
+Independent probes repeated the last failing variant and exercised the
+loader without relying on the constructor to reject the fixture:
+
+| Probe | Result |
+|---|---|
+| Copy all first-hand decisions under the fifth hand's correct seed/number/deal-id/key | **DatasetError at construction**, candidate moves do not match the claimed deal |
+| Build a ZIP with consistent sample arrays/header and a correctly recomputed digest carrying that copy | **DatasetError during load**, after the digest check, from semantic trace verification |
+| Change one finite feature in a genuine hand | **DatasetError**, encoded rows differ from that deal's observations |
+| Genuine five-hand dataset: save/load/digest/split/one NumPy epoch | **Pass**, five hands and one completed epoch, no shared deal ids |
+
+The crafted loader probe used ordinary JSON/NPY/ZIP construction to copy
+hand-one rows, offsets, targets, seats, moves and sample metadata into
+hand-five entries while retaining the fifth hand's valid deal provenance.
+The header digest was recomputed over the exact revised header/array bytes.
+This tests the actual semantic loader boundary, not just rejection of a bad
+checksum. No hostile memory allocation or external network was used.
+
+This closes the original alias/clone issue and the copied-samples variant
+from the first re-check. Coincidental equal rows from genuinely different
+deals remain legal; validation follows the actual complete hand trace.
+
+### Retained corrections and end-to-end evidence
+
+B2's public isolated comparison, effective budgets, strict/diagnostic modes,
+timeout/failure cleanup and trusted-only teaching helper remain unchanged
+and their regressions pass. N1's environment logging/conditional
+reproducibility and N2's detached weight copies remain green. N3's hash basis
+is now explicit and all twenty listed artifacts match committed content;
+the new exact-HEAD CI/publication evidence is recorded above.
+
+The full default reference script was copied outside the checkout and run
+again without overwriting the submitted JSON:
+
+- Dataset: **200 hands / 8,000 decisions**, digest
+  `4d1a0dfaa4048bbb6e6b6ee850c9d0b77bdfba5dbdb69a7601ac34384a91fee3`,
+  identical to submitted 0.3.0 evidence.
+- NumPy: **20 epochs**, validation accuracy **0.963750**; strict runtime
+  validation valid/certified; legal-play conformance **240 decisions /
+  6 hands PASS**.
+- Torch: **4 epochs**, repeated run identical within this environment;
+  exported-model conformance **160 decisions / 4 hands PASS**.
+- Contained development comparisons: Random **63/0/1**, mean difference
+  **+6.703125**; Classic **27/7/30**, mean difference **-0.046875**, each
+  on 64 hands. These remain descriptive measurements, not P10 claims.
+
+No new blocking finding was identified in the changed scope. Historical
+FAIL gates/probes above apply to their earlier revisions; this final gate
+supersedes them.
+
+### Final review / merge gate
+
+- [x] B1 physical deal identity and sample binding corrected and independently verified through construction/load/training.
+- [x] B2 contained public comparison and budgets retained and verified.
+- [x] N1–N3 addressed/dispositioned; reference pipeline and exact-HEAD CI green.
+- [x] Independent technical review PASS on submitted implementation `a97f302`.
+- [ ] Human sign-off on ADR-0009 revisions R1/R2: optional torch policy and pins, dataset/container 0.3.0 with replay validation, trainer 0.2.0/reproducibility, contained comparison contract.
+- [ ] P07 APPROVED, followed by merge only after the human gate.
+
+No implementation change, ADR acceptance, P07 approval or merge was performed
+by the reviewer. ADR-0009 remains Proposed; P07 stays
+WAITING_INDEPENDENT_REVIEW pending human sign-off.
 
 ## Original reproducible bounded independent probes
 
