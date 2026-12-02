@@ -17,7 +17,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P08 | Reinforcement learning | CP08 | 07 | DONE |
 | P09 | Self-play e cooperazione | CP09 | 08 | DONE |
 | P10 | Bench ufficiale | CP10 | 04, 05, 09 | DONE |
-| P11 | Arena backend | CP11 | 10 | WAITING_INDEPENDENT_REVIEW |
+| P11 | Arena backend | CP11 | 10 | APPROVED |
 | P12 | Arena UI | CP12 | 11 | TODO |
 | P13 | Infrastruttura e laboratori | CP13 | 07, 11 | TODO |
 | P14 | Academy: giornate 1–5 | CP14 | 07, 13 | TODO |
@@ -722,3 +722,12 @@ every command, including `git tag -a`). The mixed-demo worker timeout keeps the
 P10 budget and fail-closed behaviour; a clean strict CP11 demo with the full
 development reports must come from exact-commit CI. Evidence in
 `reports/P11-arena-backend.md`. Status stays **WAITING_INDEPENDENT_REVIEW**.
+
+Final gate P11 (2026-12-02): independent recheck **PASS** on `39f43fd`
+(review record `2293583`; CI run `46956424246` green: Quality 3.12/3.14,
+PostgreSQL migrations and integration, Arena suite, strict CP11 demo, secret
+scan, dependency inventory; CP11 artifact `15646827299` P10-verified: clone
+224/224, mixed 1,680/1,680, zero forfeits, test holdout certified) and
+**human sign-off** ("P11 pass e ADR-0013 approvato"). **ADR-0013
+Accepted**, P11 **APPROVED**. Merge `p11-arena-backend` → `main` follows
+this record.

@@ -1,8 +1,20 @@
 # P11 — Arena backend · implementation report (remediation of the FAIL review)
 
-Branch `p11-arena-backend`. Status **WAITING_INDEPENDENT_REVIEW**.
-Scope: PRD §2/§4 P11/§5, ADR-0007, ADR-0012, proposed ADR-0013. ADR-0013 is
-still **Proposed**: accepting it is a human decision, not taken here.
+Branch `p11-arena-backend`. Status **APPROVED**.
+
+- Independent recheck **PASS** on `39f43fd` (review record `2293583`).
+  CI run `46956424246` passed: Quality 3.12/3.14 (1,174 passed, 7 skipped,
+  16 deselected each), PostgreSQL migrations and integration, Arena suite,
+  strict CP11 demo, secret scan, dependency inventory.
+- CP11 evidence (artifact `15646827299`, independently P10-verified):
+  development clone 224/224 and mixed 1,680/1,680 replayed, eight distinct
+  strict-isolation entrants, zero forfeits; test official holdout 224/224,
+  certified.
+- Human sign-off 2026-12-02: "P11 pass e ADR-0013 approvato". ADR-0013 is
+  **Accepted**.
+
+History before approval: scope PRD §2/§4 P11/§5, ADR-0007, ADR-0012,
+ADR-0013; remediation rounds below.
 
 The previous submission (`5d215d1`, recheck `64ee964`) was reviewed **FAIL**
 with blocking findings R1–R7. The remediation on `c158c06` was rechecked

@@ -2,9 +2,9 @@
 
 | Campo | Valore |
 |---|---|
-| Stato | WAITING_INDEPENDENT_REVIEW |
+| Stato | **APPROVED** (recheck PASS su `39f43fd`, review `2293583`; sign-off umano 2026-12-02; ADR-0013 Accepted) |
 | Dipendenza | P10 DONE, ADR-0012 Accepted |
-| Riferimenti | PRD §2, §4 P11 e §5, ADR-0007, ADR-0012, proposta ADR-0013 |
+| Riferimenti | PRD §2, §4 P11 e §5, ADR-0007, ADR-0012, ADR-0013 (Accepted) |
 | Branch | `p11-arena-backend` |
 
 Implementa il registry privato, l’upload, il backend dei tornei clone e
@@ -173,3 +173,10 @@ See `reports/P11-arena-backend.md` for the evidence table. Summary:
 | A populated ledger was accepted with a missing/genesis anchor | Editions are born with a genesis anchor (`create_edition`); `check_anchor` compares head **and** sequence in every case, so a populated ledger with a missing/genesis anchor and an empty ledger with a later anchor are `LedgerDivergence`; `edition_operation_lock` (PostgreSQL advisory lock, in-process on SQLite) spans anchor read → ledger → finalize commit for official work; the runner interrupts the job for operator reconciliation. Official admission (verified pilot `results_digest` of the same edition/roster under the frozen protocol tag) is enforced before queueing. |
 | Upload cap applied after the parser had the file; shared quotas raceable | New `multipart_stream.read_archive_upload` caps the body per chunk and the archive part on the offending chunk (no temp file); shared quota checks bump the new `quota_locks` row (migration `0002_quota_locks`), which locks the row on PostgreSQL and the write lock on SQLite. |
 | Concurrent start raised the unique constraint; reaper could double-release | `enqueue` inserts inside a savepoint and returns the winner's job; `finalize`, `heartbeat`, `expire_stale` and `_mark_running` are conditional `UPDATE … RETURNING` statements. |
+
+## Gate finale
+
+- 2026-12-02: recheck indipendente **PASS** su `39f43fd` (review
+  `2293583`, CI `46956424246` verde, artifact CP11 `15646827299` verificato
+  con P10) e **sign-off umano** ("P11 pass e ADR-0013 approvato"):
+  ADR-0013 **Accepted**, P11 **APPROVED**. Segue il merge in `main`.

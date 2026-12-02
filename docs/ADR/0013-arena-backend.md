@@ -1,7 +1,9 @@
 # ADR-0013 — Backend Arena e persistenza dei tornei
 
-Stato: **Proposed**
-Data: 2026-12-02
+Stato: **Accepted** (recheck indipendente PASS su `39f43fd`, review
+`2293583`, CI `46956424246` verde; sign-off umano 2026-12-02: "P11 pass e
+ADR-0013 approvato")
+Data: 2026-12-02 (proposta e accettata)
 Step: P11
 
 Il PRD §2 prevede FastAPI e PostgreSQL per l’Arena. CP11 richiede un
@@ -136,3 +138,14 @@ solo file. Un operatore con controllo su DB e storage può alterare
 entrambi. Il timeout decisionale rimane quello del runtime. Le
 quote configurate e i limiti effettivi vanno misurati nel demo
 CP11 e registrati nel report.
+
+## Accettazione
+
+Gate finale 2026-12-02: recheck indipendente **PASS** su `39f43fd`
+(review `2293583`). CI `46956424246`: Quality 3.12/3.14 (1.174 passed),
+migrazioni e integrazione PostgreSQL, suite Arena e demo CP11 strict verdi;
+secret scan e dependency inventory verdi. Il reviewer ha verificato con P10 i
+report completi dell'artifact `15646827299`: clone 224/224 e mixed
+1.680/1.680 rigiocati, otto entrant distinti, zero forfeit; holdout di test
+224/224 e certificato. Sign-off umano: le decisioni di questo ADR sono
+**accettate**. Il merge `p11-arena-backend` → `main` segue questo record.
