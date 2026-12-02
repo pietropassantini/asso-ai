@@ -17,7 +17,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P08 | Reinforcement learning | CP08 | 07 | DONE |
 | P09 | Self-play e cooperazione | CP09 | 08 | DONE |
 | P10 | Bench ufficiale | CP10 | 04, 05, 09 | DONE |
-| P11 | Arena backend | CP11 | 10 | TODO |
+| P11 | Arena backend | CP11 | 10 | APPROVED |
 | P12 | Arena UI | CP12 | 11 | TODO |
 | P13 | Infrastruttura e laboratori | CP13 | 07, 11 | TODO |
 | P14 | Academy: giornate 1–5 | CP14 | 07, 13 | TODO |
@@ -582,3 +582,152 @@ Publication of the P10 follow-up (2026-12-01): `main` pushed to `044d30b`
 (merge of `p10-forfeit-count`, branch head `46ab855`); CI run **#111** on the
 merge reported **green** by the operator. Follow-up closed; P10 stays
 **DONE**.
+
+Note P11 remediation (2026-12-02, branch `p11-arena-backend`): the
+independent review of `5d215d1`/`64ee964` was **FAIL** with blocking
+findings R1–R7 (simulated scores, no official holdout flow, unverified
+credentials, metadata-only registry, flush-only queue, broken HTTP/PostgreSQL
+entry points, failing quality gates). The remediation replaces the arena
+backend end to end:
+
+- **R1** dedicated runner (`python -m asso.arena.runner`), one job per
+  tournament, P10 scheduling/reporting, `open_package_entrant(isolation=
+  "strict")` + `ExitStack`, real ONNX plays, `verify_report` on every report,
+  fail closed when strict isolation is unavailable; clone and mixed.
+- **R2** official lifecycle `BenchPlan` → per-edition `HoldoutLedger` →
+  `run_holdout` → `verify_report(key, ledger)` with a PostgreSQL ledger
+  anchor; a consumed claim is never re-run.
+- **R3** provisioned opaque credentials (verifier-only storage) with expiry
+  and revocation, role + edition policy in the service layer, private worker
+  claim/finalize, sanitized audit in the same transaction.
+- **R4** original bytes in BYTEA, streaming size/hash counting, atomic
+  record+job+audit, strict P05 validation as a persisted job, hash recheck
+  before every race, transactional quotas.
+- **R5** atomic claim with lease token, commit before execution, DB-clock
+  leases, conditional heartbeat/finalize, report+state+anchor+audit in one
+  transaction, idempotent start, 409 on a different snapshot.
+- **R6** explicit async driver, sync driver only for Alembic, committed
+  migrations (`python -m asso.arena.migrate`), transaction-scoped sessions,
+  `/health`, results/leaderboard/audit endpoints, streamed uploads.
+- **R7** pinned `arena`/`dev` closure, `pytest-asyncio`, consistent
+  `asso.arena` imports, Ruff/format/mypy green, PostgreSQL + migration + demo
+  CI jobs.
+
+Evidence in `reports/P11-arena-backend.md`. Status stays
+**WAITING_INDEPENDENT_REVIEW**; ADR-0013 remains **Proposed** (human gate).
+open: certified CP11 evidence requires the Linux strict-isolation CI job
+(`arena`), because the developer machine (Windows) cannot enforce strict
+isolation and therefore produces diagnostic, uncertified artifacts.
+
+Note P11 second recheck remediation (2026-12-02): the recheck of `c158c06`
+confirmed real execution (eight-model clone, 224 plays, strict isolation, full
+replay) and kept five blocks open. Fixed on this branch:
+
+- **CI YAML**: an unquoted `name: …: …` broke the workflow file and disabled
+  every job; renamed, and two regression tests now parse the workflow
+  (`test_structure.py`). `PyYAML`/`types-PyYAML` pinned.
+- **CP11 demo**: development tournaments are no longer asserted as certified
+  (P10 reserves certification to the official holdout). The demo asserts the
+  correct contract for clone/mixed and adds an official holdout run that is
+  registration-verified and certified on Linux strict isolation.
+- **Holdout anchor**: editions are born with a genesis anchor, a populated
+  ledger with a missing or genesis PostgreSQL anchor is a `LedgerDivergence`,
+  `edition_operation_lock` serializes official work per edition across the
+  anchor read, ledger writes and finalize commit, official admission requires
+  verified pilot evidence under the frozen protocol tag, and the runner
+  interrupts instead of allowing a second holdout.
+- **Upload/quotas**: uploads stream through `read_archive_upload`, capping the
+  body and the archive part on arrival (no spooled temp file); acquisition is
+  proven by asserting on the bytes the request produced. Shared quotas are
+  serialized through the new `quota_locks` row (migration `0002_quota_locks`).
+- **Queue**: `enqueue` uses a savepoint so a concurrent start returns the
+  existing job instead of raising the unique constraint; `finalize` and
+  `expire_stale` are single conditional `UPDATE … RETURNING` statements, so
+  stale or concurrent callers match nothing.
+
+The CP11 demo now drives the queued pipeline (8 validation jobs → clone and
+mixed tournament jobs → persisted, re-verified reports → API) and the CI
+`arena` job retains its artifacts (`upload-artifact`).
+
+Evidence (102 arena tests + 16 gated, whole suite 1157 passed, ruff/format/
+mypy green) in `reports/P11-arena-backend.md`. Status stays
+**WAITING_INDEPENDENT_REVIEW**; ADR-0013 remains **Proposed**.
+
+Note P11 fourth recheck remediation (2026-12-02, recheck of `5218536`): the
+four remaining blockers are addressed on branch `p11-arena-backend`
+(implementation commit `37ba9cc`).
+
+- **PostgreSQL migration round trip**: revision `0001_arena_schema` now drops
+  the eight native enum types it owns on downgrade (`DROP TYPE IF EXISTS`,
+  PostgreSQL only), so the committed fixture's `downgrade base → upgrade head`
+  no longer hits `DuplicateObject`. A local recording-stub test pins the
+  emitted statements; the real round trip runs in CI.
+- **Platform-dependent certification test**: the effective isolation mode is
+  reported by the fixture and both official runner runs assert
+  `certified is (mode == "strict")`, with the second anchor advancing.
+- **Validation metadata**: `normalized_manifest` maps the P05 summary
+  (top-level name, nested model input width/output rank/opset) to the flat
+  registry columns; the CP11 demo asserts the metadata in the database and
+  over HTTP after the real validation jobs.
+- **Freeze provenance**: new `protocol_freezes` table + migration
+  `0003_protocol_freezes`, operator command
+  `python -m asso.arena.admin record-freeze`, and official admission that
+  requires the signed-off tag/commit/digest and the ADR-0012 chronology
+  (pilot and tournament after the recorded freeze). Negative tests cover an
+  absent freeze, a mismatched tag/digest and a pilot that predates the freeze.
+
+Evidence (113 Arena tests, whole suite 1168 passed, ruff/format/mypy
+green, CRLF-only diff notices) in `reports/P11-arena-backend.md`. Status stays
+**WAITING_INDEPENDENT_REVIEW**; ADR-0013 remains **Proposed**.
+
+Note P11 CI PostgreSQL fix (2026-12-02): the first CI run that reached the
+PostgreSQL tests (after the enum-drop fix) failed with `Event loop is closed`.
+Reproduced on a real PostgreSQL 16.2 instance: the cached asyncpg engine was
+reused across per-test event loops, the shared test database was not reset
+between tests (global quota/job counts leaked into later tests), the
+`diagnose` fixture yielded only on Linux and `max_concurrent_validations` was
+never enforced. The fixture now disposes the engine per test and truncates the
+tables before each test, `diagnose` always yields, `EntrantService.ingest`
+enforces the shared validation quota, and the CP11 demo drains each validation
+job before the next upload. Local PostgreSQL evidence: **14 passed**; Arena
+SQLite **113 passed, 1 skipped**; whole suite **1168 passed**. Status stays
+**WAITING_INDEPENDENT_REVIEW**.
+
+Note P11 fifth recheck follow-up (2026-12-02, recheck of `bf66c42`): the
+PostgreSQL loop/isolation failure was already fixed in `f87c410` (CI run
+`46934655268` green). Closed the remaining two review items on this branch:
+
+- **Claim assertions**: every PostgreSQL claim test asserts the exact claimed
+  job id before expiring/finalizing; the per-test engine disposal and table
+  truncation keep the shared database isolated.
+- **Freeze provenance binding**: `resolve_tag_commit` reads the commit from the
+  annotated tag (`git cat-file -t`/`rev-parse`); `record_freeze` refuses a
+  commit that differs from that evidence, so the official tag with an
+  unrelated commit is rejected. The admin tool resolves the tag before
+  recording. Tests cover annotated vs lightweight/missing tags and a
+  correct-name/wrong-commit record.
+- **Artifacts**: the CP11 demo writes the full development clone/mixed P10
+  reports (plays and action logs) for stand-alone replay; only the official
+  holdout summary is retained.
+
+Evidence: whole suite **1171 passed**, Arena SQLite **116 passed, 1 skipped**,
+PostgreSQL 16.2 **14 passed**, ruff/format/mypy green, updated in
+`reports/P11-arena-backend.md`. Status stays **WAITING_INDEPENDENT_REVIEW**.
+
+Note P11 sixth recheck follow-up (2026-12-02, recheck of `d59748e`): the
+PostgreSQL integration and tag-to-commit binding findings are closed by the
+reviewer. The new CI blocker is fixed: the tag-resolution tests now run git
+hermetically (global/system config ignored, test identity via environment for
+every command, including `git tag -a`). The mixed-demo worker timeout keeps the
+P10 budget and fail-closed behaviour; a clean strict CP11 demo with the full
+development reports must come from exact-commit CI. Evidence in
+`reports/P11-arena-backend.md`. Status stays **WAITING_INDEPENDENT_REVIEW**.
+
+Final gate P11 (2026-12-02): independent recheck **PASS** on `39f43fd`
+(review record `2293583`; CI run `46956424246` green: Quality 3.12/3.14,
+PostgreSQL migrations and integration, Arena suite, strict CP11 demo, secret
+scan, dependency inventory; CP11 artifact `15646827299` P10-verified: clone
+224/224, mixed 1,680/1,680, zero forfeits, test holdout certified) and
+**human sign-off** ("P11 pass e ADR-0013 approvato"). **ADR-0013
+Accepted**, P11 **APPROVED**. Merge `p11-arena-backend` → `main` follows
+this record.
