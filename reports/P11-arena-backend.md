@@ -278,3 +278,48 @@ in the CI `arena` job together with the CP11 demo and the PostgreSQL round-trip
 
 No PASS is claimed. The step stops in `WAITING_INDEPENDENT_REVIEW`; ADR-0013
 remains Proposed.
+
+## CI PostgreSQL job fix (`bf66c42`)
+
+The fourth-remediation commit made the PostgreSQL job reach the tests for the
+first time; it failed with ten `Event loop is closed` annotations. Reproduced
+locally against a real PostgreSQL 16.2 instance (Zonky embedded Windows
+binaries, database `postgres`) and fixed the causes:
+
+1. **Async engine reused across per-test event loops.** `pg_config` now
+   disposes the cached asyncpg engine inside each test's own loop, instead of
+   leaking pooled connections bound to a closed loop into the next test.
+2. **Shared test database was not reset between tests.** `pg_config` now runs
+   `TRUNCATE … RESTART IDENTITY CASCADE` on the ORM tables (and re-seeds the
+   `quota_locks` row) before each test. Leftover PENDING jobs and entrants
+   were changing global quota counts and which job the next claim picked,
+   which is why the reaper and validation-quota tests failed only in-suite.
+3. **The `diagnose` fixture yielded only on Linux.** It now always yields, so
+   the PostgreSQL tests also run on non-Linux developer machines (diagnostic
+   isolation, as for the other real-play tests).
+4. **`max_concurrent_validations` was never enforced.** `EntrantService.ingest`
+   now calls `QuotaService.check_concurrent_validations()` in the same
+   transaction as the entrant/job insert. The CP11 demo drains the validation
+   job after each upload (as a real queue would), and test helpers that bypass
+   the runner mark their bookkeeping validation jobs completed so the shared
+   quota counts only real work.
+
+Local evidence on PostgreSQL 16.2:
+
+```bash
+ARENA_TEST_POSTGRES_URL="postgresql+asyncpg://asso@localhost:55432/postgres" \
+  .venv/Scripts/python.exe -m pytest tests/test_arena -m arena_postgres
+# 14 passed, 116 deselected (including upgrade → downgrade → upgrade)
+
+.venv/Scripts/python.exe -m pytest tests/test_arena
+# 113 passed, 1 skipped, 16 deselected
+
+.venv/Scripts/python.exe -m pytest
+# 1168 passed, 10 skipped, 16 deselected
+
+ruff check / ruff format --check / mypy (strict) — all green
+```
+
+The PostgreSQL run covers the enum-drop round trip, DB-clock leases,
+concurrent starts, the guarded reaper, shared quotas, official claim recovery
+and the freeze-provenance admission on real PostgreSQL.

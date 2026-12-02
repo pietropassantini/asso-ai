@@ -101,6 +101,9 @@ class EntrantService:
             return existing, False
 
         await self._quotas.check_entrant_ingestion(actor, len(package_bytes))
+        # Validation capacity is a shared quota too: pending/claimed validation
+        # jobs count, so the third upload waits for the runner (review CI fix).
+        await self._quotas.check_concurrent_validations()
 
         entrant = Entrant(
             edition_id=edition_id,

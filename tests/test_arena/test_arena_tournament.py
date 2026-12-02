@@ -26,6 +26,7 @@ from asso.arena.models import (
     Entrant,
     ExecutionClass,
     Job,
+    JobStatus,
     JobType,
     Role,
     TournamentMode,
@@ -59,6 +60,23 @@ async def _active_entrant(
         await service.apply_validation_result(
             actor=_admin(), entrant_id=entrant.id, valid=True, manifest={"name": label}
         )
+        # Test bookkeeping: this helper bypasses the runner, so the persisted
+        # validation job is closed here; otherwise the shared concurrent-
+        # validation quota would count every helper call in the test.
+        jobs = (
+            (
+                await session.execute(
+                    select(Job).where(
+                        Job.entity_id == entrant.id, Job.job_type == JobType.VALIDATION
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for job in jobs:
+            job.status = JobStatus.COMPLETED
+        await session.flush()
         return entrant.id
 
 

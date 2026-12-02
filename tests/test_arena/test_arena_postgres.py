@@ -20,13 +20,13 @@ from typing import Any
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.exc import IntegrityError
 
 from asso.arena import execution
 from asso.arena.auth import Actor
 from asso.arena.config import ArenaConfig
-from asso.arena.database import db_clock, session_scope
+from asso.arena.database import Base, db_clock, dispose, get_engine, session_scope
 from asso.arena.entrant_service import EntrantService
 from asso.arena.errors import (
     JobLeaseExpired,
@@ -91,9 +91,30 @@ def migrated_postgres(postgres_url: str) -> str:
     return postgres_url
 
 
+async def _reset_tables(config: ArenaConfig) -> None:
+    """Give every test a clean PostgreSQL state (the SQLite fixture is per-test).
+
+    The shared test database persists across tests; a leftover PENDING job or
+    entrant would otherwise change global quota counts and which job the next
+    claim picks (CI PostgreSQL job of `bf66c42`).
+    """
+    tables = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
+    engine = get_engine(config.database_url)
+    async with engine.begin() as connection:
+        await connection.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+        await connection.execute(text("INSERT INTO quota_locks (key, seq) VALUES ('shared', 0)"))
+
+
 @pytest_asyncio.fixture
 async def pg_config(migrated_postgres: str, tmp_path: Path) -> AsyncIterator[ArenaConfig]:
-    yield make_config(migrated_postgres, tmp_path / "storage", runner_poll_interval_seconds=0.01)
+    config = make_config(migrated_postgres, tmp_path / "storage", runner_poll_interval_seconds=0.01)
+    await _reset_tables(config)
+    yield config
+    # Every test gets its own event loop: the cached asyncpg engine (and its
+    # pooled connections) must be disposed inside that loop, otherwise the
+    # next test reuses connections bound to a closed loop ("Event loop is
+    # closed", CI PostgreSQL job of `bf66c42`).
+    await dispose(config.database_url)
 
 
 @pytest_asyncio.fixture
@@ -260,6 +281,24 @@ class TestOfficialRecovery:
                         valid=True,
                         manifest={"name": entrant.label},
                     )
+                    # Test bookkeeping: bypassing the runner would otherwise
+                    # leave this validation PENDING and consume the shared
+                    # concurrent-validation quota in the same test.
+                    jobs = (
+                        (
+                            await session.execute(
+                                select(Job).where(
+                                    Job.entity_id == entrant.id,
+                                    Job.job_type == JobType.VALIDATION,
+                                )
+                            )
+                        )
+                        .scalars()
+                        .all()
+                    )
+                    for job in jobs:
+                        job.status = JobStatus.COMPLETED
+                    await session.flush()
                     roster.append(
                         RosterEntry(
                             entrant_id=entrant.id,
@@ -276,19 +315,18 @@ class TestOfficialRecovery:
     def diagnose(self, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         from tests.test_arena.conftest import LINUX
 
-        if LINUX:
-            yield None
-            return
-        from asso.bench.runner import Entrant as BenchEntrant
-        from asso.bench.runner import open_package_entrant as real_open
+        if not LINUX:
+            from asso.bench.runner import Entrant as BenchEntrant
+            from asso.bench.runner import open_package_entrant as real_open
 
-        def open_diagnostic(
-            data: bytes, name: str, stack: ExitStack, **kwargs: Any
-        ) -> BenchEntrant:
-            kwargs.pop("isolation", None)
-            return real_open(data, name, stack, isolation="diagnostic", **kwargs)
+            def open_diagnostic(
+                data: bytes, name: str, stack: ExitStack, **kwargs: Any
+            ) -> BenchEntrant:
+                kwargs.pop("isolation", None)
+                return real_open(data, name, stack, isolation="diagnostic", **kwargs)
 
-        monkeypatch.setattr(execution, "open_package_entrant", open_diagnostic)
+            monkeypatch.setattr(execution, "open_package_entrant", open_diagnostic)
+        yield None
 
     async def test_restart_before_claim_generates_a_new_attempt(
         self, pg_config: ArenaConfig, pg_edition: str

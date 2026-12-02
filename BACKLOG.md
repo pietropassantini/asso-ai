@@ -679,3 +679,16 @@ four remaining blockers are addressed on branch `p11-arena-backend`
 Evidence (113 Arena tests, whole suite 1168 passed, ruff/format/mypy
 green, CRLF-only diff notices) in `reports/P11-arena-backend.md`. Status stays
 **WAITING_INDEPENDENT_REVIEW**; ADR-0013 remains **Proposed**.
+
+Note P11 CI PostgreSQL fix (2026-12-02): the first CI run that reached the
+PostgreSQL tests (after the enum-drop fix) failed with `Event loop is closed`.
+Reproduced on a real PostgreSQL 16.2 instance: the cached asyncpg engine was
+reused across per-test event loops, the shared test database was not reset
+between tests (global quota/job counts leaked into later tests), the
+`diagnose` fixture yielded only on Linux and `max_concurrent_validations` was
+never enforced. The fixture now disposes the engine per test and truncates the
+tables before each test, `diagnose` always yields, `EntrantService.ingest`
+enforces the shared validation quota, and the CP11 demo drains each validation
+job before the next upload. Local PostgreSQL evidence: **14 passed**; Arena
+SQLite **113 passed, 1 skipped**; whole suite **1168 passed**. Status stays
+**WAITING_INDEPENDENT_REVIEW**.

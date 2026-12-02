@@ -67,15 +67,17 @@ async def _drain(runner: ArenaRunner, *, limit: int = 32) -> list[str]:
     return processed
 
 
-async def _upload_all(config: ArenaConfig, edition_id: str, admin: Actor, base: int) -> list[str]:
+async def _upload_all(
+    config: ArenaConfig, edition_id: str, admin: Actor, runner: ArenaRunner, base: int
+) -> list[str]:
     ids: list[str] = []
 
     async def stream(data: bytes) -> AsyncIterator[bytes]:
         yield data
 
-    async with session_scope(config.database_url) as session:
-        service = EntrantService(session, config)
-        for index in range(ENTRANTS):
+    for index in range(ENTRANTS):
+        async with session_scope(config.database_url) as session:
+            service = EntrantService(session, config)
             entrant, _created = await service.ingest(
                 actor=admin,
                 edition_id=edition_id,
@@ -83,6 +85,10 @@ async def _upload_all(config: ArenaConfig, edition_id: str, admin: Actor, base: 
                 stream=stream(demo_package(base + index)),
             )
             ids.append(entrant.id)
+        # ``max_concurrent_validations`` counts pending jobs: let the runner
+        # drain each strict validation before enqueueing the next upload,
+        # exactly as a real class upload would.
+        await _drain(runner)
     return ids
 
 
@@ -250,8 +256,8 @@ async def test_cp11_queued_clone_and_mixed(
 ) -> None:
     """Upload → validation jobs → clone and mixed tournaments through the queue."""
     edition_id, admin, tokens = await _bootstrap(config, app)
-    entrant_ids = await _upload_all(config, edition_id, admin, base=1000)
     runner = ArenaRunner(config)
+    entrant_ids = await _upload_all(config, edition_id, admin, runner, base=1000)
 
     # 1. Persisted strict validation jobs, executed by the runner.
     await _drain(runner)
@@ -344,8 +350,8 @@ async def test_cp11_official_holdout_is_certified(
 ) -> None:
     """A separate official check: only the holdout can be certified."""
     edition_id, admin, _tokens = await _bootstrap(config, app)
-    entrant_ids = await _upload_all(config, edition_id, admin, base=1100)
     runner = ArenaRunner(config)
+    entrant_ids = await _upload_all(config, edition_id, admin, runner, base=1100)
     await _drain(runner)
     roster = await _roster(config, edition_id, entrant_ids)
 
