@@ -1,235 +1,138 @@
-# ADR-0013 — Arena backend: FastAPI, SQLite, isolated workers, tournament scheduler
+# ADR-0013 — Backend Arena e persistenza dei tornei
 
-Status: **Proposed**
-Date: 2026-12-XX (draft)
-Step: P11 (Arena backend)
+Stato: **Proposed**
+Data: 2026-12-02
+Step: P11
 
-## Context
+Il PRD §2 prevede FastAPI e PostgreSQL per l’Arena. CP11 richiede un
+torneo completo con otto modelli demo, quote, isolamento, job idempotenti,
+recovery e risultati verificabili. P05 fornisce il runtime isolato, P06
+il formato degli errori HTTP, P10 il calendario, il registro per la
+prova ufficiale e il verificatore dei risultati.
 
-PRD §4 P11: "Implementa registry privato, upload, worker isolati, scheduler,
-tornei clone/mixed, audit e gestione errori."
-CP11: torneo completo con 8 modelli demo; job idempotenti, recovery, quote e
-test di isolamento; risultati verificabili.
+## Decisioni proposte
 
-P06 (ADR-0008) ha implementato un server stdlib con sessioni in-memory per
-uso didattico locale. P10 (ADR-0012) ha congelato il protocollo statistico
-e il formato del report. P11 deve trasformare questi componenti in un sistema
-di torneo persistente con registry, orchestrazione e audit.
+### Processo API, runner e database
 
-Il PRD §2 menziona esplicitamente "REST per inferenza e sessioni con
-autenticazione e quote" e "Arena con FastAPI, Angular e PostgreSQL".
-PostgreSQL è rinviato a P13 (infrastruttura multi-istanza); P11 usa SQLite
-per una singola istanza.
+FastAPI serve l’API. PostgreSQL conserva byte originali dei pacchetti
+`.asso`, hash, metadati, stato di validazione, iscrizioni, snapshot
+ordinati dei tornei, job, report, edizioni e audit. Conservare il
+pacchetto nel DB permette di pubblicare registro, byte e audit nella
+stessa transazione. Impostare limiti espliciti all'uso dello storage.
+Le migrazioni sono parte dello step. La scelta del driver e delle
+versioni esatte si chiude con installazione verificata su tutte le
+versioni Python di CI.
 
-## Decision
+Un runner separato dall’API acquisisce il job con transazione breve
+e lease. Il lease usa l’orologio del DB e un token assegnato al
+tentativo. Heartbeat e completamento devono verificare il token e
+la validità del lease. Un processo con lease scaduto perde il diritto
+di finalizzare il job. Il calcolo avviene fuori dalla transazione.
+Un indice univoco impedisce di accodare due volte lo stesso snapshot.
+Per un torneo si conserva l’intero report P10 con il suo digest.
 
-### 1. Framework API: FastAPI + uvicorn
+### Validazione e isolamento
 
-**Decisione:** Usare FastAPI (0.115.0) e uvicorn (0.30.0) per l'API REST,
-con dipendenze transitive esatte.
+I byte caricati rimangono in attesa di validazione. Lo smoke test
+P05 viene effettuato dal runner con isolamento stretto. I tornei
+usano `open_package_entrant` e il processo isolato per ogni modello
+attivo nell’esecuzione, nel rispetto delle quote. Il budget effettivo
+è quello applicato dal runtime entro i limiti P10. Linux è il
+target per questa esecuzione. Un ambiente senza isolamento stretto
+rifiuta il job, con errore tracciabile. Il percorso P06 resta
+separato nel proprio package.
 
-**Motivazione:** Il PRD §2 richiede esplicitamente FastAPI per l'Arena.
-P06 (ADR-0008) ha mantenuto il stdlib per il server didattico locale; P11
-introduce funzionalità nuove (upload, auth JWT, persistenza DB, job queue)
-che beneficiano di FastAPI (validazione Pydantic, OpenAPI docs, async).
+### Tornei, recovery e autorità del ledger
 
-**Vincoli:**
-- Tutti i pacchetti devono essere bloccati in `pyproject.toml` ([project.optional-dependencies] arena).
-- Il closure transitivo deve essere incluso esplicitamente (fastapi → starlette, pydantic, anyio, ecc.).
-- Nessun package con dipendenze non verificate.
+Per lo sviluppo il runner riusa `run_bench` e `build_report`.
+Per l’ufficiale usa `BenchPlan`, `HoldoutLedger` e `run_holdout`.
+Per entrambi usa `verify_report`. Un job rappresenta l’intero
+torneo. L’ordine delle giocate e il punteggio dei forfait sono
+quelli di P10. Il report è certificato soltanto quando il
+verificatore restituisce `certified=true`.
 
-### 2. Database: SQLite con SQLAlchemy
+Per ogni edizione ufficiale c’è un solo ledger P10 su storage locale
+persistente. In PostgreSQL il runner registra sequenza e digest della
+testa verificata del ledger insieme a snapshot, stato e audit. Un
+lock PostgreSQL per edizione, mantenuto per tutta l’operazione
+ufficiale su una connessione dedicata, serializza congelamento,
+esecuzione e riconciliazione. In aggiunta P10 usa il proprio lock
+per ogni scrittura del ledger. Rileggere e verificare la catena
+prima di operare. Verificare che il file contenga l’ancora salvata
+alla sequenza attesa e che la sua testa attuale coincida con essa
+prima di autorizzare un nuovo avvio. Inizializzare l’ancora al
+sorgere dell’edizione e aggiornare dopo il congelamento o l’esito
+dell’esecuzione, mantenendo il valore precedente nell’audit.
+Il DB conserva l’ancora anche se un file ledger viene rimosso o
+troncato.
 
-**Decisione:** SQLite come motore di persistenza per P11, con SQLAlchemy
-come ORM.
+La scrittura del ledger e la transazione PostgreSQL sono operazioni
+distinte. Una divergenza blocca gli avvii automatici e richiede
+riconciliazione in esclusiva. L’operatore verifica che il precedente
+ancoraggio sia presente e che la coda della catena corrisponda
+alle attività registrate. Può ancorare una coda verificata con
+evidenza nell’audit. Un’ancora assente dal ledger richiede il
+ripristino da una fonte attendibile prima di proseguire.
+L’operatore risolve manualmente eventuali lock orfani dopo aver
+confermato che il runner sia fermo.
 
-**Motivazione:**
-- Il PRD menziona PostgreSQL, ma è rinviato a P13 per deployment multi-istanza.
-- Per una singola istanza (didattica, laboratorio), SQLite è sufficiente.
-- SQLAlchemy fornisce astrazione per eventuale migrazione a PostgreSQL in P13.
-- Schema: `Entrant`, `Tournament`, `Match`, `Play`, `Job`, `AuditLog`.
+Un crash prima del claim può consentire un nuovo tentativo dopo
+i controlli. Dal claim in poi il tentativo e i modelli sono
+consumati per quell’edizione. Se il report è già disponibile e
+corrisponde al risultato registrato, si può finalizzare a partire
+da quell’artefatto. Se manca dopo il claim, registra lo stato di
+interruzione e l’evidenza disponibile. Ripetere l’holdout
+altererebbe il contratto P10. I forfait tecnici seguono ADR-0012.
+Il recovery automatico da errore infrastrutturale con lease scaduto
+è ammesso per validazioni e tornei di sviluppo, entro un limite
+finito.
 
-**Schema minimo:**
+### Identità, accesso e audit
 
-```sql
--- Entrant registry
-CREATE TABLE entrants (
-    id UUID PRIMARY KEY,
-    name TEXT UNIQUE NOT NULL CHECK(length(name) <= 64),
-    archive_hash TEXT UNIQUE NOT NULL,
-    manifest_json TEXT NOT NULL,
-    registered_at TEXT NOT NULL,
-    registered_by TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'suspended', 'archived'))
-);
+Proposta P11 per l’Arena privata. Usa credenziali bearer opache
+individuali, provisionate dall’operatore con uno strumento
+amministrativo locale. Conserva soltanto verificatori di token
+ad alta entropia. Associa ogni principal a stato, ruolo e identità
+di audit. Supporta scadenza, revoca e rotazione. Servi le
+credenziali solo su trasporto protetto fuori dal loopback.
 
--- Tournament
-CREATE TABLE tournaments (
-    id UUID PRIMARY KEY,
-    name TEXT NOT NULL,
-    type TEXT NOT NULL CHECK(type IN ('clone', 'mixed')),
-    status TEXT NOT NULL DEFAULT 'created' CHECK(status IN ('created', 'running', 'finished', 'paused', 'stopped')),
-    entrant_ids TEXT NOT NULL,  -- JSON array of UUIDs
-    created_at TEXT NOT NULL,
-    started_at TEXT,
-    finished_at TEXT
-);
+Admin globale per operazioni e audit. Coach vincolato alle proprie
+edizioni e ai modelli autorizzati. Student accede a risultati
+pubblicati delle proprie edizioni. Controlla ruolo e appartenenza
+nel service layer. L’autenticazione di P11 è una proposta da
+confermare per il contratto P12. Login con password, JWT, refresh
+token e integrazioni di identità potranno essere valutati quando
+servirà un flusso di accesso per la UI.
 
--- Job (per play)
-CREATE TABLE jobs (
-    id TEXT PRIMARY KEY,  -- SHA-256 deterministic ID
-    tournament_id UUID NOT NULL REFERENCES tournaments(id),
-    entrant_a_hash TEXT NOT NULL,
-    entrant_b_hash TEXT NOT NULL,
-    distribution_seed INTEGER NOT NULL,
-    rotation INTEGER NOT NULL,
-    team_swap INTEGER NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'running', 'completed', 'failed', 'forfeit')),
-    result_json TEXT,
-    retry_count INTEGER NOT NULL DEFAULT 0,
-    started_at TEXT,
-    completed_at TEXT
-);
+Scrivi gli eventi di mutazione nell’audit insieme alla transazione
+di dominio. Registra attore, azione, risorsa, timestamp UTC,
+correlazione ed esito. Filtra dati sensibili. Nessuna API pubblica
+modifica o cancella gli eventi. Le credenziali del servizio non
+devono poter modificare gli eventi già scritti. Il controllo si
+estende al log applicativo per errori e rifiuti che non arrivano
+al commit.
 
--- Audit log (append-only)
-CREATE TABLE audit_log (
-    id UUID PRIMARY KEY,
-    timestamp TEXT NOT NULL,
-    actor TEXT NOT NULL,
-    action TEXT NOT NULL,
-    entity_type TEXT NOT NULL,
-    entity_id TEXT,
-    details_json TEXT,
-    ip_address TEXT
-);
-```
+## Alternative esaminate
 
-### 3. Worker pool: riutilizzo di P05 IsolatedScorer
+- SQLite e migrazione successiva. La prima bozza lo assumeva già
+  approvato. PostgreSQL è il requisito corrente del PRD e permette
+  di verificare le transazioni e il locking usati dal piano.
+- Job per singola giocata. Richiederebbe preservare in Arena ordine,
+  identità delle quattro postazioni e semantica dei guasti P10.
+  Il job per torneo usa il runner esistente e mantiene un solo
+  percorso di calcolo.
+- JWT e password locali. Richiedono emissione, gestione del ciclo
+  delle password e scelte di sessione oltre al controllo di ruolo.
+  La credenziale individuale provisionata copre l’Arena privata
+  prevista per il backend iniziale. Il contratto va confermato
+  prima dell'integrazione P12.
 
-**Decisione:** Ogni worker del torneo è un'istanza di `IsolatedScorer`
-(P05, ADR-0007). Nessun nuovo codice di isolamento.
+## Limiti e verifiche
 
-**Motivazione:**
-- L'isolamento è già stato implementato e verificato in P05.
-- `IsolatedScorer` gestisce già IPC pickle-free, budget, timeout, seccomp
-  (Linux) / Job object (Windows).
-- P11 gestisce solo il ciclo di vita e la coda dei job.
-
-**Ciclo di vita:**
-1. Scheduler crea un `IsolatedScorer` per ogni decisione necessaria.
-2. Il worker viene istanziato con il percorso del modello (temp dir,
-   non estratto su disco permanente).
-3. Il worker elabora le osservazioni, restituisce gli score.
-4. Il risultato viene salvato nel DB e il worker viene riciclato o chiuso.
-
-**Limiti del worker pool:**
-- Massimo N worker concorrenti (configurabile, default = numero di core CPU).
-- Timeout per decisione: 100 ms (protocollo P10).
-- Retry massimo: 3 per job.
-- Dopo 3 fallimenti: job marcado `forfeit` (-4/+4).
-
-### 4. Job idempotenti e recovery
-
-**Decisione:** Ogni job ha un ID deterministico calcolato come
-`SHA-256({tournament_id, entrant_a_hash, entrant_b_hash, distribution_seed,
-rotation, team_swap})`. Se un job con lo stesso ID esiste già con risultato,
-viene riutilizzato.
-
-**Motivazione:**
-- Permette recovery dopo crash: riavviando il server, il scheduler
-  ricontrolla lo stato e completa i job mancanti senza duplicare l'esecuzione.
-- Semplice e verificabile: l'ID è funzione puramente deterministica dei parametri.
-
-**Flusso di recovery:**
-1. All'avvio, il server carica tutti i tornei con `status=running`.
-2. Per ogni torneo, carica tutti i job.
-3. Per ogni job:
-   - Se `status=completed` → ok.
-   - Se `status=pending` o `running` → ricontrolla se il risultato esiste
-     nel DB (per idempotency key). Se sì, aggiorna a `completed`.
-   - Se nessun risultato trovato → ricomincia il job (o lo rimette in coda).
-4. Se tutti i job sono `completed` o `forfeit`, il torneo può essere
-   marcato `finished`.
-
-### 5. Auth: JWT con ruoli
-
-**Decisione:** JWT (RFC 7519) con `python-jose` e `passlib[bcrypt]` per
-l'hashing delle password. Ruoli: `admin`, `coach`, `student`.
-
-**Motivazione:**
-- Il PRD §2 menziona "autenticazione e quote" per l'API.
-- JWT è standard per API stateless.
-- I ruoli permettono di limitare le operazioni: solo `admin` può
-  creare tornei e gestire entrant; `coach` può uploadare e vedere risultati;
-  `student` può solo vedere risultati.
-
-**Flusso:**
-1. `POST /auth/login` con username/password → ritorna JWT (expiry 24h).
-2. Ogni richiesta API (tranne `/health` e `/auth/login`) richiede
-   `Authorization: Bearer <token>`.
-3. Il middleware verifica il token, estrae il ruolo, e applica i policy
-   di accesso.
-
-### 6. Audit trail: append-only
-
-**Decisione:** Ogni mutazione di stato è registrata su `audit_log`,
-append-only, con soft archive (nessuna cancellazione).
-
-**Motivazione:**
-- Il PRD richiede "audit" come parte di P11.
-- L'audit è essenziale per la verificabilità dei tornei (CP11: "risultati
-  verificabili").
-- Append-only previene la manipolazione retroattiva dei log.
-
-### 7. Separazione dalle responsabilità di P10
-
-**Decisione:** P11 non contiene codice statistico. I risultati dei tornei
-sono calcolati importando `asso.bench.stats` (P10).
-
-**Motivazione:**
-- P10 ha congelato il protocollo statistico (ADR-0012).
-- P11 è l'orchestrazione, non l'analisi.
-- Mantenere la separazione permette di verificare che il protocollo P10
-  non sia stato modificato.
-
-## Alternatives considered
-
-- **PostgreSQL per P11:** scartato perché richiede infrastruttura esterna
-  (Docker, configurazione). SQLite è sufficiente per una singola istanza
-  e può essere migrato in P13.
-- **Celery / RabbitMQ per i job:** overkill per un torneo locale.
-  Un pool di worker in-process con SQLAlchemy è sufficiente.
-- **No auth (token statico come P06):** scartato perché l'Arena ha ruoli
-  diversi (studente vs docente vs admin). JWT è necessario.
-- **File system come storage:** scartato perché non supporta query,
-  concorrenza o audit strutturato.
-- **Worker in-process (senza subprocess):** scartato perché l'isolamento
-  di P05 richiede subprocess per il seccomp/Job object.
-
-## Consequences
-
-- P11 introduce dipendenze: FastAPI, uvicorn, SQLAlchemy, pydantic,
-  python-jose, passlib. Tutte esatte e verificate.
-- P11 dipende da P05 (IsolatedScorer), P06 (error envelope pattern),
-  P10 (bench protocol/stats).
-- P12 (UI Angular) dipenderà dalle API di P11.
-- P13 (Docker, PostgreSQL) migrerà SQLite → PostgreSQL.
-- L'audit trail è verificabile ma non immutabile (chi controlla il file
-  DB può modificarlo). P13 può aggiungere firme digitali o blockchain
-  anchor se necessario.
-
-## Accepted limits
-
-- SQLite: non supporta concorrenza multi-istanza (lock a livello di file).
-  P13 risolve con PostgreSQL.
-- JWT con expiry 24h: non c'è un meccanismo di refresh token in P11
-  (deferred a P13 se necessario).
-- Worker pool massimo N worker (N = core count): non c'è scaling orizzontale.
-- Audit log: append-only ma non firmato digitalmente.
-- Upload: massimo 21 MiB (coerente con P05 `.asso` format limit).
-
-## Revision history
-
-| Round | Reviewed HEAD | Outcome | Change |
-|---|---|---|---|
-| Draft 2026-12-XX | — | Proposed | Initial draft for P11 implementation |
+P11 consegna l’API e il runner con concorrenza limitata. P12 consegna
+l’interfaccia. P13 gestisce il deployment e i backup operativi.
+L’ancora salva il confronto con l’ultima testa nota se cambia il
+solo file. Un operatore con controllo su DB e storage può alterare
+entrambi. Il timeout decisionale rimane quello del runtime. Le
+quote configurate e i limiti effettivi vanno misurati nel demo
+CP11 e registrati nel report.
