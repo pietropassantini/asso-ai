@@ -162,6 +162,24 @@ class LedgerDivergence(ArenaError):
         )
 
 
+class EditionBusy(ArenaError):
+    """Another official operation already holds the edition lock."""
+
+    def __init__(self, edition_id: str) -> None:
+        super().__init__(
+            f"edition {edition_id!r} already has an official operation in progress; "
+            "official operations are serialized per edition (ADR-0013)",
+            code="edition_busy",
+        )
+
+
+class AdmissionRefused(ArenaError):
+    """An official tournament does not meet the P10 admission contract."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"official admission refused: {reason}", code="admission_refused")
+
+
 class HoldoutConsumed(ArenaError):
     def __init__(self, tournament_id: str) -> None:
         super().__init__(
@@ -199,6 +217,8 @@ _STATUS_MAP: dict[type[ArenaError], int] = {
     JobAlreadyFinalized: 409,
     LedgerDivergence: 409,
     HoldoutConsumed: 409,
+    EditionBusy: 409,
+    AdmissionRefused: 409,
     ResultsUnavailable: 409,
     ArchiveTooLarge: 413,
     BodyTooLarge: 413,
@@ -219,12 +239,14 @@ def status_for_error(error: ArenaError) -> int:
 
 
 __all__ = [
+    "AdmissionRefused",
     "ArchiveInvalid",
     "ArchiveTooLarge",
     "ArenaError",
     "AuthenticationRequired",
     "AuthorizationDenied",
     "BodyTooLarge",
+    "EditionBusy",
     "EditionNotFound",
     "EntrantNotFound",
     "EntrantNotRegistrable",

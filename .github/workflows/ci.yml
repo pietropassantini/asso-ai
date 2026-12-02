@@ -130,4 +130,13 @@ jobs:
         run: python -m pytest tests/test_arena -q
 
       - name: CP11 eight-model demo (real strict isolation)
-        run: python -m pytest tests/test_arena/test_arena_cp11_demo.py -m arena_demo -q
+        run: python -m pytest tests/test_arena/test_arena_cp11_demo.py -m arena_demo -q -s
+
+      - name: Retain the CP11 demo artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cp11-demo-${{ github.sha }}
+          path: var/cp11/*.json
+          if-no-files-found: warn
+          retention-days: 30

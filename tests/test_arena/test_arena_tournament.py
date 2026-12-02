@@ -13,11 +13,13 @@ from asso.arena.config import ArenaConfig
 from asso.arena.database import session_scope
 from asso.arena.entrant_service import EntrantService
 from asso.arena.errors import (
+    AdmissionRefused,
     EntrantNotRegistrable,
     SnapshotConflict,
     TournamentConflict,
 )
 from asso.arena.models import (
+    Entrant,
     ExecutionClass,
     Job,
     JobType,
@@ -435,3 +437,150 @@ class TestApi:
         assert response.status_code == 404
         assert response.json()["error"]["code"] == "entrant_not_found"
         del tournament_id
+
+
+class TestOfficialAdmission:
+    """An official tournament may only be queued on verified pilot evidence."""
+
+    async def _official(
+        self, config: ArenaConfig, edition_id: str, sizing_reference: str | None
+    ) -> str:
+        async with session_scope(config.database_url) as session:
+            tournament = await TournamentService(session, config).create(
+                actor=_admin(),
+                edition_id=edition_id,
+                name="official",
+                mode=TournamentMode.CLONE,
+                distributions=1,
+                execution_class=ExecutionClass.OFFICIAL,
+                sizing_reference=sizing_reference,
+            )
+            return tournament.id
+
+    async def test_refused_without_a_reference(self, config: ArenaConfig, edition_id: str) -> None:
+        from asso.arena.errors import TournamentConflict
+
+        async with session_scope(config.database_url) as session:
+            with pytest.raises(TournamentConflict):
+                await TournamentService(session, config).create(
+                    actor=_admin(),
+                    edition_id=edition_id,
+                    name="official",
+                    mode=TournamentMode.CLONE,
+                    distributions=1,
+                    execution_class=ExecutionClass.OFFICIAL,
+                )
+
+    async def test_refused_with_an_unknown_reference(
+        self, config: ArenaConfig, database_url: str, edition_id: str
+    ) -> None:
+        a = await _active_entrant(config, database_url, edition_id, 70, "a")
+        b = await _active_entrant(config, database_url, edition_id, 71, "b")
+        tournament_id = await self._official(config, edition_id, "f" * 64)
+        await _enroll(config, tournament_id, a)
+        await _enroll(config, tournament_id, b)
+        async with session_scope(database_url) as session:
+            with pytest.raises(AdmissionRefused):
+                await TournamentService(session, config).start(
+                    actor=_admin(), tournament_id=tournament_id
+                )
+        async with session_scope(database_url) as session:
+            jobs = (
+                (await session.execute(select(Job).where(Job.entity_id == tournament_id)))
+                .scalars()
+                .all()
+            )
+        assert jobs == []  # nothing was queued, the holdout was not claimed
+
+    async def test_refused_when_the_reference_belongs_to_another_roster(
+        self, config: ArenaConfig, database_url: str, edition_id: str
+    ) -> None:
+        first = await _active_entrant(config, database_url, edition_id, 72, "first")
+        second = await _active_entrant(config, database_url, edition_id, 73, "second")
+        dev = await _tournament(config, edition_id)
+        await _enroll(config, dev, first)
+        await _enroll(config, dev, second)
+        digest = await _persist_development_report(config, database_url, dev, first, second)
+
+        # A different roster cannot reuse that sizing evidence.
+        other = await _active_entrant(config, database_url, edition_id, 74, "other")
+        official = await self._official(config, edition_id, digest)
+        await _enroll(config, official, first)
+        await _enroll(config, official, other)
+        async with session_scope(database_url) as session:
+            with pytest.raises(AdmissionRefused):
+                await TournamentService(session, config).start(
+                    actor=_admin(), tournament_id=official
+                )
+
+    async def test_accepted_with_a_verified_pilot_of_the_same_roster(
+        self, config: ArenaConfig, database_url: str, edition_id: str
+    ) -> None:
+        first = await _active_entrant(config, database_url, edition_id, 75, "first")
+        second = await _active_entrant(config, database_url, edition_id, 76, "second")
+        dev = await _tournament(config, edition_id)
+        await _enroll(config, dev, first)
+        await _enroll(config, dev, second)
+        digest = await _persist_development_report(config, database_url, dev, first, second)
+
+        official = await self._official(config, edition_id, digest)
+        await _enroll(config, official, first)
+        await _enroll(config, official, second)
+        async with session_scope(database_url) as session:
+            tournament, job = await TournamentService(session, config).start(
+                actor=_admin(), tournament_id=official
+            )
+            assert tournament.status == TournamentStatus.RUNNING
+            assert job.job_type == JobType.TOURNAMENT
+
+
+def _as_str(value: object) -> str:
+    """Narrow the untyped report payload for the type checker."""
+    assert isinstance(value, str)
+    return value
+
+
+async def _persist_development_report(
+    config: ArenaConfig, database_url: str, tournament_id: str, first: str, second: str
+) -> str:
+    """Store a verified development report so it can be used as sizing evidence."""
+    from asso.arena.job_service import JobService
+    from asso.bench.protocol import OFFICIAL_PROTOCOL_DIGEST
+
+    async with session_scope(database_url) as session:
+        service = TournamentService(session, config)
+        tournament = await service.get_tournament(tournament_id)
+        tournament.status = TournamentStatus.RUNNING
+        await session.flush()
+        job = await JobService(session, config).enqueue(
+            actor=_admin(),
+            job_type=JobType.TOURNAMENT,
+            entity_id=tournament_id,
+            snapshot_digest="c" * 64,
+            edition_id=tournament.edition_id,
+            tournament_id=tournament_id,
+        )
+        hashes = {}
+        for entrant_id in (first, second):
+            entrant = await session.get(Entrant, entrant_id)
+            assert entrant is not None
+            hashes[entrant_id] = (entrant.label, entrant.package_sha256)
+        report = {
+            "mode": "clone",
+            "namespace": "development",
+            "protocol_digest": OFFICIAL_PROTOCOL_DIGEST,
+            "results_digest": "d" * 64,
+            "entrants": [
+                {"name": hashes[first][0], "sha256": hashes[first][1]},
+                {"name": hashes[second][0], "sha256": hashes[second][1]},
+            ],
+        }
+        await service.complete(
+            actor=_admin(),
+            tournament=tournament,
+            job=job,
+            report_payload=report,
+            verification={"numerical": "recomputed", "certified": False},
+        )
+        digest = str(_as_str(report["results_digest"]))
+        return digest

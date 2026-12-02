@@ -15,6 +15,8 @@ from contextlib import ExitStack
 from typing import Any
 
 import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from asso.arena import execution
 from asso.arena.auth import Actor
@@ -31,7 +33,7 @@ from asso.arena.execution import (
     execute_tournament,
     open_ledger,
 )
-from asso.arena.models import ExecutionClass, Role, TournamentMode
+from asso.arena.models import ExecutionClass, Job, Role, TournamentMode
 from asso.bench.runner import Entrant
 from tests.runtime_support import demo_package
 from tests.test_arena.conftest import LINUX
@@ -61,6 +63,25 @@ def diagnostic_isolation(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     yield None
 
 
+async def _complete_validation_jobs(
+    session: AsyncSession, config: ArenaConfig, entrant_id: str
+) -> None:
+    """Bookkeeping: these packages are already validated by the test setup."""
+    from asso.arena.models import Job, JobStatus, JobType
+
+    jobs = (
+        (
+            await session.execute(
+                select(Job).where(Job.job_type == JobType.VALIDATION, Job.entity_id == entrant_id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for job in jobs:
+        job.status = JobStatus.COMPLETED
+
+
 async def _packages(
     config: ArenaConfig, database_url: str, edition_id: str, count: int, base: int = 100
 ) -> tuple[list[RosterEntry], dict[str, bytes]]:
@@ -80,6 +101,7 @@ async def _packages(
             await service.apply_validation_result(
                 actor=_admin(), entrant_id=entrant.id, valid=True, manifest={"name": entrant.label}
             )
+            await _complete_validation_jobs(session, config, entrant.id)
             roster.append(
                 RosterEntry(
                     entrant_id=entrant.id,
@@ -249,26 +271,30 @@ class TestOfficialLedger:
             asyncio.run(_run(outcome.new_anchor))
 
 
+def _populate_ledger(config: ArenaConfig, edition_id: str) -> None:
+    from asso.arena.execution import ensure_holdout_key, open_ledger
+    from asso.bench.ledger import BenchPlan
+    from asso.bench.protocol import OFFICIAL_PROTOCOL_DIGEST
+    from asso.bench.seeds import holdout_commitment
+
+    key = ensure_holdout_key(config, edition_id)
+    ledger = open_ledger(config, edition_id)
+    plan = BenchPlan(
+        protocol_digest=OFFICIAL_PROTOCOL_DIGEST,
+        mode="clone",
+        distributions=1,
+        holdout_commitment=holdout_commitment(key),
+        entrants=(("a", "1" * 64), ("b", "2" * 64)),
+        sizing_reference="a" * 64,
+    )
+    ledger.freeze_plan(plan)
+
+
 class TestLedgerAnchorReconciliation:
     """A ledger that advanced without a committed DB anchor is a divergence."""
 
     def _populate(self, config: ArenaConfig, edition_id: str) -> None:
-        from asso.arena.execution import ensure_holdout_key, open_ledger
-        from asso.bench.ledger import BenchPlan
-        from asso.bench.protocol import OFFICIAL_PROTOCOL_DIGEST
-        from asso.bench.seeds import holdout_commitment
-
-        key = ensure_holdout_key(config, edition_id)
-        ledger = open_ledger(config, edition_id)
-        plan = BenchPlan(
-            protocol_digest=OFFICIAL_PROTOCOL_DIGEST,
-            mode="clone",
-            distributions=1,
-            holdout_commitment=holdout_commitment(key),
-            entrants=(("a", "1" * 64), ("b", "2" * 64)),
-            sizing_reference="a" * 64,
-        )
-        ledger.freeze_plan(plan)
+        _populate_ledger(config, edition_id)
 
     def test_populated_ledger_with_a_missing_anchor_is_refused(
         self, config: ArenaConfig, edition_id: str
@@ -343,3 +369,267 @@ async def _execute_official(
         config=config,
         edition_id=edition_id,
     )
+
+
+async def _verified_pilot_digest(
+    config: ArenaConfig,
+    database_url: str,
+    edition_id: str,
+    roster: list[RosterEntry],
+    packages: dict[str, bytes],
+    *,
+    name: str,
+) -> str:
+    """Run a development tournament and persist its verified report.
+
+    Returns its ``results_digest``, i.e. the sizing evidence an official
+    tournament of the same edition and roster must quote.
+    """
+    import asyncio
+
+    from asso.arena.job_service import JobService
+    from asso.arena.models import ExecutionClass, JobStatus, JobType, TournamentMode
+    from asso.arena.tournament_service import TournamentService
+
+    async with session_scope(database_url) as session:
+        service = TournamentService(session, config)
+        pilot = await service.create(
+            actor=_admin(),
+            edition_id=edition_id,
+            name=name,
+            mode=TournamentMode.CLONE,
+            distributions=1,
+        )
+        for entry in roster:
+            await service.add_entrant(
+                actor=_admin(), tournament_id=pilot.id, entrant_id=entry.entrant_id
+            )
+        pilot_id = pilot.id
+    outcome = await asyncio.to_thread(
+        execute_tournament,
+        mode=TournamentMode.CLONE,
+        distributions=1,
+        execution_class=ExecutionClass.DEVELOPMENT,
+        roster=roster,
+        packages=packages,
+        sizing_reference=None,
+        anchor=None,
+        config=config,
+        edition_id=edition_id,
+    )
+    async with session_scope(database_url) as session:
+        service = TournamentService(session, config)
+        row = await service.get_tournament(pilot_id)
+        row.status = __import__(
+            "asso.arena.models", fromlist=["TournamentStatus"]
+        ).TournamentStatus.RUNNING
+        await session.flush()
+        job = await JobService(session, config).enqueue(
+            actor=_admin(),
+            job_type=JobType.TOURNAMENT,
+            entity_id=pilot_id,
+            snapshot_digest="f" * 64,
+            edition_id=edition_id,
+            tournament_id=pilot_id,
+        )
+        await service.complete(
+            actor=_admin(),
+            tournament=row,
+            job=job,
+            report_payload=outcome.report,
+            verification=outcome.verification,
+        )
+        # The pilot is already executed here: keep its bookkeeping job out of
+        # the queue so the runner only sees the tournament under test.
+        job.status = JobStatus.COMPLETED
+        await session.flush()
+    return str(outcome.report["results_digest"])
+
+
+class TestEditionSerialization:
+    """ADR-0013: official operations on one edition are serialized."""
+
+    def test_edition_is_born_with_a_genesis_anchor(
+        self, config: ArenaConfig, database_url: str, edition_id: str
+    ) -> None:
+        import asyncio
+
+        from asso.arena.editions import anchor_of
+        from asso.arena.execution import open_ledger
+        from asso.bench.ledger import GENESIS
+
+        async def _read() -> tuple[str, int]:
+            async with session_scope(database_url) as session:
+                return await anchor_of(session, edition_id)
+
+        assert asyncio.run(_read()) == (GENESIS, 0)
+        # A fresh edition: empty ledger, genesis anchor -> allowed.
+        check_anchor(open_ledger(config, edition_id), asyncio.run(_read()))
+
+    def test_second_official_operation_on_the_same_edition_is_refused(
+        self, config: ArenaConfig, edition_id: str
+    ) -> None:
+        import asyncio
+
+        from asso.arena.editions import edition_operation_lock
+        from asso.arena.errors import EditionBusy
+
+        async def _contend() -> None:
+            async with edition_operation_lock(config.database_url, edition_id):
+                # A second, concurrent official operation must not start.
+                with pytest.raises(EditionBusy):
+                    async with edition_operation_lock(config.database_url, edition_id):
+                        pass
+
+        asyncio.run(_contend())
+
+    def test_lock_is_released_after_the_operation(
+        self, config: ArenaConfig, edition_id: str
+    ) -> None:
+        import asyncio
+
+        from asso.arena.editions import edition_operation_lock
+
+        async def _twice() -> None:
+            async with edition_operation_lock(config.database_url, edition_id):
+                pass
+            async with edition_operation_lock(config.database_url, edition_id):
+                pass
+
+        asyncio.run(_twice())
+
+    def test_official_runner_persists_the_anchor_and_continues_from_it(
+        self,
+        config: ArenaConfig,
+        database_url: str,
+        edition_id: str,
+        diagnostic_isolation: None,
+    ) -> None:
+        """The real runner writes the anchor; the next run resumes from it."""
+        import asyncio
+
+        from asso.arena.editions import anchor_of
+        from asso.arena.models import ExecutionClass, JobStatus, TournamentMode
+        from asso.arena.runner import ArenaRunner
+        from asso.arena.tournament_service import TournamentService
+
+        async def _prepare(base: int) -> tuple[str, str]:
+            roster, packages = await _packages(config, database_url, edition_id, 2, base=base)
+            reference = await _verified_pilot_digest(
+                config, database_url, edition_id, roster, packages, name=f"pilot-{base}"
+            )
+            async with session_scope(database_url) as session:
+                service = TournamentService(session, config)
+                tournament = await service.create(
+                    actor=_admin(),
+                    edition_id=edition_id,
+                    name=f"official-run-{base}",
+                    mode=TournamentMode.CLONE,
+                    distributions=1,
+                    execution_class=ExecutionClass.OFFICIAL,
+                    sizing_reference=reference,
+                )
+                for entry in roster:
+                    await service.add_entrant(
+                        actor=_admin(),
+                        tournament_id=tournament.id,
+                        entrant_id=entry.entrant_id,
+                    )
+                _tournament, job = await service.start(actor=_admin(), tournament_id=tournament.id)
+                return tournament.id, job.id
+
+        first_id, first_job = asyncio.run(_prepare(1500))
+        runner = ArenaRunner(config)
+        claim = asyncio.run(runner._claim_any())
+        assert claim is not None and claim.job_id == first_job
+        asyncio.run(runner._run_claim(claim))
+
+        async def _state(tournament_id: str, job_id: str) -> tuple[str, str, bool, tuple[str, int]]:
+            async with session_scope(database_url) as session:
+                service = TournamentService(session, config)
+                report = await service.get_report(tournament_id)
+                job = await session.get(Job, job_id)
+                anchor = await anchor_of(session, edition_id)
+                assert job is not None
+                return (
+                    job.status.value,
+                    "report" if report is not None else "none",
+                    bool(report.certified) if report is not None else False,
+                    anchor,
+                )
+
+        status, report_state, certified, anchor = asyncio.run(_state(first_id, first_job))
+        assert status == JobStatus.COMPLETED.value
+        assert report_state == "report"
+        assert anchor[1] >= 2  # freeze + claim + run recorded
+        # Diagnostic isolation: the report is verified, never certified.
+        assert certified is False
+
+        # A second official run resumes from the persisted anchor.
+        second_id, second_job = asyncio.run(_prepare(1510))
+        claim = asyncio.run(runner._claim_any())
+        assert claim is not None and claim.job_id == second_job
+        asyncio.run(runner._run_claim(claim))
+        status, report_state, _certified, second_anchor = asyncio.run(_state(second_id, second_job))
+        assert status == JobStatus.COMPLETED.value
+        assert report_state == "report"
+        assert second_anchor[1] > anchor[1]
+
+    def test_runner_interrupts_when_the_ledger_and_anchor_diverge(
+        self,
+        config: ArenaConfig,
+        database_url: str,
+        edition_id: str,
+        diagnostic_isolation: None,
+    ) -> None:
+        """Crash recovery through the real runner: never re-run a consumed claim."""
+        import asyncio
+
+        from asso.arena.models import ExecutionClass, JobStatus, TournamentMode
+        from asso.arena.runner import ArenaRunner
+        from asso.arena.tournament_service import TournamentService
+
+        _populate_ledger(config, edition_id)  # ledger advanced, anchor still genesis
+
+        async def _prepare() -> tuple[str, str]:
+            roster, packages = await _packages(config, database_url, edition_id, 2, base=1600)
+            reference = await _verified_pilot_digest(
+                config, database_url, edition_id, roster, packages, name="pilot-diverged"
+            )
+            async with session_scope(database_url) as session:
+                service = TournamentService(session, config)
+                tournament = await service.create(
+                    actor=_admin(),
+                    edition_id=edition_id,
+                    name="diverged",
+                    mode=TournamentMode.CLONE,
+                    distributions=1,
+                    execution_class=ExecutionClass.OFFICIAL,
+                    sizing_reference=reference,
+                )
+                for entry in roster:
+                    await service.add_entrant(
+                        actor=_admin(),
+                        tournament_id=tournament.id,
+                        entrant_id=entry.entrant_id,
+                    )
+                _tournament, job = await service.start(actor=_admin(), tournament_id=tournament.id)
+                return tournament.id, job.id
+
+        tournament_id, job_id = asyncio.run(_prepare())
+        runner = ArenaRunner(config)
+        claim = asyncio.run(runner._claim_any())
+        assert claim is not None and claim.job_id == job_id
+        asyncio.run(runner._run_claim(claim))
+
+        async def _state() -> tuple[str, str]:
+            async with session_scope(database_url) as session:
+                service = TournamentService(session, config)
+                tournament = await service.get_tournament(tournament_id)
+                job = await session.get(Job, job_id)
+                assert job is not None
+                return job.status.value, tournament.status.value
+
+        status, tournament_status = asyncio.run(_state())
+        assert status == JobStatus.INTERRUPTED.value
+        assert tournament_status == "failed"

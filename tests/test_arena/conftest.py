@@ -29,7 +29,8 @@ from asso.arena.database import (
     get_session_factory,
     session_scope,
 )
-from asso.arena.models import Edition, EditionStatus, Role
+from asso.arena.editions import create_edition
+from asso.arena.models import Role
 
 LINUX = sys.platform.startswith("linux")
 
@@ -84,9 +85,7 @@ async def config(database_url: str, storage_dir: Path) -> AsyncIterator[ArenaCon
 async def edition_id(database_url: str) -> AsyncIterator[str]:
     new_id = ""
     async with session_scope(database_url) as session:
-        edition = Edition(id=str(uuid.uuid4()), name="test-edition", status=EditionStatus.ACTIVE)
-        session.add(edition)
-        await session.flush()
+        edition = await create_edition(session, f"test-edition-{uuid.uuid4().hex[:8]}")
         new_id = edition.id
     yield new_id
 
@@ -114,9 +113,7 @@ async def principals(database_url: str, edition_id: str) -> AsyncIterator[dict[s
 async def other_edition_id(database_url: str) -> AsyncIterator[str]:
     new_id = ""
     async with session_scope(database_url) as session:
-        edition = Edition(id=str(uuid.uuid4()), name="other-edition", status=EditionStatus.ACTIVE)
-        session.add(edition)
-        await session.flush()
+        edition = await create_edition(session, f"other-edition-{uuid.uuid4().hex[:8]}")
         new_id = edition.id
     yield new_id
 

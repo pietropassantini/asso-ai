@@ -17,6 +17,8 @@ from typing import Any
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from asso.arena import execution
 from asso.arena.auth import Actor
@@ -58,6 +60,25 @@ def diagnostic_isolation(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     yield None
 
 
+async def _complete_validation_jobs(
+    session: AsyncSession, config: ArenaConfig, entrant_id: str
+) -> None:
+    """Bookkeeping: these packages are already validated by the test setup."""
+    from asso.arena.models import Job, JobStatus, JobType
+
+    jobs = (
+        (
+            await session.execute(
+                select(Job).where(Job.job_type == JobType.VALIDATION, Job.entity_id == entrant_id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for job in jobs:
+        job.status = JobStatus.COMPLETED
+
+
 async def _packages(
     config: ArenaConfig, database_url: str, edition_id: str, count: int, base: int = 100
 ) -> tuple[list[RosterEntry], dict[str, bytes]]:
@@ -77,6 +98,7 @@ async def _packages(
             await service.apply_validation_result(
                 actor=_admin(), entrant_id=entrant.id, valid=True, manifest={"name": entrant.label}
             )
+            await _complete_validation_jobs(session, config, entrant.id)
             roster.append(
                 RosterEntry(
                     entrant_id=entrant.id,

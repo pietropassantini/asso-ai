@@ -15,9 +15,9 @@ and states what remains open.
 
 | Block | Cause | Fix on this branch |
 |---|---|---|
-| CI: a YAML error stopped every job | `.github/workflows/ci.yml` had `- name: Install (arena extra only: no torch needed)`; the inner `: ` turned the step value into a mapping and the file stopped parsing. | Step renamed, workflow validated, and two regression tests (`test_structure.py`) parse the workflow and assert every job has steps and every step is a `{uses|run}` mapping. `PyYAML` + `types-PyYAML` pinned in `dev`. |
-| CP11 demo asserted certification for a development tournament | `test_arena_cp11_demo.py` asserted `outcome.certified is True` for the clone/mixed development runs. P10 reserves certification to the official holdout (`_certification_claim` requires ``namespace == "holdout"`` **and** a ledger registration **and** certified entrants). | The development runs now assert the correct contract: namespace `development`, no registration, `numerical=recomputed`, full replay, no forfeits, `certification.claimed is False`, `certified is False`. A new **official holdout** demo run asserts `registration == "verified against the holdout ledger"`, full replay and `certified is True` (Linux strict isolation). |
-| Holdout: a populated ledger was accepted with a missing/genesis anchor | `check_anchor` returned early on `anchor is None` and on `(GENESIS, 0)`, so the crash window (ledger written, DB anchor never committed) was accepted and a **second** holdout could start. | `check_anchor` now compares head and seq in every case: a populated ledger with a missing or genesis anchor is a `LedgerDivergence`, as is an empty ledger with a later anchor or any head/seq mismatch. The runner catches `LedgerDivergence` and moves the job to `interrupted`, marking the tournament for operator reconciliation — it never re-runs and never certifies automatically. |
+| CI: a YAML error stopped every job | `.github/workflows/ci.yml` had `- name: Install (arena extra only: no torch needed)`; the inner `: ` turned the step value into a mapping and the file stopped parsing. | Step renamed, workflow validated, and two regression tests (`test_structure.py`) parse the workflow and assert every job has steps and every step is a `{uses|run}` mapping. `PyYAML` + `types-PyYAML` pinned in `dev`. The `arena` job now also **retains the demo artifacts** (`actions/upload-artifact`, `var/cp11/*.json`, 30 days). |
+| CP11 demo asserted certification for a development tournament | `test_arena_cp11_demo.py` asserted `outcome.certified is True` for the clone/mixed development runs. P10 reserves certification to the official holdout, and the demo also bypassed the queue (direct service calls and a direct executor call). | The demo now drives the **queued** pipeline end to end (8 persisted validation jobs executed by the runner, then tournament jobs claimed and completed by the runner, report read back through the API and independently re-verified). Development runs assert namespace `development`, no registration, `numerical=recomputed`, full replay, no forfeits, `certification.claimed is False`, `certified is False`; a separate official holdout run asserts `registration == "verified against the holdout ledger"`, full replay and `certified is True` (Linux strict isolation). |
+| Holdout: a populated ledger was accepted with a missing/genesis anchor | `check_anchor` returned early on `anchor is None` and on `(GENESIS, 0)`, so the crash window (ledger written, DB anchor never committed) was accepted and a **second** holdout could start. The anchor was also read before the threaded execution and written only at completion, with nothing serializing official operations on an edition. | `create_edition` writes the `LedgerAnchor(GENESIS, 0)` row with the edition, so an edition is born anchored. `check_anchor` compares head **and** sequence in every case. `edition_operation_lock` (PostgreSQL `pg_try_advisory_lock` on a dedicated connection, in-process lock on SQLite) spans the anchor read, every ledger mutation and the finalize commit; a second official operation on the same edition is refused (`EditionBusy`, the job lands in `interrupted`). `LedgerDivergence` interrupts the job instead of re-running. Official admission is now checked **before** queueing: the `sizing_reference` must be the `results_digest` of a stored, numerically verified **development** report of the same edition, the same ordered roster and the frozen official protocol tag (`AdmissionRefused` otherwise). |
 | Upload/quotas: cap applied after the parser had the file, shared quotas raceable | `request.form()` spools the file part to a temporary file before any size check, and the archive cap was only applied while copying afterwards. Shared quotas (concurrent validations, queued jobs, per-edition tournaments) were counted without a lock. | New `multipart_stream.read_archive_upload` feeds `request.stream()` into a `python_multipart` parser: the total body is capped per chunk, the archive part is capped **on the offending chunk** (no temp file, nothing buffered past the limit), and text fields are bounded. Shared quota checks first bump a `quota_locks` row (new migration `0002_quota_locks`), which takes a row lock on PostgreSQL and the write lock on SQLite and therefore serializes checks until commit; the principal row lock still covers actor-scoped counts. |
 | Queue: concurrent start hit the unique constraint; the reaper could double-release | `start` inserted the job outside a savepoint, so the loser of the race propagated `IntegrityError`; `expire_stale` read rows and then mutated ORM objects. | `enqueue` inserts inside `session.begin_nested()` and, on `IntegrityError`, returns the winner's job (idempotent start, no exception escapes). `finalize`, `heartbeat` and `expire_stale` are single conditional `UPDATE … RETURNING` statements: the predicate carries status, lease token and lease validity, so a superseded or concurrent caller matches nothing. `_mark_running` is a conditional UPDATE too, so `tournament.start` is audited exactly once. |
 
@@ -40,14 +40,14 @@ and states what remains open.
 | Command | Outcome |
 |---|---|
 | `python -m pip install -e ".[dev]"` | ok (`pip check`: no broken requirements) |
-| `python -m pytest tests/test_arena` | **93 passed, 17 deselected** (`arena_postgres` + `arena_demo`) |
-| `python -m pytest` (whole repository, default markers) | **1148 passed, 9 skipped, 17 deselected** |
+| `python -m pytest tests/test_arena` | **102 passed, 16 deselected** (`arena_postgres` + `arena_demo`) |
+| `python -m pytest` (whole repository, default markers) | **1157 passed, 9 skipped, 16 deselected** |
 | `python -m ruff check .` | **All checks passed** |
-| `python -m ruff format --check .` | **170 files already formatted** |
-| `python -m mypy` (strict) | **Success: no issues found in 161 source files** |
+| `python -m ruff format --check .` | **171 files already formatted** |
+| `python -m mypy` (strict) | **Success: no issues found in 162 source files** |
 | `python -m pip check` | **No broken requirements found** |
 | `python -m asso.arena.migrate upgrade` (SQLite) | applies `0001_arena_schema` then `0002_quota_locks`; `downgrade base` reverses both |
-| `PYTHONPATH=. python experiments/p11/reference_run.py --isolation diagnostic` | eight distinct demo packages: clone **224 plays**, mixed **1680 plays**, official holdout **224 plays**, all `numerical=recomputed` + full replay (digests below) |
+| `PYTHONPATH=. python experiments/p11/reference_run.py --isolation diagnostic` | full queued pipeline: 8 validation jobs completed, 8 active entrants, chunked clone **224 plays**, mixed **1680 plays**, official holdout **224 plays**, all `numerical=recomputed` + full replay (digests below) |
 | workflow parse (`yaml.safe_load`) | 4 jobs (`quality`, `secrets`, `inventory`, `arena`), every step a `{uses|run}` mapping |
 
 The 9 skips are the Linux-only strict-isolation assertions (P05/P10 contract
@@ -63,9 +63,15 @@ command above). Recorded values:
 
 | Mode | Class | Entrants | Distinct hashes | Distributions | Plays | Forfeits | Elapsed | `results_digest` | Registration | `certified` |
 |---|---|---|---|---|---|---|---|---|---|---|
-| clone | development | 8 | 8 | 1 | 224 | 0 | 41.495 s | `1aea4b879030bc8a40fc1c1bb830852f5800373a78d25bbe49a542b77a654bd2` | none (by contract) | `False` (P10: not an official holdout) |
-| mixed | development | 8 | 8 | 210 (`C(8,4)·3`) | 1680 | 0 | 230.914 s | `f2dc96a7fc2d3835a70e9709942702ea297c7b80f4d2cc3fe4fd23b5e8ad5b5f` | none (by contract) | `False` (P10: not an official holdout) |
-| official | official holdout | 8 | 8 | 1 | 224 | 0 | 33.354 s | `38f5bd203135f07cfbb75d03946881dba61ed2ccdc7d24be19debaa2f6379d8f` | `verified against the holdout ledger`, plan `a7b388d4df0f37f4…`, anchor seq 2 | `False` here (entrants are diagnostic on Windows); `True` on Linux strict isolation |
+| clone | development | 8 | 8 | 1 | 224 | 0 | 34.073 s | `0f6fccb30d814e4bfe723dca4b906bff62614d64cdbdc27f8f1964fa36e0e2b2` | none (by contract) | `False` (P10: not an official holdout) |
+| mixed | development | 8 | 8 | 210 (`C(8,4)·3`) | 1680 | 0 | 208.198 s | `f170f5a5dc152542577db1ec8a8c4f15f968a424d662a9ccd13e39dc701c6cf1` | none (by contract) | `False` (P10: not an official holdout) |
+| official | official holdout | 8 | 8 | 1 | 224 | 0 | 37.692 s | `8cae51b28252fd2af61e8f493c71e14d99a8dbd69f332916d77ac0d70c61fe82` | `verified against the holdout ledger`, plan `3874b135d98e0154…` | `False` here (diagnostic entrants on Windows); `True` on Linux strict isolation |
+
+The demo now runs the **queued** pipeline, not the executor directly: 8
+uploads create 8 persisted validation jobs, the runner completes all 8 (8
+entrants `active`, 8 distinct archive hashes), the tournament job is claimed
+and completed by the runner, and the report is read back from PostgreSQL
+through the service and the HTTP endpoints.
 
 Every run: `numerical=recomputed`, `replay=replayed`, `forfeits_not_replayed=0`,
 `replay_coverage=full`.
@@ -118,7 +124,10 @@ APPROVAL. Every arena execution path defaults to strict and fails closed.
 - `test_arena_tournament.py` — ordered frozen roster, idempotent start,
   concurrent start → one job, enrollment rules (active only, unique label,
   other edition), too few entrants (clone/mixed), calendar cost checked
-  **before** queueing, 202 start, 409 before results exist, coach ownership.
+  **before** queueing, 202 start, 409 before results exist, coach ownership,
+  **official admission**: refused without a reference, refused with an unknown
+  reference (nothing queued, no claim), refused when the pilot is about
+  another roster, accepted with a verified pilot of the same roster.
 - `test_arena_execution.py` / `test_arena_execution_sync.py` — real clone
   plays (8 seatings, real points), verification `recomputed` + full replay,
   strict isolation fail-closed, holdout key outside the DB, anchor vs ledger
@@ -126,8 +135,12 @@ APPROVAL. Every arena execution path defaults to strict and fails closed.
   file detected through the DB anchor, **a populated ledger with a missing or
   genesis anchor refused** (the crash window), **an empty ledger with a later
   anchor refused**, an official run after an uncommitted anchor failing
-  closed, end-to-end upload→enroll→start→runner→report→API, audit without
-  secrets.
+  closed, **an edition born with a genesis anchor**, **a second concurrent
+  official operation refused** (`EditionBusy`) and the lock released
+  afterwards, **an official run through the real runner persisting the anchor
+  and the next official run resuming from it**, **the runner interrupting a
+  diverged edition instead of re-running**, end-to-end
+  upload→enroll→start→runner→report→API, audit without secrets.
 - `test_arena_migrate.py` — URL rewriting for Alembic, `upgrade head` creates
   the schema, migrated schema accepts ORM writes, downgrade reversible, no
   implicit in-memory database, finite quotas, unknown DSN does not silently
@@ -142,9 +155,13 @@ APPROVAL. Every arena execution path defaults to strict and fails closed.
   consumed holdout, official job interrupted (never requeued), report+state
   rollback, snapshot uniqueness enforced by the DB.
 - `test_arena_cp11_demo.py` (marker `arena_demo`, Linux CI) — the CP11
-  eight-model clone and mixed runs (development: verified, explicitly **not**
-  certified) plus the official holdout run (registration verified and
-  certified), writing the artifacts.
+  eight-model run **through the queue**: 8 persisted validation jobs executed
+  by the runner (all entrants `active`, 8 distinct hashes), then clone and
+  mixed tournaments started and completed by the runner with the report read
+  back through the API (clone) and independently re-verified with
+  `verify_report`; development runs assert verified-and-not-certified, the
+  separate official holdout asserts a verified registration and certification.
+  Artifacts are retained by the CI `arena` job (`upload-artifact`).
 - `test_structure.py` — the CI workflow parses as YAML, every job has steps,
   every step is a `{uses|run}` mapping (regression for the YAML error that
   disabled every CI job).

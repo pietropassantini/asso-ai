@@ -630,9 +630,12 @@ replay) and kept five blocks open. Fixed on this branch:
   (P10 reserves certification to the official holdout). The demo asserts the
   correct contract for clone/mixed and adds an official holdout run that is
   registration-verified and certified on Linux strict isolation.
-- **Holdout anchor**: a populated ledger with a missing or genesis PostgreSQL
-  anchor is now a `LedgerDivergence`; the runner interrupts the job for
-  operator reconciliation instead of allowing a second holdout.
+- **Holdout anchor**: editions are born with a genesis anchor, a populated
+  ledger with a missing or genesis PostgreSQL anchor is a `LedgerDivergence`,
+  `edition_operation_lock` serializes official work per edition across the
+  anchor read, ledger writes and finalize commit, official admission requires
+  verified pilot evidence under the frozen protocol tag, and the runner
+  interrupts instead of allowing a second holdout.
 - **Upload/quotas**: uploads stream through `read_archive_upload`, capping the
   body and the archive part on arrival (no spooled temp file); acquisition is
   proven by asserting on the bytes the request produced. Shared quotas are
@@ -642,6 +645,10 @@ replay) and kept five blocks open. Fixed on this branch:
   `expire_stale` are single conditional `UPDATE … RETURNING` statements, so
   stale or concurrent callers match nothing.
 
-Evidence (93 arena tests + 17 gated, whole suite 1148 passed, ruff/format/
+The CP11 demo now drives the queued pipeline (8 validation jobs → clone and
+mixed tournament jobs → persisted, re-verified reports → API) and the CI
+`arena` job retains its artifacts (`upload-artifact`).
+
+Evidence (102 arena tests + 16 gated, whole suite 1157 passed, ruff/format/
 mypy green) in `reports/P11-arena-backend.md`. Status stays
 **WAITING_INDEPENDENT_REVIEW**; ADR-0013 remains **Proposed**.

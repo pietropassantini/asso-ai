@@ -1,16 +1,16 @@
-"""CP11 demo artifact generator: eight distinct demo models.
+"""CP11 demo artifact generator: eight distinct demo models, queued pipeline.
 
-Runs the arena vertical slice on eight reproducible ``.asso`` packages and
-writes the artifacts the checkpoint asks for (hashes, counts, durations,
-verified reports)::
+Runs the checkpoint vertical slice — upload → strict validation jobs →
+frozen snapshot → tournament job → runner → report persisted — for eight
+reproducible ``.asso`` packages and writes the artifacts the checkpoint asks
+for (hashes, counts, durations, verified reports)::
 
-    python -m experiments.cp11.reference_run --database-url sqlite+aiosqlite:///var/cp11.db
+    python -m experiments.p11.reference_run --database-url sqlite+aiosqlite:///var/cp11/arena.db
 
 ``--isolation diagnostic`` exists for developer machines where the runtime
 cannot enforce strict isolation (Windows); those artifacts are marked
 ``"certified": false`` and are **not** CP11 evidence. The Linux reference run
-uses ``strict`` (the default for arena execution) and yields certified
-reports.
+uses ``strict`` and yields certified official reports.
 """
 
 from __future__ import annotations
@@ -21,19 +21,29 @@ import json
 import os
 import sys
 import time
-import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator
 from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
+
+from sqlalchemy import select
 
 from asso.arena import execution
 from asso.arena.auth import Actor
 from asso.arena.config import ArenaConfig
 from asso.arena.database import create_all, session_scope
+from asso.arena.editions import create_edition
 from asso.arena.entrant_service import EntrantService
-from asso.arena.execution import RosterEntry, execute_tournament
-from asso.arena.models import Edition, EditionStatus, ExecutionClass, Role, TournamentMode
+from asso.arena.models import (
+    ExecutionClass,
+    Job,
+    JobStatus,
+    JobType,
+    Role,
+    TournamentMode,
+)
+from asso.arena.runner import ArenaRunner
+from asso.arena.tournament_service import TournamentService
 from asso.bench.runner import Entrant
 from asso.bench.runner import open_package_entrant as strict_open
 
@@ -47,101 +57,172 @@ ADMIN = Actor(id="cp11-demo", label="cp11-demo", role=Role.ADMIN, edition_id=Non
 
 
 def install_diagnostic_isolation() -> None:
-    """Developer fallback: contained diagnostic workers instead of strict."""
+    """Developer fallback: contained diagnostic workers instead of strict.
+
+    Two entry points have to be redirected: the tournament entrant loader and
+    the validation smoke test. Both keep executing the model in a contained
+    child process; neither can certify, and the artifacts say so.
+    """
+    from asso.arena import runner as runner_module
+    from asso.arena.execution import ValidationOutcome
+    from asso.runtime.limits import DEFAULT_LIMITS
+    from asso.runtime.validate import validate_package
 
     def open_diagnostic(data: bytes, name: str, stack: ExitStack, **kwargs: Any) -> Entrant:
         kwargs.pop("isolation", None)
         return strict_open(data, name, stack, isolation="diagnostic", **kwargs)
 
+    def validate_diagnostic(package_bytes: bytes) -> ValidationOutcome:
+        report = validate_package(package_bytes, strict=False, limits=DEFAULT_LIMITS)
+        manifest: dict[str, Any] | None = None
+        if report.package is not None:
+            raw = report.package.get("manifest")
+            if isinstance(raw, dict):
+                manifest = dict(raw)
+        return ValidationOutcome(
+            valid=report.valid,
+            certified=False,
+            manifest=manifest,
+            reason=None if report.valid else "; ".join(report.errors),
+            isolation_unavailable=any("IsolationUnavailable" in e for e in report.errors),
+        )
+
     execution.open_package_entrant = open_diagnostic  # type: ignore[assignment]
+    execution.run_validation = validate_diagnostic  # type: ignore[assignment]
+    runner_module.run_validation = validate_diagnostic  # type: ignore[assignment]
 
 
 async def _stream(data: bytes) -> AsyncIterator[bytes]:
     yield data
 
 
-async def _seed(config: ArenaConfig) -> tuple[str, list[RosterEntry], dict[str, bytes]]:
-    edition_id = str(uuid.uuid4())
+async def _seed(config: ArenaConfig, base: int) -> tuple[str, list[str]]:
     async with session_scope(config.database_url) as session:
-        session.add(
-            Edition(id=edition_id, name=f"cp11-{edition_id[:8]}", status=EditionStatus.ACTIVE)
-        )
-        await session.flush()
+        edition = await create_edition(session, f"cp11-{base}")
         entrants = EntrantService(session, config)
-        roster: list[RosterEntry] = []
-        packages: dict[str, bytes] = {}
+        ids: list[str] = []
         for index in range(ENTRANTS):
-            data = demo_package(1000 + index)
-            entrant, _ = await entrants.ingest(
+            entrant, _created = await entrants.ingest(
                 actor=ADMIN,
-                edition_id=edition_id,
-                label=f"demo-{index}",
-                stream=_stream(data),
+                edition_id=edition.id,
+                label=f"demo-{base + index}",
+                stream=_stream(demo_package(base + index)),
             )
-            await entrants.apply_validation_result(
-                actor=ADMIN,
-                entrant_id=entrant.id,
-                valid=True,
-                manifest={"name": entrant.label},
-            )
-            roster.append(
-                RosterEntry(
-                    entrant_id=entrant.id,
-                    label=entrant.label,
-                    package_sha256=entrant.package_sha256,
-                )
-            )
-            packages[entrant.id] = data
-    return edition_id, roster, packages
+            ids.append(entrant.id)
+    return edition.id, ids
 
 
-def _run_mode(
-    mode: TournamentMode,
-    distributions: int,
-    roster: list[RosterEntry],
-    packages: dict[str, bytes],
+async def _drain(runner: ArenaRunner, limit: int = 32) -> list[str]:
+    processed: list[str] = []
+    for _ in range(limit):
+        job_id = await runner.process_next()
+        if job_id is None:
+            break
+        processed.append(job_id)
+    return processed
+
+
+async def _start(
     config: ArenaConfig,
     edition_id: str,
-    progress: Callable[[int, int], None] | None = None,
+    entrant_ids: list[str],
     *,
+    name: str,
+    mode: TournamentMode,
+    distributions: int,
+    execution_class: ExecutionClass,
+    sizing_reference: str | None,
+) -> tuple[str, str]:
+    async with session_scope(config.database_url) as session:
+        service = TournamentService(session, config)
+        tournament = await service.create(
+            actor=ADMIN,
+            edition_id=edition_id,
+            name=name,
+            mode=mode,
+            distributions=distributions,
+            execution_class=execution_class,
+            sizing_reference=sizing_reference,
+        )
+        for entrant_id in entrant_ids:
+            await service.add_entrant(
+                actor=ADMIN, tournament_id=tournament.id, entrant_id=entrant_id
+            )
+        started, job = await service.start(actor=ADMIN, tournament_id=tournament.id)
+        return started.id, job.id
+
+
+async def _report(
+    config: ArenaConfig, tournament_id: str, job_id: str
+) -> tuple[dict, dict, str, str]:
+    async with session_scope(config.database_url) as session:
+        service = TournamentService(session, config)
+        report = await service.get_report(tournament_id)
+        job = await session.get(Job, job_id)
+        tournament = await service.get_tournament(tournament_id)
+        assert job is not None
+        return (
+            {} if report is None else dict(report.payload),
+            {} if report is None else dict(report.verification),
+            job.status.value,
+            tournament.status.value,
+        )
+
+
+async def _run_mode(
+    config: ArenaConfig,
+    runner: ArenaRunner,
+    edition_id: str,
+    entrant_ids: list[str],
+    *,
+    name: str,
+    mode: TournamentMode,
+    distributions: int,
     execution_class: ExecutionClass = ExecutionClass.DEVELOPMENT,
-    anchor: tuple[str, int] | None = None,
+    sizing_reference: str | None = None,
 ) -> dict[str, Any]:
-    started = time.monotonic()
-    outcome = execute_tournament(
+    started_at = time.monotonic()
+    tournament_id, job_id = await _start(
+        config,
+        edition_id,
+        entrant_ids,
+        name=name,
         mode=mode,
         distributions=distributions,
         execution_class=execution_class,
-        roster=roster,
-        packages=packages,
-        sizing_reference="a" * 64 if execution_class == ExecutionClass.OFFICIAL else None,
-        anchor=anchor,
-        config=config,
-        edition_id=edition_id,
-        progress=progress,
+        sizing_reference=sizing_reference,
     )
-    report = outcome.report
-    forfeits = [play for play in report["plays"] if play["forfeit"] is not None]
+    processed = await _drain(runner)
+    assert job_id in processed, processed
+    payload, verification, job_status, tournament_status = await _report(
+        config, tournament_id, job_id
+    )
+    assert payload, "the runner must persist the P10 report"
+    forfeits = (payload.get("operational") or {}).get("forfeit_audit", [])
     result: dict[str, Any] = {
-        "mode": mode.value,
+        "tournament_id": tournament_id,
+        "job_id": job_id,
+        "mode": payload["mode"],
         "execution_class": execution_class.value,
-        "namespace": report["namespace"],
-        "entrants": ENTRANTS,
-        "distinct_package_hashes": sorted({entry.package_sha256 for entry in roster}),
-        "distributions": distributions,
-        "plays": len(report["plays"]),
+        "namespace": payload["namespace"],
+        "entrants": len(payload["entrants"]),
+        "distinct_package_hashes": sorted({e["sha256"] for e in payload["entrants"]}),
+        "distributions": payload["distributions"],
+        "plays": len(payload["plays"]),
         "forfeits": len(forfeits),
-        "elapsed_s": round(time.monotonic() - started, 3),
-        "bench_elapsed_s": report["operational"]["elapsed_s"],
-        "results_digest": report["results_digest"],
-        "certified": outcome.certified,
-        "verification": outcome.verification,
-        "leaderboard": report["results"]["leaderboard"],
-        "blocks": report["results"]["blocks"],
-        "anchor": None if outcome.new_anchor is None else list(outcome.new_anchor),
+        "job_status": job_status,
+        "tournament_status": tournament_status,
+        "elapsed_s": round(time.monotonic() - started_at, 3),
+        "bench_elapsed_s": (payload.get("operational") or {}).get("elapsed_s"),
+        "results_digest": payload["results_digest"],
+        "verified": verification.get("ok"),
+        "certified": verification.get("certified"),
+        "verification": verification,
+        "leaderboard": payload["results"]["leaderboard"],
+        "blocks": payload["results"]["blocks"],
     }
-    if report["registration"] is not None:
-        result["plan_digest"] = report["registration"]["plan_digest"]
+    if payload.get("registration") is not None:
+        result["plan_digest"] = payload["registration"]["plan_digest"]
     return result
 
 
@@ -163,12 +244,8 @@ def main(argv: list[str] | None = None) -> int:
     storage.mkdir(parents=True, exist_ok=True)
     Path(args.database_url.split("///")[-1]).parent.mkdir(parents=True, exist_ok=True)
     config = ArenaConfig(database_url=args.database_url, storage_dir=storage)
+    asyncio.run(create_all(config.database_url))
 
-    async def _setup() -> tuple[str, list[RosterEntry], dict[str, bytes]]:
-        await create_all(config.database_url)
-        return await _seed(config)
-
-    edition_id, roster, packages = asyncio.run(_setup())
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     artifacts: dict[str, Any] = {
@@ -178,60 +255,95 @@ def main(argv: list[str] | None = None) -> int:
         "entrants": ENTRANTS,
     }
 
-    def progress(done: int, total: int) -> None:
-        if done == total or done % 25 == 0:
-            print(f"  {done}/{total} distributions", file=sys.stderr)
+    async def _main() -> None:
+        runner = ArenaRunner(config)
+        edition_id, entrant_ids = await _seed(config, 1000)
+        # Persisted strict validation jobs, executed by the runner.
+        await _drain(runner)
+        async with session_scope(config.database_url) as session:
+            service = EntrantService(session, config)
+            entrants = [await service.get_entrant(entrant_id) for entrant_id in entrant_ids]
+            jobs = (
+                (await session.execute(select(Job).where(Job.job_type == JobType.VALIDATION)))
+                .scalars()
+                .all()
+            )
+        artifacts["validation"] = {
+            "jobs": len(jobs),
+            "completed": sum(1 for job in jobs if job.status == JobStatus.COMPLETED),
+            "entrants_active": sum(1 for e in entrants if e.status.value == "active"),
+            "distinct_hashes": len({e.package_sha256 for e in entrants}),
+        }
+        print(json.dumps(artifacts["validation"], indent=2))
 
-    artifacts["clone"] = _run_mode(
-        TournamentMode.CLONE, 1, roster, packages, config, edition_id, progress
-    )
-    (out / "cp11-clone.json").write_text(json.dumps(artifacts["clone"], indent=2), encoding="utf-8")
-    print(json.dumps({k: v for k, v in artifacts["clone"].items() if k != "leaderboard"}, indent=2))
-
-    if not args.skip_mixed:
-        artifacts["mixed"] = _run_mode(
-            TournamentMode.MIXED,
-            args.mixed_distributions,
-            roster,
-            packages,
+        artifacts["clone"] = await _run_mode(
             config,
+            runner,
             edition_id,
-            progress,
+            entrant_ids,
+            name="cp11-clone",
+            mode=TournamentMode.CLONE,
+            distributions=1,
         )
-        (out / "cp11-mixed.json").write_text(
-            json.dumps(artifacts["mixed"], indent=2), encoding="utf-8"
+        (out / "cp11-clone.json").write_text(
+            json.dumps(artifacts["clone"], indent=2), encoding="utf-8"
         )
         print(
             json.dumps(
-                {k: v for k, v in artifacts["mixed"].items() if k != "leaderboard"}, indent=2
+                {k: v for k, v in artifacts["clone"].items() if k != "leaderboard"}, indent=2
             )
         )
 
-    # Certification is a P10 concept reserved to the official holdout: the
-    # development runs above are verified but never certified.
-    artifacts["official"] = _run_mode(
-        TournamentMode.CLONE,
-        1,
-        roster,
-        packages,
-        config,
-        edition_id,
-        progress,
-        execution_class=ExecutionClass.OFFICIAL,
-    )
-    (out / "cp11-official.json").write_text(
-        json.dumps(artifacts["official"], indent=2), encoding="utf-8"
-    )
-    print(
-        json.dumps({k: v for k, v in artifacts["official"].items() if k != "leaderboard"}, indent=2)
-    )
+        if not args.skip_mixed:
+            artifacts["mixed"] = await _run_mode(
+                config,
+                runner,
+                edition_id,
+                entrant_ids,
+                name="cp11-mixed",
+                mode=TournamentMode.MIXED,
+                distributions=args.mixed_distributions,
+            )
+            (out / "cp11-mixed.json").write_text(
+                json.dumps(artifacts["mixed"], indent=2), encoding="utf-8"
+            )
+            print(
+                json.dumps(
+                    {k: v for k, v in artifacts["mixed"].items() if k != "leaderboard"},
+                    indent=2,
+                )
+            )
 
-    artifacts["env"] = {
-        key: os.environ.get(key)
-        for key in ("CI", "GITHUB_ACTIONS", "RUNNER_OS")
-        if os.environ.get(key)
-    }
-    (out / "cp11-summary.json").write_text(json.dumps(artifacts, indent=2), encoding="utf-8")
+        # Certification is a P10 concept reserved to the official holdout; the
+        # development runs above are verified but never certified.
+        artifacts["official"] = await _run_mode(
+            config,
+            runner,
+            edition_id,
+            entrant_ids,
+            name="cp11-official",
+            mode=TournamentMode.CLONE,
+            distributions=1,
+            execution_class=ExecutionClass.OFFICIAL,
+            sizing_reference=artifacts["clone"]["results_digest"],
+        )
+        (out / "cp11-official.json").write_text(
+            json.dumps(artifacts["official"], indent=2), encoding="utf-8"
+        )
+        print(
+            json.dumps(
+                {k: v for k, v in artifacts["official"].items() if k != "leaderboard"},
+                indent=2,
+            )
+        )
+        artifacts["env"] = {
+            key: os.environ.get(key)
+            for key in ("CI", "GITHUB_ACTIONS", "RUNNER_OS")
+            if os.environ.get(key)
+        }
+        (out / "cp11-summary.json").write_text(json.dumps(artifacts, indent=2), encoding="utf-8")
+
+    asyncio.run(_main())
     return 0
 
 

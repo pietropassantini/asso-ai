@@ -22,7 +22,14 @@ from asso.bench.errors import BenchError
 from .auth import Actor
 from .config import ArenaConfig
 from .database import session_scope
-from .errors import ArenaError, HashMismatch, IsolationUnavailable, LedgerDivergence
+from .editions import anchor_of, edition_operation_lock
+from .errors import (
+    ArenaError,
+    EditionBusy,
+    HashMismatch,
+    IsolationUnavailable,
+    LedgerDivergence,
+)
 from .execution import (
     RosterEntry,
     TournamentOutcome,
@@ -37,6 +44,7 @@ from .models import (
     JobType,
     LedgerAnchor,
     Tournament,
+    TournamentMode,
 )
 from .tournament_service import TournamentService
 
@@ -175,17 +183,56 @@ class ArenaRunner:
                 if hashlib.sha256(packages[entry.entrant_id]).hexdigest() != entry.package_sha256:
                     await self._fail(claim, f"package hash mismatch: {entry.label}")
                     return
-            anchor: tuple[str, int] | None = None
-            if tournament.execution_class == ExecutionClass.OFFICIAL:
-                row = await session.get(LedgerAnchor, tournament.edition_id)
-                if row is not None:
-                    anchor = (row.head, row.seq)
             mode = tournament.mode
             distributions = tournament.distributions
             execution_class = tournament.execution_class
             sizing_reference = tournament.sizing_reference
             edition_id = tournament.edition_id
         # Claim committed; computation happens outside any transaction.
+        if execution_class == ExecutionClass.OFFICIAL and edition_id is not None:
+            # ADR-0013: one official operation per edition at a time. The lock
+            # spans the anchor read, every ledger mutation and the finalize
+            # commit, so two pending official tournaments on one edition cannot
+            # interleave and no anchor write can escape.
+            async with edition_operation_lock(self._config.database_url, edition_id):
+                await self._execute_claimed(
+                    claim,
+                    roster,
+                    packages,
+                    mode,
+                    distributions,
+                    execution_class,
+                    sizing_reference,
+                    edition_id,
+                )
+            return
+        await self._execute_claimed(
+            claim,
+            roster,
+            packages,
+            mode,
+            distributions,
+            execution_class,
+            sizing_reference,
+            edition_id,
+        )
+
+    async def _execute_claimed(
+        self,
+        claim: ClaimedJob,
+        roster: list[RosterEntry],
+        packages: dict[str, bytes],
+        mode: TournamentMode,
+        distributions: int,
+        execution_class: ExecutionClass,
+        sizing_reference: str | None,
+        edition_id: str | None,
+    ) -> None:
+        anchor: tuple[str, int] | None = None
+        if execution_class == ExecutionClass.OFFICIAL and edition_id is not None:
+            # Read the anchor *inside* the edition lock, immediately before use.
+            async with session_scope(self._config.database_url) as session:
+                anchor = await anchor_of(session, edition_id)
         heartbeat = asyncio.create_task(self._heartbeat_loop(claim))
         try:
             outcome = await execute_tournament_async(
@@ -208,6 +255,11 @@ class ArenaRunner:
         except HashMismatch as exc:
             heartbeat.cancel()
             await self._fail(claim, str(exc))
+            await self._fail_tournament(claim.entity_id, str(exc))
+            return
+        except EditionBusy as exc:
+            heartbeat.cancel()
+            await self._interrupt(claim, str(exc))
             await self._fail_tournament(claim.entity_id, str(exc))
             return
         except LedgerDivergence as exc:

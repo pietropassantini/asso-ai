@@ -25,6 +25,7 @@ from .config import ArenaConfig
 from .database import db_clock
 from .entrant_service import EntrantService, validate_label
 from .errors import (
+    AdmissionRefused,
     EntrantNotRegistrable,
     ResultsUnavailable,
     SnapshotConflict,
@@ -203,6 +204,11 @@ class TournamentService:
         if tournament.status in (TournamentStatus.RUNNING, TournamentStatus.COMPLETED):
             # A job exists for a different snapshot of a started tournament.
             raise SnapshotConflict(tournament_id)
+        if tournament.execution_class == ExecutionClass.OFFICIAL:
+            # Admission is checked before queueing (and therefore before the
+            # holdout is claimed): the sizing evidence and its signed-off
+            # protocol tag must be present in the database.
+            await self._check_official_admission(tournament, roster)
         self._quotas.check_tournament_cost(
             tournament.mode.value, len(roster), tournament.distributions
         )
@@ -220,6 +226,56 @@ class TournamentService:
         tournament.protocol_digest = OFFICIAL_PROTOCOL_DIGEST
         await self._mark_running(tournament, actor, correlation_id)
         return tournament, job
+
+    async def _check_official_admission(
+        self, tournament: Tournament, roster: list[dict[str, str]]
+    ) -> None:
+        """P10 admission: a **verified** pilot of these models, official tag.
+
+        The tournament must name a ``sizing_reference`` that is the
+        ``results_digest`` of a stored, numerically verified development report
+        of the same edition, produced with the frozen official protocol, over
+        exactly this ordered roster. The adequacy of the size remains the human
+        gate of ADR-0012; the arena only refuses to claim a holdout without the
+        evidence it was sized on.
+        """
+        reference = (tournament.sizing_reference or "").strip()
+        if not reference:
+            raise AdmissionRefused(
+                "an official tournament needs the approved pilot sizing reference"
+            )
+        candidates = await self._session.execute(
+            select(Report).where(Report.results_digest == reference)
+        )
+        hashes = [entry["package_sha256"] for entry in roster]
+        for report in candidates.scalars():
+            pilot = await self._session.get(Tournament, report.tournament_id)
+            if pilot is None or pilot.edition_id != tournament.edition_id:
+                continue
+            if pilot.execution_class != ExecutionClass.DEVELOPMENT:
+                continue
+            payload = dict(report.payload)
+            if payload.get("protocol_digest") != OFFICIAL_PROTOCOL_DIGEST:
+                continue
+            verification = dict(report.verification)
+            if verification.get("numerical") != "recomputed":
+                continue
+            pilot_entrants = payload.get("entrants")
+            if not isinstance(pilot_entrants, list):
+                continue
+            pilot_hashes = [item.get("sha256") for item in pilot_entrants]
+            if pilot_hashes != hashes:
+                continue
+            if (pilot.mode.value if hasattr(pilot.mode, "value") else pilot.mode) != (
+                tournament.mode.value
+            ):
+                continue
+            return
+        raise AdmissionRefused(
+            "sizing reference "
+            f"{reference[:12]}… is not a verified development report of these "
+            "models in this edition under the frozen official protocol"
+        )
 
     async def complete(
         self,

@@ -24,6 +24,7 @@ from sqlalchemy import select
 from .auth import Actor, AuthService, new_token, token_verifier
 from .config import ArenaConfig
 from .database import create_all, session_scope
+from .editions import create_edition
 from .models import Edition, EditionStatus, Principal, Role
 
 
@@ -33,9 +34,9 @@ async def _create_edition(config: ArenaConfig, name: str) -> int:
         if existing.scalar_one_or_none() is not None:
             print(f"edition {name!r} already exists")
             return 1
-        edition = Edition(id=str(uuid.uuid4()), name=name, status=EditionStatus.ACTIVE)
-        session.add(edition)
-        await session.flush()
+        # The edition is born with its ledger anchor at genesis (ADR-0013), so a
+        # populated ledger can never be paired with a missing anchor.
+        edition = await create_edition(session, name, status=EditionStatus.ACTIVE)
         print(edition.id)
         return 0
 
