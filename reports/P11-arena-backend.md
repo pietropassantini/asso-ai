@@ -197,6 +197,7 @@ No PASS is claimed. The step stops in `WAITING_INDEPENDENT_REVIEW`.
 
 ## Fourth recheck remediation (independent recheck of `5218536`)
 
+Implementation commit: `37ba9cc` (on top of the reviewed `5218536`).
 The recheck kept four blocks open. Fixed on this branch:
 
 1. **PostgreSQL downgrade left native enum types (R1).**

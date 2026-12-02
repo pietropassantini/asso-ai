@@ -654,7 +654,8 @@ mypy green) in `reports/P11-arena-backend.md`. Status stays
 **WAITING_INDEPENDENT_REVIEW**; ADR-0013 remains **Proposed**.
 
 Note P11 fourth recheck remediation (2026-12-02, recheck of `5218536`): the
-four remaining blockers are addressed on this branch.
+four remaining blockers are addressed on branch `p11-arena-backend`
+(implementation commit `37ba9cc`).
 
 - **PostgreSQL migration round trip**: revision `0001_arena_schema` now drops
   the eight native enum types it owns on downgrade (`DROP TYPE IF EXISTS`,
