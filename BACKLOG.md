@@ -618,3 +618,30 @@ Evidence in `reports/P11-arena-backend.md`. Status stays
 open: certified CP11 evidence requires the Linux strict-isolation CI job
 (`arena`), because the developer machine (Windows) cannot enforce strict
 isolation and therefore produces diagnostic, uncertified artifacts.
+
+Note P11 second recheck remediation (2026-12-02): the recheck of `c158c06`
+confirmed real execution (eight-model clone, 224 plays, strict isolation, full
+replay) and kept five blocks open. Fixed on this branch:
+
+- **CI YAML**: an unquoted `name: …: …` broke the workflow file and disabled
+  every job; renamed, and two regression tests now parse the workflow
+  (`test_structure.py`). `PyYAML`/`types-PyYAML` pinned.
+- **CP11 demo**: development tournaments are no longer asserted as certified
+  (P10 reserves certification to the official holdout). The demo asserts the
+  correct contract for clone/mixed and adds an official holdout run that is
+  registration-verified and certified on Linux strict isolation.
+- **Holdout anchor**: a populated ledger with a missing or genesis PostgreSQL
+  anchor is now a `LedgerDivergence`; the runner interrupts the job for
+  operator reconciliation instead of allowing a second holdout.
+- **Upload/quotas**: uploads stream through `read_archive_upload`, capping the
+  body and the archive part on arrival (no spooled temp file); acquisition is
+  proven by asserting on the bytes the request produced. Shared quotas are
+  serialized through the new `quota_locks` row (migration `0002_quota_locks`).
+- **Queue**: `enqueue` uses a savepoint so a concurrent start returns the
+  existing job instead of raising the unique constraint; `finalize` and
+  `expire_stale` are single conditional `UPDATE … RETURNING` statements, so
+  stale or concurrent callers match nothing.
+
+Evidence (93 arena tests + 17 gated, whole suite 1148 passed, ruff/format/
+mypy green) in `reports/P11-arena-backend.md`. Status stays
+**WAITING_INDEPENDENT_REVIEW**; ADR-0013 remains **Proposed**.

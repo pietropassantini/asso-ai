@@ -325,6 +325,25 @@ class LedgerAnchor(Base):
     edition: Mapped[Edition] = relationship(back_populates="ledger_anchor")
 
 
+class QuotaLock(Base):
+    """One row per shared-quota key; the UPDATE serializes concurrent checks.
+
+    A quota is a read-then-write decision, so two concurrent requests could
+    both pass it. Bumping ``seq`` on this row at the start of the check takes a
+    row lock on PostgreSQL and the write lock on SQLite, which serializes the
+    checks until the transaction commits. The counter also gives operators an
+    observable "quota checks so far" figure.
+    """
+
+    __tablename__ = "quota_locks"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    seq: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+SHARED_QUOTA_KEY = "shared"
+
+
 class AuditEvent(Base):
     """Append-only, sanitized mutation audit (ADR-0013)."""
 
@@ -348,6 +367,7 @@ class AuditEvent(Base):
 
 
 __all__ = [
+    "SHARED_QUOTA_KEY",
     "AuditEvent",
     "Edition",
     "EditionStatus",
@@ -359,6 +379,7 @@ __all__ = [
     "JobType",
     "LedgerAnchor",
     "Principal",
+    "QuotaLock",
     "Report",
     "Role",
     "Tournament",

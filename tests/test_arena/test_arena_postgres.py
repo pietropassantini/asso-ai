@@ -13,6 +13,7 @@ import os
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from contextlib import ExitStack
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -20,19 +21,26 @@ from typing import Any
 import pytest
 import pytest_asyncio
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 
 from asso.arena import execution
 from asso.arena.auth import Actor
 from asso.arena.config import ArenaConfig
 from asso.arena.database import db_clock, session_scope
 from asso.arena.entrant_service import EntrantService
-from asso.arena.errors import JobLeaseExpired, LedgerDivergence, SnapshotConflict
+from asso.arena.errors import (
+    JobLeaseExpired,
+    LedgerDivergence,
+    QuotaExceeded,
+    SnapshotConflict,
+)
 from asso.arena.execution import RosterEntry, execute_tournament
 from asso.arena.job_service import JobService
 from asso.arena.migrate import main as migrate_main
 from asso.arena.models import (
     Edition,
     EditionStatus,
+    Entrant,
     ExecutionClass,
     Job,
     JobStatus,
@@ -44,7 +52,6 @@ from asso.arena.models import (
 )
 from asso.arena.runner import ArenaRunner
 from asso.arena.tournament_service import TournamentService
-from asso.bench.runner import Entrant
 from tests.runtime_support import demo_package
 from tests.test_arena.conftest import POSTGRES_URL, make_config
 
@@ -270,9 +277,12 @@ class TestOfficialRecovery:
         if LINUX:
             yield None
             return
+        from asso.bench.runner import Entrant as BenchEntrant
         from asso.bench.runner import open_package_entrant as real_open
 
-        def open_diagnostic(data: bytes, name: str, stack: ExitStack, **kwargs: Any) -> Entrant:
+        def open_diagnostic(
+            data: bytes, name: str, stack: ExitStack, **kwargs: Any
+        ) -> BenchEntrant:
             kwargs.pop("isolation", None)
             return real_open(data, name, stack, isolation="diagnostic", **kwargs)
 
@@ -462,3 +472,162 @@ class TestOfficialRecovery:
                     )
                 )
                 await session.flush()
+
+
+class TestConcurrentQuotas:
+    async def test_shared_quota_is_enforced_under_concurrency(
+        self, pg_config: ArenaConfig, pg_edition: str
+    ) -> None:
+        """Two concurrent ingests with room for one: exactly one commits."""
+        config = replace(pg_config, max_entrants_per_actor=1)
+        outcomes: list[str] = []
+
+        async def upload(seed: int) -> None:
+            async with session_scope(config.database_url) as session:
+                service = EntrantService(session, config)
+                try:
+                    await service.ingest(
+                        actor=ADMIN,
+                        edition_id=pg_edition,
+                        label=f"shared-{seed}",
+                        stream=_aiter(demo_package(900 + seed)),
+                    )
+                    outcomes.append("ok")
+                except QuotaExceeded:
+                    outcomes.append("quota")
+
+        await asyncio.gather(upload(0), upload(1), upload(2))
+        async with session_scope(config.database_url) as session:
+            rows = (
+                (await session.execute(select(Entrant).where(Entrant.edition_id == pg_edition)))
+                .scalars()
+                .all()
+            )
+        assert len(rows) == 1
+        assert sorted(outcomes) == ["ok", "quota", "quota"]
+
+    async def test_concurrent_validations_quota_holds(
+        self, pg_config: ArenaConfig, pg_edition: str
+    ) -> None:
+        config = replace(pg_config, max_concurrent_validations=2)
+        outcomes: list[str] = []
+
+        async def upload(seed: int) -> None:
+            async with session_scope(config.database_url) as session:
+                service = EntrantService(session, config)
+                try:
+                    await service.ingest(
+                        actor=ADMIN,
+                        edition_id=pg_edition,
+                        label=f"validations-{seed}",
+                        stream=_aiter(demo_package(950 + seed)),
+                    )
+                    outcomes.append("ok")
+                except QuotaExceeded:
+                    outcomes.append("quota")
+
+        await asyncio.gather(*(upload(index) for index in range(6)))
+        async with session_scope(config.database_url) as session:
+            pending = (
+                (await session.execute(select(Job).where(Job.status == JobStatus.PENDING)))
+                .scalars()
+                .all()
+            )
+        assert len(pending) == 2
+        assert outcomes.count("ok") == 2
+        assert outcomes.count("quota") == 4
+
+
+class TestConcurrentReaper:
+    async def test_two_reapers_never_double_release(self, pg_config: ArenaConfig) -> None:
+        async with session_scope(pg_config.database_url) as session:
+            job = await JobService(session, pg_config).enqueue(
+                actor=ADMIN,
+                job_type=JobType.VALIDATION,
+                entity_id="reaper-entity",
+                snapshot_digest="7" * 64,
+            )
+            job_id = job.id
+        async with session_scope(pg_config.database_url) as session:
+            await JobService(session, pg_config).claim_next(worker_id="w1")
+        async with session_scope(pg_config.database_url) as session:
+            now = await db_clock(session)
+            await session.execute(
+                update(Job)
+                .where(Job.id == job_id)
+                .values(lease_expires_at=now - timedelta(seconds=1))
+            )
+
+        released: list[list[str]] = []
+
+        async def reap() -> None:
+            async with session_scope(pg_config.database_url) as session:
+                changed = await JobService(session, pg_config).expire_stale()
+                released.append([job.id for job in changed])
+
+        await asyncio.gather(reap(), reap(), reap())
+        flat = [job_id for batch in released for job_id in batch]
+        assert flat == [job_id], released  # exactly one reaper saw it
+        async with session_scope(pg_config.database_url) as session:
+            stored = await session.get(Job, job_id)
+        assert stored is not None
+        assert stored.status == JobStatus.PENDING
+        assert stored.attempts == 1
+
+    async def test_concurrent_start_never_raises_the_unique_constraint(
+        self, pg_config: ArenaConfig, pg_edition: str
+    ) -> None:
+        """Every concurrent caller gets the same job or a documented conflict."""
+        roster_entrants: list[str] = []
+        async with session_scope(pg_config.database_url) as session:
+            entrants = EntrantService(session, pg_config)
+            tournaments = TournamentService(session, pg_config)
+            for index in range(2):
+                entrant, _ = await entrants.ingest(
+                    actor=ADMIN,
+                    edition_id=pg_edition,
+                    label=f"start-{index}",
+                    stream=_aiter(demo_package(970 + index)),
+                )
+                await entrants.apply_validation_result(
+                    actor=ADMIN, entrant_id=entrant.id, valid=True, manifest={"name": entrant.label}
+                )
+                roster_entrants.append(entrant.id)
+            tournament = await tournaments.create(
+                actor=ADMIN,
+                edition_id=pg_edition,
+                name="start-race",
+                mode=TournamentMode.CLONE,
+                distributions=1,
+            )
+            for entrant_id in roster_entrants:
+                await tournaments.add_entrant(
+                    actor=ADMIN, tournament_id=tournament.id, entrant_id=entrant_id
+                )
+            tournament_id = tournament.id
+
+        job_ids: list[str] = []
+        errors: list[str] = []
+
+        async def start() -> None:
+            async with session_scope(pg_config.database_url) as session:
+                try:
+                    _, job = await TournamentService(session, pg_config).start(
+                        actor=ADMIN, tournament_id=tournament_id
+                    )
+                    job_ids.append(job.id)
+                except IntegrityError as exc:  # must never escape the service
+                    errors.append(str(exc))
+                except SnapshotConflict:
+                    errors.append("snapshot_conflict")
+
+        await asyncio.gather(*(start() for _ in range(8)))
+        assert errors == []
+        assert len(set(job_ids)) == 1
+        async with session_scope(pg_config.database_url) as session:
+            jobs = (
+                (await session.execute(select(Job).where(Job.entity_id == tournament_id)))
+                .scalars()
+                .all()
+            )
+        assert len(jobs) == 1

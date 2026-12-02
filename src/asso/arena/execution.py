@@ -132,20 +132,39 @@ def open_ledger(config: ArenaConfig, edition_id: str) -> HoldoutLedger:
 
 
 def check_anchor(ledger: HoldoutLedger, anchor: tuple[str, int] | None) -> None:
-    """The ledger file must contain the DB anchor as its current head.
+    """The ledger file and the DB anchor must describe the same chain head.
 
-    A missing DB anchor initializes at genesis; a mismatch is a divergence
-    that blocks automatic starts (operator reconciliation, ADR-0013).
+    The two are written by different transactions (the ledger file first, the
+    PostgreSQL anchor after), so every combination that cannot be explained by
+    a committed run is a divergence and blocks automatic starts
+    (operator reconciliation, ADR-0013):
+
+    - fresh ledger + no anchor (or a genesis anchor) → the first run may start;
+    - **populated ledger + missing/genesis anchor** → the ledger advanced and
+      the DB never committed (crash between the two writes): refuse;
+    - anchored head/seq != ledger head/seq (including a removed or truncated
+      file) → refuse;
+    - empty ledger + a non-genesis anchor → refuse (the file lost history).
     """
-    if anchor is None:
+    anchored_head, anchored_seq = (GENESIS, 0) if anchor is None else anchor
+    ledger_seq = len(ledger.entries) - 1
+    if ledger_seq < 0:
+        if anchored_head != GENESIS or anchored_seq != 0:
+            raise LedgerDivergence(
+                f"the ledger file is empty but the DB anchor is "
+                f"{anchored_head[:12]}… (seq {anchored_seq})"
+            )
         return
-    head, seq = anchor
-    if head == GENESIS and seq == 0:
-        return
-    if ledger.head != head or (len(ledger.entries) - 1) != seq:
+    if anchored_head == GENESIS and anchored_seq == 0:
         raise LedgerDivergence(
-            f"ledger head {ledger.head[:12]}… (seq {len(ledger.entries) - 1}) "
-            f"does not match the DB anchor {head[:12]}… (seq {seq})"
+            f"the ledger already holds {len(ledger.entries)} entr(y/ies) "
+            f"(head {ledger.head[:12]}…) but the DB anchor is still at genesis: "
+            "a run was written to the ledger without a committed DB anchor"
+        )
+    if ledger.head != anchored_head or ledger_seq != anchored_seq:
+        raise LedgerDivergence(
+            f"ledger head {ledger.head[:12]}… (seq {ledger_seq}) "
+            f"does not match the DB anchor {anchored_head[:12]}… (seq {anchored_seq})"
         )
 
 

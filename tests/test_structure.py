@@ -85,3 +85,25 @@ def test_no_code_files_at_asso_root() -> None:
         entry.name for entry in (REPO_ROOT / "src/asso").iterdir() if entry.suffix == ".py"
     } - {"__init__.py"}
     assert unexpected == set(), f"unexpected code files at src root: {sorted(unexpected)}"
+
+
+def test_ci_workflow_is_valid_yaml() -> None:
+    """Regression: an unquoted `name: ...: ...` broke every CI job once."""
+    import yaml
+
+    document = yaml.safe_load((REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    assert isinstance(document, dict)
+    assert document.get("jobs"), "the workflow must define jobs"
+    for name, job in document["jobs"].items():
+        assert job.get("steps"), f"job {name} has no steps"
+
+
+def test_every_ci_step_has_a_mapping() -> None:
+    """Regression: a malformed step must not silently disable a job."""
+    import yaml
+
+    document = yaml.safe_load((REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    for name, job in document["jobs"].items():
+        for step in job["steps"]:
+            assert isinstance(step, dict), f"job {name}: step {step!r} is not a mapping"
+            assert "uses" in step or "run" in step, f"job {name}: step {step!r} does nothing"

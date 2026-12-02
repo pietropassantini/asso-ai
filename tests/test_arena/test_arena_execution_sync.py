@@ -247,3 +247,99 @@ class TestOfficialLedger:
         ledger_path.unlink()
         with pytest.raises(LedgerDivergence):
             asyncio.run(_run(outcome.new_anchor))
+
+
+class TestLedgerAnchorReconciliation:
+    """A ledger that advanced without a committed DB anchor is a divergence."""
+
+    def _populate(self, config: ArenaConfig, edition_id: str) -> None:
+        from asso.arena.execution import ensure_holdout_key, open_ledger
+        from asso.bench.ledger import BenchPlan
+        from asso.bench.protocol import OFFICIAL_PROTOCOL_DIGEST
+        from asso.bench.seeds import holdout_commitment
+
+        key = ensure_holdout_key(config, edition_id)
+        ledger = open_ledger(config, edition_id)
+        plan = BenchPlan(
+            protocol_digest=OFFICIAL_PROTOCOL_DIGEST,
+            mode="clone",
+            distributions=1,
+            holdout_commitment=holdout_commitment(key),
+            entrants=(("a", "1" * 64), ("b", "2" * 64)),
+            sizing_reference="a" * 64,
+        )
+        ledger.freeze_plan(plan)
+
+    def test_populated_ledger_with_a_missing_anchor_is_refused(
+        self, config: ArenaConfig, edition_id: str
+    ) -> None:
+        """The crash window: ledger written, DB anchor never committed."""
+        self._populate(config, edition_id)
+        from asso.arena.execution import open_ledger
+
+        with pytest.raises(LedgerDivergence) as excinfo:
+            check_anchor(open_ledger(config, edition_id), None)
+        assert "without a committed DB anchor" in str(excinfo.value)
+
+    def test_populated_ledger_with_a_genesis_anchor_is_refused(
+        self, config: ArenaConfig, edition_id: str
+    ) -> None:
+        self._populate(config, edition_id)
+        from asso.arena.execution import open_ledger
+        from asso.bench.ledger import GENESIS
+
+        with pytest.raises(LedgerDivergence):
+            check_anchor(open_ledger(config, edition_id), (GENESIS, 0))
+
+    def test_empty_ledger_with_a_later_anchor_is_refused(
+        self, config: ArenaConfig, edition_id: str
+    ) -> None:
+        from asso.arena.execution import open_ledger
+
+        with pytest.raises(LedgerDivergence) as excinfo:
+            check_anchor(open_ledger(config, edition_id), ("a" * 64, 3))
+        assert "empty" in str(excinfo.value)
+
+    def test_fresh_edition_may_start(self, config: ArenaConfig, edition_id: str) -> None:
+        from asso.arena.execution import open_ledger
+
+        check_anchor(open_ledger(config, edition_id), None)
+
+    def test_official_run_after_an_uncommitted_anchor_fails_closed(
+        self,
+        config: ArenaConfig,
+        database_url: str,
+        edition_id: str,
+        diagnostic_isolation: None,
+    ) -> None:
+        """Simulates the crash: the ledger advanced, the anchor row is absent."""
+        import asyncio
+
+        self._populate(config, edition_id)
+        with pytest.raises(LedgerDivergence):
+            asyncio.run(_execute_official(config, database_url, edition_id, base=1300, anchor=None))
+
+
+async def _execute_official(
+    config: ArenaConfig,
+    database_url: str,
+    edition_id: str,
+    *,
+    base: int,
+    anchor: tuple[str, int] | None,
+) -> TournamentOutcome:
+    import asyncio
+
+    roster, packages = await _packages(config, database_url, edition_id, 2, base=base)
+    return await asyncio.to_thread(
+        execute_tournament,
+        mode=TournamentMode.CLONE,
+        distributions=1,
+        execution_class=ExecutionClass.OFFICIAL,
+        roster=roster,
+        packages=packages,
+        sizing_reference="b" * 64,
+        anchor=anchor,
+        config=config,
+        edition_id=edition_id,
+    )

@@ -19,8 +19,10 @@ import secrets
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, not_, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .audit import AuditService
@@ -62,7 +64,13 @@ class JobService:
         edition_id: str | None = None,
         tournament_id: str | None = None,
     ) -> Job:
-        """Idempotently enqueue a job (the unique constraint decides)."""
+        """Idempotently enqueue a job (the unique constraint decides).
+
+        Concurrent callers race on ``(job_type, entity_id, snapshot_digest)``:
+        the insert runs inside a savepoint, so the loser of the race rolls back
+        only its own insert and then returns the winner's job instead of
+        raising ``IntegrityError`` out of the caller's transaction.
+        """
         existing = await self._find(job_type, entity_id, snapshot_digest)
         if existing is not None:
             return existing
@@ -74,8 +82,15 @@ class JobService:
             status=JobStatus.PENDING,
             tournament_id=tournament_id,
         )
-        self._session.add(job)
-        await self._session.flush()
+        try:
+            async with self._session.begin_nested():
+                self._session.add(job)
+                await self._session.flush()
+        except IntegrityError:
+            winner = await self._find(job_type, entity_id, snapshot_digest)
+            if winner is None:  # pragma: no cover - the unique index always has a row
+                raise
+            return winner
         await self._audit.record(
             actor=actor,
             action="job.enqueue",
@@ -171,28 +186,41 @@ class JobService:
         this session become durable in the same transaction.
         """
         now = await db_clock(self._session)
+        # One conditional UPDATE: the row lock plus the predicate make a
+        # concurrent or superseded finalize a no-op (no read-then-write race).
+        result = await self._session.execute(
+            update(Job)
+            .where(
+                Job.id == job_id,
+                Job.lease_token == lease_token,
+                Job.status == JobStatus.CLAIMED,
+                Job.lease_expires_at >= now,
+            )
+            .values(
+                status=status,
+                last_error=error,
+                completed_at=now,
+                lease_token=None,
+                lease_expires_at=None,
+            )
+            .execution_options(synchronize_session=False)
+            .returning(Job.worker_id)
+        )
+        row = result.first()
         job = await self.get_job(job_id)
-        if job.status in _FINALIZED:
-            raise JobAlreadyFinalized(job_id)
-        if job.lease_token != lease_token or job.status != JobStatus.CLAIMED:
+        if row is None:
+            if job.status in _FINALIZED:
+                raise JobAlreadyFinalized(job_id)
             raise JobLeaseExpired(job_id)
-        expires = job.lease_expires_at
-        if expires is not None and expires.tzinfo is None:
-            expires = expires.replace(tzinfo=now.tzinfo)
-        if expires is None or expires < now:
-            raise JobLeaseExpired(job_id)
-        job.status = status
-        job.last_error = error
-        job.completed_at = now
-        job.lease_token = None
-        await self._session.flush()
+        worker_id = row.worker_id
+        await self._session.refresh(job)
         edition: str | None = None
         if audit is not None:
             raw_edition = audit.get("edition_id")
             if isinstance(raw_edition, str):
                 edition = raw_edition
         await self._audit.record(
-            actor=actor or Actor.system_runner(job.worker_id or "runner"),
+            actor=actor or Actor.system_runner(worker_id or "runner"),
             action=f"job.finalize.{status.value}",
             resource_type="job",
             resource_id=job_id,
@@ -211,44 +239,65 @@ class JobService:
         (ADR-0013: the holdout claim is permanent).
         """
         now = await db_clock(self._session)
-        result = await self._session.execute(select(Job).where(Job.status == JobStatus.CLAIMED))
-        stale: list[Job] = []
-        for job in result.scalars():
-            expires = job.lease_expires_at
-            if expires is None:
-                continue
-            if expires.tzinfo is None:
-                expires = expires.replace(tzinfo=now.tzinfo)
-            if expires >= now:
-                continue
-            stale.append(job)
-        changed: list[Job] = []
-        for job in stale:
+        official_tournaments = select(Tournament.id).where(
+            Tournament.execution_class == ExecutionClass.OFFICIAL
+        )
+        exhausted = or_(
+            Job.attempts > self._config.max_requeue_attempts,
+            and_(
+                Job.job_type == JobType.TOURNAMENT,
+                Job.tournament_id.in_(official_tournaments),
+            ),
+        )
+        released: dict[str, Any] = {
+            "lease_token": None,
+            "worker_id": None,
+            "lease_expires_at": None,
+        }
+        interrupted = await self._release_stale(now, JobStatus.INTERRUPTED, exhausted, released)
+        requeued = await self._release_stale(now, JobStatus.PENDING, not_(exhausted), released)
+        changed = interrupted + requeued
+        for job in changed:
             await self._audit.record(
                 actor=Actor.system_runner("reaper"),
                 action="job.lease_expired",
                 resource_type="job",
                 resource_id=job.id,
                 outcome="failure",
-                detail={"attempts": job.attempts, "worker_id": job.worker_id},
+                detail={"attempts": job.attempts, "status": job.status.value},
             )
-            job.lease_token = None
-            job.worker_id = None
-            job.lease_expires_at = None
-            if await self._is_official(job) or job.attempts > self._config.max_requeue_attempts:
-                job.status = JobStatus.INTERRUPTED
-            else:
-                job.status = JobStatus.PENDING
-            changed.append(job)
-        if changed:
-            await self._session.flush()
         return changed
 
-    async def _is_official(self, job: Job) -> bool:
-        if job.job_type != JobType.TOURNAMENT or job.tournament_id is None:
-            return False
-        tournament = await self._session.get(Tournament, job.tournament_id)
-        return tournament is not None and tournament.execution_class == ExecutionClass.OFFICIAL
+    async def _release_stale(
+        self,
+        now: datetime,
+        status: JobStatus,
+        predicate: Any,
+        values: dict[str, Any],
+    ) -> list[Job]:
+        """One conditional UPDATE for one expired-lease outcome.
+
+        The predicate includes ``status = CLAIMED`` and the expired lease, so
+        two concurrent reapers never touch the same row twice: the loser's
+        UPDATE matches nothing.
+        """
+        result = await self._session.execute(
+            update(Job)
+            .where(
+                Job.status == JobStatus.CLAIMED,
+                Job.lease_expires_at.is_not(None),
+                Job.lease_expires_at < now,
+                predicate,
+            )
+            .values(status=status, **values)
+            .execution_options(synchronize_session=False)
+            .returning(Job.id)
+        )
+        ids = [row.id for row in result]
+        if not ids:
+            return []
+        rows = await self._session.execute(select(Job).where(Job.id.in_(ids)))
+        return list(rows.scalars().all())
 
     async def get_job(self, job_id: str) -> Job:
         result = await self._session.execute(select(Job).where(Job.id == job_id))

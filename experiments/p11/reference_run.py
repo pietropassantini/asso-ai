@@ -103,24 +103,29 @@ def _run_mode(
     config: ArenaConfig,
     edition_id: str,
     progress: Callable[[int, int], None] | None = None,
+    *,
+    execution_class: ExecutionClass = ExecutionClass.DEVELOPMENT,
+    anchor: tuple[str, int] | None = None,
 ) -> dict[str, Any]:
     started = time.monotonic()
     outcome = execute_tournament(
         mode=mode,
         distributions=distributions,
-        execution_class=ExecutionClass.DEVELOPMENT,
+        execution_class=execution_class,
         roster=roster,
         packages=packages,
-        sizing_reference=None,
-        anchor=None,
+        sizing_reference="a" * 64 if execution_class == ExecutionClass.OFFICIAL else None,
+        anchor=anchor,
         config=config,
         edition_id=edition_id,
         progress=progress,
     )
     report = outcome.report
     forfeits = [play for play in report["plays"] if play["forfeit"] is not None]
-    return {
+    result: dict[str, Any] = {
         "mode": mode.value,
+        "execution_class": execution_class.value,
+        "namespace": report["namespace"],
         "entrants": ENTRANTS,
         "distinct_package_hashes": sorted({entry.package_sha256 for entry in roster}),
         "distributions": distributions,
@@ -133,7 +138,11 @@ def _run_mode(
         "verification": outcome.verification,
         "leaderboard": report["results"]["leaderboard"],
         "blocks": report["results"]["blocks"],
+        "anchor": None if outcome.new_anchor is None else list(outcome.new_anchor),
     }
+    if report["registration"] is not None:
+        result["plan_digest"] = report["registration"]["plan_digest"]
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -197,6 +206,25 @@ def main(argv: list[str] | None = None) -> int:
                 {k: v for k, v in artifacts["mixed"].items() if k != "leaderboard"}, indent=2
             )
         )
+
+    # Certification is a P10 concept reserved to the official holdout: the
+    # development runs above are verified but never certified.
+    artifacts["official"] = _run_mode(
+        TournamentMode.CLONE,
+        1,
+        roster,
+        packages,
+        config,
+        edition_id,
+        progress,
+        execution_class=ExecutionClass.OFFICIAL,
+    )
+    (out / "cp11-official.json").write_text(
+        json.dumps(artifacts["official"], indent=2), encoding="utf-8"
+    )
+    print(
+        json.dumps({k: v for k, v in artifacts["official"].items() if k != "leaderboard"}, indent=2)
+    )
 
     artifacts["env"] = {
         key: os.environ.get(key)

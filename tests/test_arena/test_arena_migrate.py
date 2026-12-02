@@ -76,6 +76,7 @@ class TestMigrations:
         async with engine.connect() as conn:
             tables = await conn.run_sync(lambda c: set(inspect(c).get_table_names()))
             version = (await conn.execute(text("SELECT version_num FROM alembic_version"))).scalar()
+            lock_rows = (await conn.execute(text("SELECT key FROM quota_locks"))).all()
         assert {
             "editions",
             "principals",
@@ -86,8 +87,10 @@ class TestMigrations:
             "reports",
             "ledger_anchors",
             "audit_events",
+            "quota_locks",
         } <= tables
-        assert version
+        assert version == "0002_quota_locks"
+        assert [row[0] for row in lock_rows] == ["shared"]
         await dispose(database_url)
 
     @pytest.mark.asyncio

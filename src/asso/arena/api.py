@@ -20,23 +20,18 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.datastructures import UploadFile
-from starlette.formparsers import MultiPartException
 
 from .audit import AuditService
 from .auth import Actor, AuthService
 from .config import ArenaConfig
 from .entrant_service import EntrantService
 from .errors import (
-    ArchiveTooLarge,
     ArenaError,
     AuthenticationRequired,
-    BodyTooLarge,
     EditionNotFound,
     EntrantNotFound,
     ResultsUnavailable,
     TournamentNotFound,
-    ValidationFailed,
     arena_error_body,
     status_for_error,
 )
@@ -51,6 +46,7 @@ from .models import (
     TournamentMode,
     TournamentStatus,
 )
+from .multipart_stream import read_archive_upload
 from .quota import RateLimiter
 from .schemas import (
     AuditEventResponse,
@@ -140,6 +136,11 @@ def _correlation_id(request: Request) -> str | None:
     return request.headers.get("x-request-id") or getattr(request.state, "correlation_id", None)
 
 
+async def _one_chunk(data: bytes) -> AsyncIterator[bytes]:
+    """Re-stream already-bounded archive bytes (the ingest API takes a stream)."""
+    yield data
+
+
 def _visible_tournament_or_404(actor: Actor, tournament: object) -> None:
     """Edition separation reads as 404: another edition's resource is absent."""
     from .errors import AuthorizationDenied
@@ -174,50 +175,34 @@ async def upload_entrant(
     session: SessionDep,
     config: ConfigDep,
 ) -> EntrantResponse:
-    """Ingest one archive: bytes, record, validation job and audit atomically."""
-    # Body limit before parsing: Content-Length first, then parser caps.
-    content_length = request.headers.get("content-length")
-    if content_length is not None and int(content_length) > config.max_body_bytes:
-        raise BodyTooLarge(int(content_length), config.max_body_bytes)
-    content_type = request.headers.get("content-type", "")
-    if not content_type.lower().startswith("multipart/form-data"):
-        raise ValidationFailed("Content-Type must be multipart/form-data")
-    try:
-        form = await request.form(max_files=1, max_fields=8, max_part_size=config.max_archive_bytes)
-    except MultiPartException as exc:
-        raise ArchiveTooLarge(config.max_archive_bytes, config.max_archive_bytes) from exc
-    if "file" not in form:
-        raise ValidationFailed("multipart field 'file' is required")
-    upload = form["file"]
-    if not isinstance(upload, UploadFile):
-        raise ValidationFailed("multipart field 'file' must be a file")
-    label = str(form.get("label") or upload.filename or "").strip()
-    edition_id = str(form.get("edition_id") or "").strip()
-    if not edition_id:
-        raise ValidationFailed("multipart field 'edition_id' is required")
+    """Ingest one archive: bytes, record, validation job and audit atomically.
+
+    The body is read with :func:`read_archive_upload`, which caps the total
+    body and the archive part **as the bytes arrive**: a chunked upload
+    without ``Content-Length`` can never be buffered past the canonical
+    limits, and no temporary file is written.
+    """
+    upload = await read_archive_upload(
+        request,
+        max_archive_bytes=config.max_archive_bytes,
+        max_body_bytes=config.max_body_bytes,
+    )
+    edition_id = upload.require("edition_id")
+    label = (upload.fields.get("label") or upload.filename or "").strip()
 
     edition = await session.get(Edition, edition_id)
     if edition is None:
         raise EditionNotFound(edition_id)
     AuthService.check_edition_access(actor, edition_id)
 
-    # Stream the archive bytes: counted and hashed without Content-Length.
-    async def part_stream() -> AsyncIterator[bytes]:
-        while True:
-            chunk = await upload.read(64 * 1024)
-            if not chunk:
-                break
-            yield chunk
-
     service = EntrantService(session, config)
     entrant, _created = await service.ingest(
         actor=actor,
         edition_id=edition_id,
         label=label,
-        stream=part_stream(),
+        stream=_one_chunk(upload.data),
         correlation_id=_correlation_id(request),
     )
-    await upload.close()
     return _entrant_response(entrant)
 
 

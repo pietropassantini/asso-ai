@@ -115,7 +115,7 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      - name: Install (arena extra only: no torch needed)
+      - name: Install the arena extra only (no torch needed)
         run: python -m pip install -e ".[dev,arena]"
 
       - name: Migrations (upgrade head)

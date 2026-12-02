@@ -163,3 +163,13 @@ See `reports/P11-arena-backend.md` for the evidence table. Summary:
 | R5 | Atomic claim with lease token, commit before execution, DB-clock leases, conditional heartbeat/finalize, report+state+anchor+audit in one transaction, idempotent start by snapshot, 409 on a different snapshot. |
 | R6 | Explicit async driver (`postgresql+asyncpg`), sync `psycopg2` only for Alembic, committed migrations runnable via `python -m asso.arena.migrate`, transaction-scoped sessions, `/health` at root, results/leaderboard/audit endpoints, streamed-body upload, HTTP success paths tested with committed data. |
 | R7 | Pinned `arena`/`dev` dependency closure in `pyproject.toml`, `pytest-asyncio` declared, consistent `asso.arena` imports, Ruff/format/mypy green, PostgreSQL + migration + demo jobs in CI. |
+
+## Second recheck (of `c158c06`) — five blocks closed
+
+| Block | Fix |
+|---|---|
+| CI YAML error disabled every job | Step renamed; workflow parsed by `yaml.safe_load` in `test_structure.py` (jobs non-empty, every step a `{uses|run}` mapping). |
+| CP11 demo asserted certification for development tournaments | Development clone/mixed assert `namespace=development`, no registration, `certification.claimed is False`, `certified is False`; a new official holdout run asserts `registration = verified against the holdout ledger` and `certified is True` (Linux strict isolation). |
+| A populated ledger was accepted with a missing/genesis anchor | `check_anchor` treats a populated ledger with a missing or genesis anchor, and an empty ledger with a later anchor, as `LedgerDivergence`; the runner interrupts the job for operator reconciliation. |
+| Upload cap applied after the parser had the file; shared quotas raceable | New `multipart_stream.read_archive_upload` caps the body per chunk and the archive part on the offending chunk (no temp file); shared quota checks bump the new `quota_locks` row (migration `0002_quota_locks`), which locks the row on PostgreSQL and the write lock on SQLite. |
+| Concurrent start raised the unique constraint; reaper could double-release | `enqueue` inserts inside a savepoint and returns the winner's job; `finalize`, `heartbeat`, `expire_stale` and `_mark_running` are conditional `UPDATE … RETURNING` statements. |

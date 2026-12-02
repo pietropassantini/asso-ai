@@ -22,7 +22,7 @@ from asso.bench.errors import BenchError
 from .auth import Actor
 from .config import ArenaConfig
 from .database import session_scope
-from .errors import ArenaError, HashMismatch, IsolationUnavailable
+from .errors import ArenaError, HashMismatch, IsolationUnavailable, LedgerDivergence
 from .execution import (
     RosterEntry,
     TournamentOutcome,
@@ -209,6 +209,16 @@ class ArenaRunner:
             heartbeat.cancel()
             await self._fail(claim, str(exc))
             await self._fail_tournament(claim.entity_id, str(exc))
+            return
+        except LedgerDivergence as exc:
+            # The ledger and its DB anchor disagree: never start or re-run
+            # automatically, hand the edition to operator reconciliation.
+            heartbeat.cancel()
+            await self._interrupt(claim, str(exc))
+            await self._fail_tournament(
+                claim.entity_id,
+                f"operator reconciliation required: {exc}",
+            )
             return
         except BenchError as exc:
             heartbeat.cancel()

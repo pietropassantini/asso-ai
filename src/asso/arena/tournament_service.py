@@ -14,7 +14,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from asso.bench.protocol import OFFICIAL_PROTOCOL_DIGEST, sha256_json
@@ -361,23 +361,43 @@ class TournamentService:
     async def _mark_running(
         self, tournament: Tournament, actor: Actor, correlation_id: str | None
     ) -> None:
-        if tournament.status == TournamentStatus.DRAFT:
-            tournament.status = TournamentStatus.RUNNING
-            tournament.started_at = await db_clock(self._session)
-            await self._session.flush()
-            await self._audit.record(
-                actor=actor,
-                action="tournament.start",
-                resource_type="tournament",
-                resource_id=tournament.id,
-                edition_id=tournament.edition_id,
-                correlation_id=correlation_id,
-                detail={
-                    "snapshot_digest": tournament.snapshot_digest,
-                    "mode": tournament.mode.value,
-                    "distributions": tournament.distributions,
-                },
+        """DRAFT → RUNNING exactly once, even with concurrent starts.
+
+        A conditional UPDATE decides the transition: only the caller whose
+        UPDATE matched writes ``started_at`` and the audit event, so a lost
+        race (the same snapshot started twice) leaves exactly one
+        ``tournament.start`` record.
+        """
+        if tournament.status != TournamentStatus.DRAFT:
+            return
+        now = await db_clock(self._session)
+        result = await self._session.execute(
+            update(Tournament)
+            .where(
+                Tournament.id == tournament.id,
+                Tournament.status == TournamentStatus.DRAFT,
             )
+            .values(status=TournamentStatus.RUNNING, started_at=now)
+            .execution_options(synchronize_session=False)
+            .returning(Tournament.id)
+        )
+        if result.first() is None:
+            await self._session.refresh(tournament)
+            return
+        await self._session.refresh(tournament)
+        await self._audit.record(
+            actor=actor,
+            action="tournament.start",
+            resource_type="tournament",
+            resource_id=tournament.id,
+            edition_id=tournament.edition_id,
+            correlation_id=correlation_id,
+            detail={
+                "snapshot_digest": tournament.snapshot_digest,
+                "mode": tournament.mode.value,
+                "distributions": tournament.distributions,
+            },
+        )
 
     async def _lock_tournament(self, tournament_id: str) -> Tournament:
         result = await self._session.execute(
