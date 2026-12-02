@@ -50,6 +50,7 @@ async def record_test_freeze(database_url: str) -> None:
             tag=FROZEN_TAG,
             commit_sha=FROZEN_COMMIT,
             approved_by="test-human-sign-off",
+            trusted_commit=FROZEN_COMMIT,
         )
 
 

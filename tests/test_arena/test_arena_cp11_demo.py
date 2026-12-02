@@ -191,6 +191,7 @@ async def _bootstrap(config: ArenaConfig, app: FastAPI) -> tuple[str, Actor, dic
             tag="asso-bench-protocol-0.1.0",
             commit_sha="a" * 40,
             approved_by="cp11-demo-sign-off",
+            trusted_commit="a" * 40,
         )
         auth = AuthService(session)
         admin_principal, admin_token = await auth.provision(
@@ -213,7 +214,8 @@ async def _development_tournament(
     mode: TournamentMode,
     distributions: int,
     name: str,
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Run a development tournament; return (summary, full P10 report)."""
     tournament_id, job_id = await _create_and_start(
         config, edition_id, admin, roster, name=name, mode=mode, distributions=distributions
     )
@@ -231,7 +233,7 @@ async def _development_tournament(
     assert verification["replay_coverage"] == "full"
     assert payload["certification"]["claimed"] is False
     assert verification["certified"] is False
-    return {
+    summary = {
         "tournament_id": tournament_id,
         "job_id": job_id,
         "mode": payload["mode"],
@@ -249,6 +251,7 @@ async def _development_tournament(
         "leaderboard": payload["results"]["leaderboard"],
         "blocks": payload["results"]["blocks"],
     }
+    return summary, payload
 
 
 async def test_cp11_queued_clone_and_mixed(
@@ -300,7 +303,7 @@ async def test_cp11_queued_clone_and_mixed(
     roster = await _roster(config, edition_id, entrant_ids)
 
     # 2. Clone, then mixed, through the queue; read the results over HTTP.
-    clone = await _development_tournament(
+    clone, clone_report = await _development_tournament(
         config,
         edition_id,
         admin,
@@ -324,7 +327,7 @@ async def test_cp11_queued_clone_and_mixed(
     assert board.status_code == 200
     assert len(board.json()["leaderboard"]) == ENTRANTS
 
-    mixed = await _development_tournament(
+    mixed, mixed_report = await _development_tournament(
         config,
         edition_id,
         admin,
@@ -338,8 +341,17 @@ async def test_cp11_queued_clone_and_mixed(
     assert mixed["blocks"] == MIXED_DISTRIBUTIONS
     assert len(mixed["leaderboard"]) == ENTRANTS
 
-    for mode, artifact in (("clone", clone), ("mixed", mixed)):
+    for mode, artifact, report in (
+        ("clone", clone, clone_report),
+        ("mixed", mixed, mixed_report),
+    ):
         (artifact_dir / f"{mode}.json").write_text(json.dumps(artifact, indent=2), encoding="utf-8")
+        # Retain the complete P10 report (plays and action logs) so the
+        # artifact can be replayed stand-alone (review recheck of bf66c42).
+        assert report["plays"] and any(play.get("actions") for play in report["plays"])
+        (artifact_dir / f"{mode}-report.json").write_text(
+            json.dumps(report, indent=2), encoding="utf-8"
+        )
     print(json.dumps({k: clone[k] for k in ("plays", "results_digest")}, indent=2))
     print(json.dumps({k: mixed[k] for k in ("plays", "results_digest")}, indent=2))
     print(sys.version)
@@ -355,7 +367,7 @@ async def test_cp11_official_holdout_is_certified(
     await _drain(runner)
     roster = await _roster(config, edition_id, entrant_ids)
 
-    pilot = await _development_tournament(
+    pilot, _pilot_report = await _development_tournament(
         config,
         edition_id,
         admin,

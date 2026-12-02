@@ -175,6 +175,7 @@ class TestLeases:
             job_id = job.id
         async with session_scope(pg_config.database_url) as session:
             old = await JobService(session, pg_config).claim_next(worker_id="w1")
+            assert old is not None and old.job_id == job_id
             assert old is not None
         async with session_scope(pg_config.database_url) as session:
             now = await db_clock(session)
@@ -188,6 +189,7 @@ class TestLeases:
             assert [job.id for job in expired] == [job_id]
         async with session_scope(pg_config.database_url) as session:
             new = await JobService(session, pg_config).claim_next(worker_id="w2")
+            assert new is not None and new.job_id == job_id
             assert new is not None
         async with session_scope(pg_config.database_url) as session:
             with pytest.raises(JobLeaseExpired):
@@ -460,7 +462,7 @@ class TestOfficialRecovery:
             job_id = job.id
         runner = ArenaRunner(pg_config)
         claim = await runner._claim_any()  # simulate a crash while claimed
-        assert claim is not None
+        assert claim is not None and claim.job_id == job_id
         async with session_scope(pg_config.database_url) as session:
             now = await db_clock(session)
             await session.execute(
@@ -630,7 +632,8 @@ class TestConcurrentReaper:
             )
             job_id = job.id
         async with session_scope(pg_config.database_url) as session:
-            await JobService(session, pg_config).claim_next(worker_id="w1")
+            claimed = await JobService(session, pg_config).claim_next(worker_id="w1")
+            assert claimed is not None and claimed.job_id == job_id
         async with session_scope(pg_config.database_url) as session:
             now = await db_clock(session)
             await session.execute(

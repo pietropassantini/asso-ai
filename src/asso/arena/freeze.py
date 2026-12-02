@@ -19,8 +19,10 @@ from the digest alone (review recheck of 5218536).
 from __future__ import annotations
 
 import re
+import subprocess
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,6 +38,39 @@ _COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
+def resolve_tag_commit(tag: str, repo_root: Path | None = None) -> str:
+    """The commit an **annotated** tag resolves to, read from the git object store.
+
+    This is the trusted release evidence the operator records: the ADR-0012
+    freeze is an annotated tag, so :func:`record_freeze` refuses a commit that
+    does not match it (a hand-typed SHA is not provenance). The operator runs
+    the tool inside a checkout; a missing/an unreadable tag fails closed.
+    """
+    if not _TAG_RE.match(tag.strip()):
+        raise ValueError("tag must be 1-64 chars of letters, digits, dots, dashes or underscores")
+    root = repo_root if repo_root is not None else Path.cwd()
+    tag_ref = f"refs/tags/{tag.strip()}"
+
+    def git(*args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["git", "-C", str(root), *args],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    kind = git("cat-file", "-t", tag_ref)
+    if kind.returncode != 0 or kind.stdout.strip() != "tag":
+        raise ValueError(
+            f"no annotated tag {tag!r} in {root}: trusted release evidence is unavailable"
+        )
+    resolved = git("rev-parse", "--verify", f"{tag_ref}^{{commit}}")
+    commit = resolved.stdout.strip().lower()
+    if resolved.returncode != 0 or not _COMMIT_RE.match(commit):
+        raise ValueError(f"the annotated tag {tag!r} does not resolve to a full commit SHA")
+    return commit
+
+
 def _as_utc(value: datetime) -> datetime:
     """SQLite returns naive datetimes; the comparison is always in UTC."""
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
@@ -47,18 +82,36 @@ async def record_freeze(
     tag: str,
     commit_sha: str,
     approved_by: str,
+    trusted_commit: str | None = None,
     protocol_digest: str = OFFICIAL_PROTOCOL_DIGEST,
     frozen_at: datetime | None = None,
 ) -> ProtocolFreeze:
-    """Record the signed-off protocol tag (operator action, idempotent by tag)."""
+    """Record the signed-off protocol tag (operator action, idempotent by tag).
+
+    ``trusted_commit`` is the commit the annotated tag resolves to. When it is
+    omitted the annotated tag is resolved from the checkout with
+    :func:`resolve_tag_commit` (fail closed outside a git checkout); the
+    recorded ``commit_sha`` must match it, so a correct tag/digest with a wrong
+    commit is refused (review recheck of `bf66c42`).
+    """
     tag = tag.strip()
     commit_sha = commit_sha.strip().lower()
+    if trusted_commit is None:
+        trusted_commit = resolve_tag_commit(tag)
+    trusted_commit = trusted_commit.strip().lower()
     protocol_digest = protocol_digest.strip().lower()
     approved_by = approved_by.strip()
     if not _TAG_RE.match(tag):
         raise ValueError("tag must be 1-64 chars of letters, digits, dots, dashes or underscores")
     if not _COMMIT_RE.match(commit_sha):
         raise ValueError("commit_sha must be a full 40-character lowercase hex SHA")
+    if not _COMMIT_RE.match(trusted_commit):
+        raise ValueError("trusted_commit must be a full 40-character lowercase hex SHA")
+    if commit_sha != trusted_commit:
+        raise AdmissionRefused(
+            f"commit {commit_sha} does not match the approved release evidence "
+            f"{trusted_commit} for tag {tag!r}"
+        )
     if not _DIGEST_RE.match(protocol_digest):
         raise ValueError("protocol_digest must be a 64-character lowercase hex SHA-256")
     if not approved_by:
@@ -131,4 +184,5 @@ __all__ = [
     "check_freeze_chronology",
     "record_freeze",
     "require_official_freeze",
+    "resolve_tag_commit",
 ]

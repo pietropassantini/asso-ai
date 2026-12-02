@@ -30,7 +30,7 @@ from .auth import Actor, AuthService, new_token, token_verifier
 from .config import ArenaConfig
 from .database import create_all, session_scope
 from .editions import create_edition
-from .freeze import record_freeze
+from .freeze import record_freeze, resolve_tag_commit
 from .models import Edition, EditionStatus, Principal, Role
 
 
@@ -115,12 +115,18 @@ async def _record_freeze(
         if when.tzinfo is None:
             print(" --at must be an ISO-8601 timestamp with a UTC offset")
             return 2
+    try:
+        trusted_commit = resolve_tag_commit(tag)
+    except ValueError as exc:
+        print(f"refused: {exc}")
+        return 1
     async with session_scope(config.database_url) as session:
         row = await record_freeze(
             session,
             tag=tag,
             commit_sha=commit,
             approved_by=approved_by,
+            trusted_commit=trusted_commit,
             frozen_at=when,
         )
         print(f"freeze {row.tag} at {row.commit_sha} ({row.protocol_digest[:12]}…)")
@@ -150,7 +156,11 @@ def main(argv: list[str] | None = None) -> int:
         "record-freeze", help="Record the signed-off protocol tag (ADR-0012)"
     )
     freeze_cmd.add_argument("--tag", required=True)
-    freeze_cmd.add_argument("--commit", required=True)
+    freeze_cmd.add_argument(
+        "--commit",
+        required=True,
+        help="the commit the annotated tag must resolve to (checked against git)",
+    )
     freeze_cmd.add_argument("--approved-by", required=True)
     freeze_cmd.add_argument("--at", default=None, help="ISO-8601 sign-off timestamp")
 

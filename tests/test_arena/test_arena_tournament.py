@@ -585,6 +585,7 @@ class TestOfficialAdmission:
                 tag="asso-bench-protocol-9.9.9",
                 commit_sha=FROZEN_COMMIT,
                 approved_by="someone",
+                trusted_commit=FROZEN_COMMIT,
             )
 
         official = await self._official(config, edition_id, digest)
@@ -613,6 +614,7 @@ class TestOfficialAdmission:
                 tag=FROZEN_TAG,
                 commit_sha=FROZEN_COMMIT,
                 approved_by="late sign-off",
+                trusted_commit=FROZEN_COMMIT,
                 frozen_at=utcnow() + timedelta(seconds=5),
             )
 

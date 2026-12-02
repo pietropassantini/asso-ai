@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import subprocess
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 
@@ -13,6 +15,7 @@ from asso.arena.freeze import (
     check_freeze_chronology,
     record_freeze,
     require_official_freeze,
+    resolve_tag_commit,
 )
 from asso.arena.models import ProtocolFreeze
 from tests.test_arena.conftest import FROZEN_COMMIT, FROZEN_TAG
@@ -26,21 +29,48 @@ class TestRecording:
         async with session_scope(config.database_url) as session:
             with pytest.raises(ValueError, match="tag"):
                 await record_freeze(
-                    session, tag="bad tag", commit_sha=FROZEN_COMMIT, approved_by="human"
+                    session,
+                    tag="bad tag",
+                    commit_sha=FROZEN_COMMIT,
+                    approved_by="human",
+                    trusted_commit=FROZEN_COMMIT,
                 )
             with pytest.raises(ValueError, match="commit"):
-                await record_freeze(session, tag=FROZEN_TAG, commit_sha="abc", approved_by="human")
+                await record_freeze(
+                    session,
+                    tag=FROZEN_TAG,
+                    commit_sha="abc",
+                    approved_by="human",
+                    trusted_commit=FROZEN_COMMIT,
+                )
             with pytest.raises(ValueError, match="digest"):
                 await record_freeze(
                     session,
                     tag=FROZEN_TAG,
                     commit_sha=FROZEN_COMMIT,
                     approved_by="human",
+                    trusted_commit=FROZEN_COMMIT,
                     protocol_digest="xyz",
                 )
             with pytest.raises(ValueError, match="approved_by"):
                 await record_freeze(
-                    session, tag=FROZEN_TAG, commit_sha=FROZEN_COMMIT, approved_by=""
+                    session,
+                    tag=FROZEN_TAG,
+                    commit_sha=FROZEN_COMMIT,
+                    approved_by="",
+                    trusted_commit=FROZEN_COMMIT,
+                )
+
+    async def test_a_correct_tag_with_a_wrong_commit_is_refused(self, config: ArenaConfig) -> None:
+        """The annotated tag's commit is the provenance, not a typed SHA."""
+        async with session_scope(config.database_url) as session:
+            with pytest.raises(AdmissionRefused, match="approved release evidence"):
+                await record_freeze(
+                    session,
+                    tag=FROZEN_TAG,
+                    commit_sha="b" * 40,
+                    approved_by="human",
+                    trusted_commit=FROZEN_COMMIT,
                 )
 
     async def test_recording_is_idempotent_and_a_conflict_is_refused(
@@ -48,15 +78,27 @@ class TestRecording:
     ) -> None:
         async with session_scope(config.database_url) as session:
             first = await record_freeze(
-                session, tag=FROZEN_TAG, commit_sha=FROZEN_COMMIT, approved_by="human"
+                session,
+                tag=FROZEN_TAG,
+                commit_sha=FROZEN_COMMIT,
+                approved_by="human",
+                trusted_commit=FROZEN_COMMIT,
             )
             same = await record_freeze(
-                session, tag=FROZEN_TAG, commit_sha=FROZEN_COMMIT, approved_by="human"
+                session,
+                tag=FROZEN_TAG,
+                commit_sha=FROZEN_COMMIT,
+                approved_by="human",
+                trusted_commit=FROZEN_COMMIT,
             )
             assert same.id == first.id
             with pytest.raises(AdmissionRefused, match="already recorded"):
                 await record_freeze(
-                    session, tag=FROZEN_TAG, commit_sha="b" * 40, approved_by="human"
+                    session,
+                    tag=FROZEN_TAG,
+                    commit_sha="b" * 40,
+                    approved_by="human",
+                    trusted_commit="b" * 40,
                 )
 
     async def test_only_the_matching_tag_and_digest_is_the_official_freeze(
@@ -68,14 +110,66 @@ class TestRecording:
                 tag="asso-bench-protocol-9.9.9",
                 commit_sha=FROZEN_COMMIT,
                 approved_by="other",
+                trusted_commit=FROZEN_COMMIT,
             )
             with pytest.raises(AdmissionRefused, match="freeze provenance"):
                 await require_official_freeze(session)
             recorded = await record_freeze(
-                session, tag=FROZEN_TAG, commit_sha=FROZEN_COMMIT, approved_by="human"
+                session,
+                tag=FROZEN_TAG,
+                commit_sha=FROZEN_COMMIT,
+                approved_by="human",
+                trusted_commit=FROZEN_COMMIT,
             )
             found = await require_official_freeze(session)
             assert found.id == recorded.id
+
+
+class TestTagResolution:
+    @staticmethod
+    def _git(root: Path, *args: str) -> str:
+        completed = subprocess.run(
+            ["git", "-C", str(root), *args], capture_output=True, text=True, check=True
+        )
+        return completed.stdout.strip()
+
+    def test_the_annotated_tag_commit_is_the_trusted_evidence(self, tmp_path: Path) -> None:
+        self._git(tmp_path, "init", "-q")
+        self._git(
+            tmp_path,
+            "-c",
+            "user.email=test@example.invalid",
+            "-c",
+            "user.name=Test",
+            "commit",
+            "--allow-empty",
+            "-q",
+            "-m",
+            "release",
+        )
+        commit = self._git(tmp_path, "rev-parse", "HEAD")
+        self._git(tmp_path, "tag", "-a", "asso-bench-protocol-0.1.0", "-m", "sign-off")
+        assert resolve_tag_commit("asso-bench-protocol-0.1.0", tmp_path) == commit
+
+    def test_a_lightweight_or_missing_tag_is_refused(self, tmp_path: Path) -> None:
+        self._git(tmp_path, "init", "-q")
+        self._git(
+            tmp_path,
+            "-c",
+            "user.email=test@example.invalid",
+            "-c",
+            "user.name=Test",
+            "commit",
+            "--allow-empty",
+            "-q",
+            "-m",
+            "release",
+        )
+        self._git(tmp_path, "tag", "lightweight")
+        with pytest.raises(ValueError, match="annotated tag"):
+            resolve_tag_commit("lightweight", tmp_path)
+        with pytest.raises(ValueError, match="annotated tag"):
+            resolve_tag_commit("absent", tmp_path)
 
 
 class TestChronology:

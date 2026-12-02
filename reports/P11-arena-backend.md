@@ -323,3 +323,58 @@ ruff check / ruff format --check / mypy (strict) — all green
 The PostgreSQL run covers the enum-drop round trip, DB-clock leases,
 concurrent starts, the guarded reaper, shared quotas, official claim recovery
 and the freeze-provenance admission on real PostgreSQL.
+
+## Fifth recheck follow-up (`bf66c42` review)
+
+The independent recheck of `bf66c42` kept three items open. The first one was
+already fixed by `f87c410` (CI PostgreSQL job success, run `46934655268`); the
+remaining two are closed here.
+
+1. **PostgreSQL test isolation and exact claim IDs.**
+   `pg_config` disposes the cached asyncpg engine per test and truncates the
+   ORM tables (`RESTART IDENTITY CASCADE`, re-seeding `quota_locks`) before
+   every test, so the session-shared database no longer leaks jobs/entrants
+   into later cases. Every claim-based PostgreSQL test now asserts the exact
+   claimed job id before expiring its lease or finalizing it
+   (`test_expired_lease_requeues_and_old_token_loses`,
+   `test_official_job_is_interrupted_not_requeued`,
+   `test_two_reapers_never_double_release`). The concurrent start/reaper/quota
+   assertions remain and pass on real PostgreSQL.
+2. **Approved tag and commit are now bound.**
+   `arena/freeze.py::resolve_tag_commit` reads the commit from the **annotated
+   tag** in the git object store (`git cat-file -t` must say `tag`, then
+   `git rev-parse refs/tags/<tag>^{commit}`); lightweight/missing tags and
+   non-checkout directories fail closed. `record_freeze` resolves the evidence
+   by default (or takes an injected `trusted_commit` in tests) and refuses a
+   recorded commit that differs from it, so the actual
+   `asso-bench-protocol-0.1.0` name with commit `bf66c42` is rejected: the
+   repository tag resolves to `63ad8387f5f70647db193661de9ee4e6d21a74d8`.
+   `python -m asso.arena.admin record-freeze` resolves the tag before writing.
+   Tests cover an annotated tag vs a lightweight/missing tag in a temporary
+   git repository, and a correct-name/correct-digest/wrong-commit record.
+3. **CI retains full development reports.**
+   The CP11 demo now writes `var/cp11/clone-report.json` and
+   `var/cp11/mixed-report.json` — the complete P10 reports with every play and
+   its action log, in addition to the summary artifacts — and asserts the
+   action logs are present before writing them. The official holdout report is
+   deliberately not exported (only its summary), keeping private holdout data
+   inside the authorised test/operator environment.
+
+### Evidence after the fifth-recheck follow-up
+
+```bash
+.venv/Scripts/python.exe -m pytest
+# 1171 passed, 10 skipped, 16 deselected
+
+.venv/Scripts/python.exe -m pytest tests/test_arena
+# 116 passed, 1 skipped, 16 deselected
+
+ARENA_TEST_POSTGRES_URL="postgresql+asyncpg://asso@localhost:55432/postgres" \
+  .venv/Scripts/python.exe -m pytest tests/test_arena -m arena_postgres
+# 14 passed, 119 deselected (PostgreSQL 16.2, real server)
+
+ruff check / ruff format --check / mypy (strict) — all green
+```
+
+CI on `f87c410`: secret scan, dependency inventory, both quality jobs and the
+PostgreSQL integration job are green (run `46934655268`).

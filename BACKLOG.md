@@ -692,3 +692,24 @@ enforces the shared validation quota, and the CP11 demo drains each validation
 job before the next upload. Local PostgreSQL evidence: **14 passed**; Arena
 SQLite **113 passed, 1 skipped**; whole suite **1168 passed**. Status stays
 **WAITING_INDEPENDENT_REVIEW**.
+
+Note P11 fifth recheck follow-up (2026-12-02, recheck of `bf66c42`): the
+PostgreSQL loop/isolation failure was already fixed in `f87c410` (CI run
+`46934655268` green). Closed the remaining two review items on this branch:
+
+- **Claim assertions**: every PostgreSQL claim test asserts the exact claimed
+  job id before expiring/finalizing; the per-test engine disposal and table
+  truncation keep the shared database isolated.
+- **Freeze provenance binding**: `resolve_tag_commit` reads the commit from the
+  annotated tag (`git cat-file -t`/`rev-parse`); `record_freeze` refuses a
+  commit that differs from that evidence, so the official tag with an
+  unrelated commit is rejected. The admin tool resolves the tag before
+  recording. Tests cover annotated vs lightweight/missing tags and a
+  correct-name/wrong-commit record.
+- **Artifacts**: the CP11 demo writes the full development clone/mixed P10
+  reports (plays and action logs) for stand-alone replay; only the official
+  holdout summary is retained.
+
+Evidence: whole suite **1171 passed**, Arena SQLite **116 passed, 1 skipped**,
+PostgreSQL 16.2 **14 passed**, ruff/format/mypy green, updated in
+`reports/P11-arena-backend.md`. Status stays **WAITING_INDEPENDENT_REVIEW**.
