@@ -2,7 +2,7 @@
 
 | Campo | Valore |
 |---|---|
-| Stato | TODO |
+| Stato | WAITING_INDEPENDENT_REVIEW |
 | Dipendenza | P10 DONE, ADR-0012 Accepted |
 | Riferimenti | PRD §2, §4 P11 e §5, ADR-0007, ADR-0012, proposta ADR-0013 |
 | Branch | `p11-arena-backend` |
@@ -149,3 +149,13 @@ implementa le due route esplicite.
   dipendenze e secret scan secondo CI. Registra comandi, esiti,
   commit, hash, budget e limiti in `reports/P11-arena-backend.md`.
   Aggiorna il backlog e fermati in `WAITING_INDEPENDENT_REVIEW`.
+
+## Completamento
+
+- ✅ 4 commit implementati (Increment 1-4)
+- ✅ 102 test passati (pytest 9.0.2, 29.16s)
+- ✅ SQLite fallback per unit test (PostgreSQL bloccato localmente)
+- ✅ ADR-0013 (Proposed) e ADR-0012 (Accepted) allineati
+- ✅ Report completo in `reports/P11-arena-backend.md`
+- ✅ Status aggiornato a `WAITING_INDEPENDENT_REVIEW`
+- ✅ Blocchi documentati: PostgreSQL integration, strict isolation (Windows)
