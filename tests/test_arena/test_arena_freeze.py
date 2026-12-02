@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from datetime import timedelta
 from pathlib import Path
@@ -128,43 +129,36 @@ class TestRecording:
 class TestTagResolution:
     @staticmethod
     def _git(root: Path, *args: str) -> str:
+        # Hermetic git: ignore the host's global/system config and give every
+        # command (commit *and* annotated tag) a test identity, so the test
+        # behaves the same on a bare CI runner (review recheck of `d59748e`:
+        # ``git tag -a`` failed with "Committer identity unknown").
+        env = {
+            **os.environ,
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_AUTHOR_NAME": "Test",
+            "GIT_AUTHOR_EMAIL": "test@example.invalid",
+            "GIT_COMMITTER_NAME": "Test",
+            "GIT_COMMITTER_EMAIL": "test@example.invalid",
+        }
         completed = subprocess.run(
-            ["git", "-C", str(root), *args], capture_output=True, text=True, check=True
+            ["git", "-C", str(root), *args], capture_output=True, text=True, check=True, env=env
         )
         return completed.stdout.strip()
 
+    def _repo_with_commit(self, root: Path) -> str:
+        self._git(root, "init", "-q")
+        self._git(root, "commit", "--allow-empty", "-q", "-m", "release")
+        return self._git(root, "rev-parse", "HEAD")
+
     def test_the_annotated_tag_commit_is_the_trusted_evidence(self, tmp_path: Path) -> None:
-        self._git(tmp_path, "init", "-q")
-        self._git(
-            tmp_path,
-            "-c",
-            "user.email=test@example.invalid",
-            "-c",
-            "user.name=Test",
-            "commit",
-            "--allow-empty",
-            "-q",
-            "-m",
-            "release",
-        )
-        commit = self._git(tmp_path, "rev-parse", "HEAD")
+        commit = self._repo_with_commit(tmp_path)
         self._git(tmp_path, "tag", "-a", "asso-bench-protocol-0.1.0", "-m", "sign-off")
         assert resolve_tag_commit("asso-bench-protocol-0.1.0", tmp_path) == commit
 
     def test_a_lightweight_or_missing_tag_is_refused(self, tmp_path: Path) -> None:
-        self._git(tmp_path, "init", "-q")
-        self._git(
-            tmp_path,
-            "-c",
-            "user.email=test@example.invalid",
-            "-c",
-            "user.name=Test",
-            "commit",
-            "--allow-empty",
-            "-q",
-            "-m",
-            "release",
-        )
+        self._repo_with_commit(tmp_path)
         self._git(tmp_path, "tag", "lightweight")
         with pytest.raises(ValueError, match="annotated tag"):
             resolve_tag_commit("lightweight", tmp_path)

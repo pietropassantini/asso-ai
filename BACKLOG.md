@@ -713,3 +713,12 @@ PostgreSQL loop/isolation failure was already fixed in `f87c410` (CI run
 Evidence: whole suite **1171 passed**, Arena SQLite **116 passed, 1 skipped**,
 PostgreSQL 16.2 **14 passed**, ruff/format/mypy green, updated in
 `reports/P11-arena-backend.md`. Status stays **WAITING_INDEPENDENT_REVIEW**.
+
+Note P11 sixth recheck follow-up (2026-12-02, recheck of `d59748e`): the
+PostgreSQL integration and tag-to-commit binding findings are closed by the
+reviewer. The new CI blocker is fixed: the tag-resolution tests now run git
+hermetically (global/system config ignored, test identity via environment for
+every command, including `git tag -a`). The mixed-demo worker timeout keeps the
+P10 budget and fail-closed behaviour; a clean strict CP11 demo with the full
+development reports must come from exact-commit CI. Evidence in
+`reports/P11-arena-backend.md`. Status stays **WAITING_INDEPENDENT_REVIEW**.

@@ -378,3 +378,48 @@ ruff check / ruff format --check / mypy (strict) — all green
 
 CI on `f87c410`: secret scan, dependency inventory, both quality jobs and the
 PostgreSQL integration job are green (run `46934655268`).
+
+## Sixth recheck follow-up (`d59748e` review)
+
+The independent recheck of `d59748e` closed the PostgreSQL integration and the
+tag-to-commit binding findings (CI run `46936365165`: migrations and all 14
+PostgreSQL tests green) and opened one CI blocker.
+
+1. **Hermetic git in the tag-resolution tests.**
+   `TestTagResolution` passed `-c user.name/-c user.email` to `git commit`
+   only, so `git tag -a` had no identity on a bare CI runner
+   (`Committer identity unknown`, exit 128). The `_git` helper now ignores the
+   host's global and system configuration (`GIT_CONFIG_GLOBAL=os.devnull`,
+   `GIT_CONFIG_NOSYSTEM=1`) and supplies a test author/committer identity via
+   environment to every command, so the tests behave the same locally and in
+   CI. The annotated-tag check is unchanged.
+   Regression evidence: the previous test file, run with
+   `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1`, reproduces the
+   reviewer's `Committer identity unknown` failure; the corrected file passes
+   under the same isolated configuration.
+2. **Mixed demo worker timeout (not changed in code).** The reviewer's local
+   strict mixed run lost one worker to the 100 ms P10 budget, followed by 260
+   worker-unavailable forfeits; the zero-forfeit assertion correctly failed
+   before writing the reports. As requested, the P10 worker budget and the
+   fail-closed behaviour are kept. A clean strict demo with both full
+   development reports (`var/cp11/clone-report.json`,
+   `var/cp11/mixed-report.json`) must be obtained from exact-commit CI on the
+   corrected commit; it is not claimed here.
+
+### Evidence after the sixth-recheck follow-up
+
+```bash
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+  .venv/Scripts/python.exe -m pytest tests/test_arena/test_arena_freeze.py -k TagResolution
+# old file: FAIL (Committer identity unknown) · new file: 2 passed
+
+ruff check / ruff format --check (174 files) / mypy strict (164 files) — green
+.venv/Scripts/python.exe -m pytest              # exit 0, no failures
+.venv/Scripts/python.exe -m pytest tests/test_arena  # exit 0, no failures
+git diff --check — clean
+```
+
+Local platform: Windows, CPython 3.14 (SQLite; no local PostgreSQL service).
+Exact-commit CI (quality jobs, PostgreSQL job, CP11 demo with full report
+artifacts) is still required. No PASS is claimed; the step stays in
+`WAITING_INDEPENDENT_REVIEW`.
