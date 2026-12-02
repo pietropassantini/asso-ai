@@ -3,7 +3,9 @@
 Tables: editions, principals, entrants (original package bytes in BYTEA),
 tournaments (frozen ordered roster snapshots), jobs (one job per validation
 or whole tournament, unique on type+entity+snapshot), reports (the full P10
-report), ledger anchors (per official edition) and the append-only audit log.
+report), ledger anchors (per official edition), protocol freezes (the
+recorded ADR-0012 tag/commit provenance an official tournament must quote)
+and the append-only audit log.
 
 Portable column types are used so the same models serve PostgreSQL
 (production) and SQLite (unit tests): ``LargeBinary`` maps to PostgreSQL
@@ -325,6 +327,27 @@ class LedgerAnchor(Base):
     edition: Mapped[Edition] = relationship(back_populates="ledger_anchor")
 
 
+class ProtocolFreeze(Base):
+    """Recorded ADR-0012 freeze provenance: signed-off tag, commit and digest.
+
+    The protocol digest proves *which* frozen contract a run used; this row
+    proves that the human sign-off and its tag predate the official work.
+    Official admission requires a row whose ``tag`` and ``protocol_digest``
+    match the code and whose ``frozen_at`` precedes both the sizing pilot
+    report and the tournament (ADR-0012 freeze-chronology rule).
+    """
+
+    __tablename__ = "protocol_freezes"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    tag: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    commit_sha: Mapped[str] = mapped_column(String(40), nullable=False)
+    protocol_digest: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    approved_by: Mapped[str] = mapped_column(String(128), nullable=False)
+    frozen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class QuotaLock(Base):
     """One row per shared-quota key; the UPDATE serializes concurrent checks.
 
@@ -379,6 +402,7 @@ __all__ = [
     "JobType",
     "LedgerAnchor",
     "Principal",
+    "ProtocolFreeze",
     "QuotaLock",
     "Report",
     "Role",

@@ -48,10 +48,10 @@ async def _aiter(data: bytes) -> AsyncIterator[bytes]:
 
 
 @pytest.fixture
-def diagnostic_isolation(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Non-Linux: open packages with the runtime's contained diagnostic mode."""
+def diagnostic_isolation(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
+    """The effective isolation mode: real strict on Linux, diagnostic elsewhere."""
     if LINUX:
-        yield None
+        yield "strict"
         return
     from asso.bench.runner import open_package_entrant as real_open
 
@@ -60,7 +60,7 @@ def diagnostic_isolation(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         return real_open(data, name, stack, isolation="diagnostic", **kwargs)
 
     monkeypatch.setattr(execution, "open_package_entrant", open_diagnostic)
-    yield None
+    yield "diagnostic"
 
 
 async def _complete_validation_jobs(
@@ -113,9 +113,35 @@ async def _packages(
     return roster, packages
 
 
+class TestValidationMetadata:
+    def test_validation_summary_maps_to_flat_registry_metadata(self) -> None:
+        """P05 nests the model facts; the registry columns are flat."""
+        from asso.arena.execution import normalized_manifest
+        from asso.runtime.validate import inspect_package
+
+        summary = inspect_package(demo_package(7))
+        assert normalized_manifest(summary) == {
+            "name": "demo-7",
+            "input_dim": 257,
+            "output_rank": 1,
+            "opset": 17,
+        }
+
+    @pytest.mark.skipif(not LINUX, reason="strict isolation is Linux-only")
+    def test_strict_validation_worker_reports_the_metadata(self) -> None:
+        outcome = execution.run_validation(demo_package(9))
+        assert outcome.valid and outcome.certified
+        assert outcome.manifest == {
+            "name": "demo-9",
+            "input_dim": 257,
+            "output_rank": 1,
+            "opset": 17,
+        }
+
+
 class TestRealPlays:
     def test_execute_clone_is_verified(
-        self, config: ArenaConfig, database_url: str, edition_id: str, diagnostic_isolation: None
+        self, config: ArenaConfig, database_url: str, edition_id: str, diagnostic_isolation: str
     ) -> None:
         import asyncio
 
@@ -196,7 +222,7 @@ class TestOfficialLedger:
             check_anchor(ledger, ("f" * 64, 3))
 
     def test_official_holdout_runs_once_and_consumes(
-        self, config: ArenaConfig, database_url: str, edition_id: str, diagnostic_isolation: None
+        self, config: ArenaConfig, database_url: str, edition_id: str, diagnostic_isolation: str
     ) -> None:
         import asyncio
 
@@ -243,7 +269,7 @@ class TestOfficialLedger:
         assert "holdout" in str(excinfo.value).lower() or "consumed" in str(excinfo.value).lower()
 
     def test_removed_ledger_file_is_detected(
-        self, config: ArenaConfig, database_url: str, edition_id: str, diagnostic_isolation: None
+        self, config: ArenaConfig, database_url: str, edition_id: str, diagnostic_isolation: str
     ) -> None:
         """The DB anchor survives file loss: a new run is refused."""
         import asyncio
@@ -336,7 +362,7 @@ class TestLedgerAnchorReconciliation:
         config: ArenaConfig,
         database_url: str,
         edition_id: str,
-        diagnostic_isolation: None,
+        diagnostic_isolation: str,
     ) -> None:
         """Simulates the crash: the ledger advanced, the anchor row is absent."""
         import asyncio
@@ -503,7 +529,7 @@ class TestEditionSerialization:
         config: ArenaConfig,
         database_url: str,
         edition_id: str,
-        diagnostic_isolation: None,
+        diagnostic_isolation: str,
     ) -> None:
         """The real runner writes the anchor; the next run resumes from it."""
         import asyncio
@@ -562,17 +588,22 @@ class TestEditionSerialization:
         assert status == JobStatus.COMPLETED.value
         assert report_state == "report"
         assert anchor[1] >= 2  # freeze + claim + run recorded
-        # Diagnostic isolation: the report is verified, never certified.
-        assert certified is False
+        # Isolation contract: a strict Linux run is certified (registration
+        # verified against the ledger, full replay); the diagnostic fallback
+        # is verified but never certified (review recheck of 5218536).
+        assert certified is (diagnostic_isolation == "strict")
 
         # A second official run resumes from the persisted anchor.
         second_id, second_job = asyncio.run(_prepare(1510))
         claim = asyncio.run(runner._claim_any())
         assert claim is not None and claim.job_id == second_job
         asyncio.run(runner._run_claim(claim))
-        status, report_state, _certified, second_anchor = asyncio.run(_state(second_id, second_job))
+        status, report_state, second_certified, second_anchor = asyncio.run(
+            _state(second_id, second_job)
+        )
         assert status == JobStatus.COMPLETED.value
         assert report_state == "report"
+        assert second_certified is (diagnostic_isolation == "strict")
         assert second_anchor[1] > anchor[1]
 
     def test_runner_interrupts_when_the_ledger_and_anchor_diverge(
@@ -580,7 +611,7 @@ class TestEditionSerialization:
         config: ArenaConfig,
         database_url: str,
         edition_id: str,
-        diagnostic_isolation: None,
+        diagnostic_isolation: str,
     ) -> None:
         """Crash recovery through the real runner: never re-run a consumed claim."""
         import asyncio

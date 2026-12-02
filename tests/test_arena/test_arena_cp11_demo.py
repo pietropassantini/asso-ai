@@ -36,6 +36,7 @@ from asso.arena.database import session_scope
 from asso.arena.editions import create_edition
 from asso.arena.entrant_service import EntrantService
 from asso.arena.execution import RosterEntry
+from asso.arena.freeze import record_freeze
 from asso.arena.models import ExecutionClass, Job, JobStatus, Role, TournamentMode
 from asso.arena.runner import ArenaRunner
 from asso.arena.tournament_service import TournamentService
@@ -99,7 +100,10 @@ async def _entrants_state(
                     "label": entrant.label,
                     "status": entrant.status.value,
                     "sha256": entrant.package_sha256,
+                    "manifest_name": entrant.manifest_name,
                     "input_dim": entrant.input_dim,
+                    "output_rank": entrant.output_rank,
+                    "opset": entrant.opset,
                     "validated_at": None if entrant.validated_at is None else "set",
                 }
             )
@@ -175,6 +179,13 @@ async def _bootstrap(config: ArenaConfig, app: FastAPI) -> tuple[str, Actor, dic
     async with session_scope(config.database_url) as session:
         edition = await create_edition(session, "cp11-demo")
         edition_id = edition.id
+        # The signed-off ADR-0012 tag predates every pilot and tournament.
+        await record_freeze(
+            session,
+            tag="asso-bench-protocol-0.1.0",
+            commit_sha="a" * 40,
+            approved_by="cp11-demo-sign-off",
+        )
         auth = AuthService(session)
         admin_principal, admin_token = await auth.provision(
             label="cp11-admin", role=Role.ADMIN, edition_id=None
@@ -248,6 +259,9 @@ async def test_cp11_queued_clone_and_mixed(
     assert all(state["status"] == "active" for state in states), states
     assert all(state["validated_at"] == "set" for state in states), states
     assert all(state["input_dim"] for state in states), states
+    assert all(state["manifest_name"] == state["label"] for state in states), states
+    assert all(state["output_rank"] == 1 for state in states), states
+    assert all(state["opset"] == 17 for state in states), states
     assert len({state["sha256"] for state in states}) == ENTRANTS
     async with session_scope(config.database_url) as session:
         validation_jobs = (
@@ -261,6 +275,21 @@ async def test_cp11_queued_clone_and_mixed(
         )
         assert all(job.status == JobStatus.COMPLETED for job in validation_jobs)
         assert len(validation_jobs) == ENTRANTS
+
+    # The validated metadata reaches the registry through the worker and is
+    # visible over HTTP (review recheck of 5218536: it was null).
+    headers = {"Authorization": f"Bearer {tokens['coach']}"}
+    listed = await client.get(
+        "/api/v1/entrants", params={"edition_id": edition_id}, headers=headers
+    )
+    assert listed.status_code == 200
+    exposed = {item["id"]: item for item in listed.json()["items"]}
+    for state in states:
+        row = exposed[state["id"]]
+        assert row["manifest_name"] == state["label"]
+        assert row["input_dim"] == state["input_dim"]
+        assert row["output_rank"] == 1
+        assert row["opset"] == 17
 
     roster = await _roster(config, edition_id, entrant_ids)
 

@@ -53,7 +53,7 @@ from asso.arena.models import (
 from asso.arena.runner import ArenaRunner
 from asso.arena.tournament_service import TournamentService
 from tests.runtime_support import demo_package
-from tests.test_arena.conftest import POSTGRES_URL, make_config
+from tests.test_arena.conftest import POSTGRES_URL, make_config, record_test_freeze
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.arena_postgres]
 
@@ -105,6 +105,8 @@ async def pg_edition(pg_config: ArenaConfig) -> AsyncIterator[str]:
         session.add(edition)
         await session.flush()
         edition_id = edition.id
+    # Official admission needs the recorded ADR-0012 freeze provenance.
+    await record_test_freeze(pg_config.database_url)
     yield edition_id
 
 
@@ -358,9 +360,50 @@ class TestOfficialRecovery:
     async def test_official_job_is_interrupted_not_requeued(
         self, pg_config: ArenaConfig, pg_edition: str
     ) -> None:
+        from asso.bench.protocol import OFFICIAL_PROTOCOL_DIGEST
+
         roster, _packages = await self._register(pg_config, pg_edition, 840)
         async with session_scope(pg_config.database_url) as session:
             tournaments = TournamentService(session, pg_config)
+            pilot = await tournaments.create(
+                actor=ADMIN,
+                edition_id=pg_edition,
+                name="official-pilot",
+                mode=TournamentMode.CLONE,
+                distributions=1,
+            )
+            for entry in roster:
+                await tournaments.add_entrant(
+                    actor=ADMIN, tournament_id=pilot.id, entrant_id=entry.entrant_id
+                )
+            pilot.status = TournamentStatus.RUNNING
+            await session.flush()
+            pilot_job = await JobService(session, pg_config).enqueue(
+                actor=ADMIN,
+                job_type=JobType.TOURNAMENT,
+                entity_id=pilot.id,
+                snapshot_digest="c" * 64,
+                edition_id=pg_edition,
+                tournament_id=pilot.id,
+            )
+            pilot_report = {
+                "mode": "clone",
+                "namespace": "development",
+                "protocol_digest": OFFICIAL_PROTOCOL_DIGEST,
+                "results_digest": "d" * 64,
+                "entrants": [
+                    {"name": entry.label, "sha256": entry.package_sha256} for entry in roster
+                ],
+            }
+            await tournaments.complete(
+                actor=ADMIN,
+                tournament=pilot,
+                job=pilot_job,
+                report_payload=pilot_report,
+                verification={"numerical": "recomputed", "certified": False},
+            )
+            pilot_job.status = JobStatus.COMPLETED
+            await session.flush()
             tournament = await tournaments.create(
                 actor=ADMIN,
                 edition_id=pg_edition,
@@ -368,7 +411,7 @@ class TestOfficialRecovery:
                 mode=TournamentMode.CLONE,
                 distributions=1,
                 execution_class=ExecutionClass.OFFICIAL,
-                sizing_reference="f" * 64,
+                sizing_reference="d" * 64,
             )
             for entry in roster:
                 await tournaments.add_entrant(

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import AsyncIterator
+from datetime import timedelta
 
 import pytest
 from httpx import AsyncClient
@@ -10,7 +12,8 @@ from sqlalchemy import select
 
 from asso.arena.auth import Actor
 from asso.arena.config import ArenaConfig
-from asso.arena.database import session_scope
+from asso.arena.database import session_scope, utcnow
+from asso.arena.editions import create_edition
 from asso.arena.entrant_service import EntrantService
 from asso.arena.errors import (
     AdmissionRefused,
@@ -18,6 +21,7 @@ from asso.arena.errors import (
     SnapshotConflict,
     TournamentConflict,
 )
+from asso.arena.freeze import record_freeze
 from asso.arena.models import (
     Entrant,
     ExecutionClass,
@@ -80,6 +84,13 @@ async def _enroll(config: ArenaConfig, tournament_id: str, entrant_id: str) -> N
         await TournamentService(session, config).add_entrant(
             actor=_admin(), tournament_id=tournament_id, entrant_id=entrant_id
         )
+
+
+async def _fresh_edition(config: ArenaConfig) -> str:
+    """An edition whose database has no recorded protocol freeze yet."""
+    async with session_scope(config.database_url) as session:
+        edition = await create_edition(session, f"unfrozen-{uuid.uuid4().hex[:8]}")
+        return edition.id
 
 
 class TestCreate:
@@ -509,6 +520,89 @@ class TestOfficialAdmission:
         await _enroll(config, official, other)
         async with session_scope(database_url) as session:
             with pytest.raises(AdmissionRefused):
+                await TournamentService(session, config).start(
+                    actor=_admin(), tournament_id=official
+                )
+
+    async def test_refused_with_a_verified_pilot_but_no_recorded_freeze(
+        self, config: ArenaConfig, database_url: str
+    ) -> None:
+        """The protocol digest alone is not freeze provenance (ADR-0012)."""
+        edition_id = await _fresh_edition(config)
+        first = await _active_entrant(config, database_url, edition_id, 77, "first")
+        second = await _active_entrant(config, database_url, edition_id, 78, "second")
+        dev = await _tournament(config, edition_id)
+        await _enroll(config, dev, first)
+        await _enroll(config, dev, second)
+        digest = await _persist_development_report(config, database_url, dev, first, second)
+
+        official = await self._official(config, edition_id, digest)
+        await _enroll(config, official, first)
+        await _enroll(config, official, second)
+        async with session_scope(database_url) as session:
+            with pytest.raises(AdmissionRefused, match="freeze provenance"):
+                await TournamentService(session, config).start(
+                    actor=_admin(), tournament_id=official
+                )
+            jobs = (
+                (await session.execute(select(Job).where(Job.entity_id == official)))
+                .scalars()
+                .all()
+            )
+        assert jobs == []  # nothing queued, the holdout was not claimed
+
+    async def test_refused_with_a_freeze_tag_that_does_not_match(
+        self, config: ArenaConfig, database_url: str
+    ) -> None:
+        from tests.test_arena.conftest import FROZEN_COMMIT
+
+        edition_id = await _fresh_edition(config)
+        first = await _active_entrant(config, database_url, edition_id, 79, "first")
+        second = await _active_entrant(config, database_url, edition_id, 80, "second")
+        dev = await _tournament(config, edition_id)
+        digest = await _persist_development_report(config, database_url, dev, first, second)
+        async with session_scope(database_url) as session:
+            await record_freeze(
+                session,
+                tag="asso-bench-protocol-9.9.9",
+                commit_sha=FROZEN_COMMIT,
+                approved_by="someone",
+            )
+
+        official = await self._official(config, edition_id, digest)
+        await _enroll(config, official, first)
+        await _enroll(config, official, second)
+        async with session_scope(database_url) as session:
+            with pytest.raises(AdmissionRefused, match="freeze provenance"):
+                await TournamentService(session, config).start(
+                    actor=_admin(), tournament_id=official
+                )
+
+    async def test_refused_when_the_pilot_predates_the_recorded_freeze(
+        self, config: ArenaConfig, database_url: str
+    ) -> None:
+        from tests.test_arena.conftest import FROZEN_COMMIT, FROZEN_TAG
+
+        edition_id = await _fresh_edition(config)
+        first = await _active_entrant(config, database_url, edition_id, 81, "first")
+        second = await _active_entrant(config, database_url, edition_id, 82, "second")
+        dev = await _tournament(config, edition_id)
+        digest = await _persist_development_report(config, database_url, dev, first, second)
+        # The sign-off is recorded *after* the sizing pilot: not official.
+        async with session_scope(database_url) as session:
+            await record_freeze(
+                session,
+                tag=FROZEN_TAG,
+                commit_sha=FROZEN_COMMIT,
+                approved_by="late sign-off",
+                frozen_at=utcnow() + timedelta(seconds=5),
+            )
+
+        official = await self._official(config, edition_id, digest)
+        await _enroll(config, official, first)
+        await _enroll(config, official, second)
+        async with session_scope(database_url) as session:
+            with pytest.raises(AdmissionRefused, match="predates the recorded freeze"):
                 await TournamentService(session, config).start(
                     actor=_admin(), tournament_id=official
                 )

@@ -32,6 +32,7 @@ from .errors import (
     TournamentConflict,
     TournamentNotFound,
 )
+from .freeze import check_freeze_chronology, require_official_freeze
 from .job_service import JobService
 from .models import (
     Enrollment,
@@ -235,15 +236,21 @@ class TournamentService:
         The tournament must name a ``sizing_reference`` that is the
         ``results_digest`` of a stored, numerically verified development report
         of the same edition, produced with the frozen official protocol, over
-        exactly this ordered roster. The adequacy of the size remains the human
-        gate of ADR-0012; the arena only refuses to claim a holdout without the
+        exactly this ordered roster. Adequate sizing remains the human gate of
+        ADR-0012; the arena only refuses to claim a holdout without the
         evidence it was sized on.
+
+        The frozen protocol **digest** (which contract) is a different fact
+        from its **freeze provenance** (the signed-off tag/commit and when it
+        happened): admission also requires the recorded freeze and that the
+        pilot and tournament did not predate it (ADR-0012 chronology).
         """
         reference = (tournament.sizing_reference or "").strip()
         if not reference:
             raise AdmissionRefused(
                 "an official tournament needs the approved pilot sizing reference"
             )
+        freeze = await require_official_freeze(self._session)
         candidates = await self._session.execute(
             select(Report).where(Report.results_digest == reference)
         )
@@ -270,6 +277,11 @@ class TournamentService:
                 tournament.mode.value
             ):
                 continue
+            check_freeze_chronology(
+                freeze,
+                pilot_created_at=pilot.created_at,
+                tournament_created_at=tournament.created_at,
+            )
             return
         raise AdmissionRefused(
             "sizing reference "

@@ -194,3 +194,86 @@ APPROVAL. Every arena execution path defaults to strict and fails closed.
    strict-mode tests are Linux-gated rather than weakened.
 
 No PASS is claimed. The step stops in `WAITING_INDEPENDENT_REVIEW`.
+
+## Fourth recheck remediation (independent recheck of `5218536`)
+
+The recheck kept four blocks open. Fixed on this branch:
+
+1. **PostgreSQL downgrade left native enum types (R1).**
+   `alembic/versions/0001_arena_schema.py` now owns the eight enum type names
+   (`_ENUM_TYPES`) and, after dropping every table, runs
+   `DROP TYPE IF EXISTS` for each on PostgreSQL only. The committed PG fixture
+   (`tests/test_arena/test_arena_postgres.py`) already runs
+   `downgrade base → upgrade head`; that is the round-trip proof. A local unit
+   test (`test_base_downgrade_drops_the_native_enum_types`) loads the revision,
+   swaps `alembic.op` for a recording stub and asserts the exact DROP TYPE
+   statements (and that non-PostgreSQL binds emit none).
+2. **The official-run certification assertion was platform-dependent (R2).**
+   The `diagnostic_isolation` fixture now reports the effective mode
+   (`strict` on Linux, `diagnostic` elsewhere) and the real-runner test asserts
+   `certified is (mode == "strict")` for **both** official runs, plus the
+   advancing anchor (`second_anchor[1] > anchor[1]`). This matches the P10
+   contract: strict isolation certifies, diagnostic isolation only verifies.
+3. **Queued validation lost the model metadata (R3).**
+   `arena/execution.py::normalized_manifest` maps the P05 summary
+   (`name`, nested `model.input.shape[-1]`, `model.output` rank, `model.opset`)
+   to the registry's flat columns instead of reading the nonexistent
+   `manifest` key. The CP11 demo now asserts the metadata after the real
+   validation jobs both in the database and over `GET /api/v1/entrants`
+   (`manifest_name`, `input_dim == 257`, `output_rank == 1`, `opset == 17`).
+   New tests cover the mapping directly and, on Linux, the strict validation
+   worker (`test_strict_validation_worker_reports_the_metadata`).
+4. **Official admission lacked freeze provenance (R4).**
+   New `protocol_freezes` table (model `ProtocolFreeze`, migration
+   `0003_protocol_freezes`) records the ADR-0012 signed-off tag, commit,
+   digest, approver and `frozen_at`. The operator writes it with
+   `python -m asso.arena.admin record-freeze --tag … --commit … --approved-by …`.
+   `arena/freeze.py` validates the evidence, makes recording idempotent by tag
+   and refuses a conflicting re-record. `TournamentService._check_official_admission`
+   now requires `tag == asso-bench-protocol-0.1.0` **and**
+   `protocol_digest == OFFICIAL_PROTOCOL_DIGEST`, and enforces the ADR-0012
+   freeze chronology: the sizing pilot report and the tournament must both be
+   created after `frozen_at`. Tests refuse admission when the freeze is absent,
+   when only a mismatched tag/digest is recorded, and when the pilot predates
+   the freeze; the accepted case keeps working with the fixture freeze. The
+   PostgreSQL edition fixture records the same evidence.
+
+### Commands and outcomes (this machine: Windows, CPython 3.14, SQLite)
+
+```bash
+.venv/Scripts/python.exe -m pytest tests/test_arena
+# 113 passed, 1 skipped, 16 deselected (75–220 s)
+
+.venv/Scripts/python.exe -m pytest
+# 1168 passed, 10 skipped, 16 deselected (521 s)
+
+.venv/Scripts/python.exe -m ruff check src tests alembic
+# All checks passed!
+
+.venv/Scripts/python.exe -m ruff format --check src tests alembic
+# 168 files already formatted
+
+.venv/Scripts/python.exe -m mypy
+# Success: no issues found in 164 source files
+
+git diff --check
+# no whitespace errors (only CRLF normalisation notices)
+```
+
+The one skipped Arena test is the Linux-only strict validation worker; it runs
+in the CI `arena` job together with the CP11 demo and the PostgreSQL round-trip
+(`test_arena_postgres.py`, marker `arena_postgres`).
+
+### Limits
+
+- PostgreSQL itself is not available on this machine, so the actual
+  `upgrade → downgrade → upgrade` round trip and the PG admission/concurrency
+  tests are proven by the committed CI workflow, not locally. The enum-drop
+  logic has a local recording-stub test in addition to the PG fixture.
+- The CP11 clone/mixed and official demo remain Linux-strict-only and are
+  executed by CI (`arena` job) with artifacts retained.
+- Strict isolation on Windows is unavailable by design; local runs are
+  diagnostic and never certified.
+
+No PASS is claimed. The step stops in `WAITING_INDEPENDENT_REVIEW`; ADR-0013
+remains Proposed.

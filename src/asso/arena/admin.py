@@ -6,9 +6,13 @@ Usage::
     python -m asso.arena.admin provision --label coach-a --role coach \\
         --edition <id> [--ttl-days 90]
     python -m asso.arena.admin revoke --principal <id>
+    python -m asso.arena.admin record-freeze --tag asso-bench-protocol-0.1.0 \\
+        --commit <40-hex> --approved-by "<human sign-off>" [--at <ISO-8601>]
 
 Tokens are printed exactly once and never stored: only SHA-256 verifiers
-are persisted. Run on the operator's machine against the arena database.
+are persisted. ``record-freeze`` stores the ADR-0012 signed-off tag, commit
+and timestamp that official admission requires. Run on the operator's
+machine against the arena database.
 """
 
 from __future__ import annotations
@@ -17,6 +21,7 @@ import argparse
 import asyncio
 import uuid
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 
 from sqlalchemy import select
@@ -25,6 +30,7 @@ from .auth import Actor, AuthService, new_token, token_verifier
 from .config import ArenaConfig
 from .database import create_all, session_scope
 from .editions import create_edition
+from .freeze import record_freeze
 from .models import Edition, EditionStatus, Principal, Role
 
 
@@ -95,6 +101,32 @@ async def _ensure_admin(config: ArenaConfig) -> int:
         return 0
 
 
+async def _record_freeze(
+    config: ArenaConfig,
+    tag: str,
+    commit: str,
+    approved_by: str,
+    frozen_at: str | None,
+) -> int:
+    """Record the signed-off protocol tag that official admission requires."""
+    when = None
+    if frozen_at is not None:
+        when = datetime.fromisoformat(frozen_at)
+        if when.tzinfo is None:
+            print(" --at must be an ISO-8601 timestamp with a UTC offset")
+            return 2
+    async with session_scope(config.database_url) as session:
+        row = await record_freeze(
+            session,
+            tag=tag,
+            commit_sha=commit,
+            approved_by=approved_by,
+            frozen_at=when,
+        )
+        print(f"freeze {row.tag} at {row.commit_sha} ({row.protocol_digest[:12]}…)")
+        return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="ASSO Arena operator tool")
     parser.add_argument("--database-url", default=None)
@@ -113,6 +145,14 @@ def main(argv: list[str] | None = None) -> int:
 
     revoke_cmd = sub.add_parser("revoke", help="Revoke a principal")
     revoke_cmd.add_argument("--principal", required=True)
+
+    freeze_cmd = sub.add_parser(
+        "record-freeze", help="Record the signed-off protocol tag (ADR-0012)"
+    )
+    freeze_cmd.add_argument("--tag", required=True)
+    freeze_cmd.add_argument("--commit", required=True)
+    freeze_cmd.add_argument("--approved-by", required=True)
+    freeze_cmd.add_argument("--at", default=None, help="ISO-8601 sign-off timestamp")
 
     sub.add_parser("ensure-admin", help="Provision the first admin (verifier only)")
     sub.add_parser("init-db", help="Create tables (dev; use migrations in production)")
@@ -142,6 +182,8 @@ def main(argv: list[str] | None = None) -> int:
         )
     if args.command == "revoke":
         return asyncio.run(_revoke(config, args.principal))
+    if args.command == "record-freeze":
+        return asyncio.run(_record_freeze(config, args.tag, args.commit, args.approved_by, args.at))
     if args.command == "ensure-admin":
         return asyncio.run(_ensure_admin(config))
     if args.command == "init-db":

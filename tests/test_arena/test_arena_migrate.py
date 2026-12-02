@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 from sqlalchemy import inspect, text
@@ -88,8 +89,9 @@ class TestMigrations:
             "ledger_anchors",
             "audit_events",
             "quota_locks",
+            "protocol_freezes",
         } <= tables
-        assert version == "0002_quota_locks"
+        assert version == "0003_protocol_freezes"
         assert [row[0] for row in lock_rows] == ["shared"]
         await dispose(database_url)
 
@@ -117,6 +119,41 @@ class TestMigrations:
         migrate_main(["upgrade", "head"])
         migrate_main(["downgrade", "base"])
         assert os.path.exists(tmp_path / "down.db")
+
+    def _load_base_revision(self) -> Any:
+        import importlib.util
+
+        path = Path(__file__).resolve().parents[2] / "alembic" / "versions" / "0001_arena_schema.py"
+        spec = importlib.util.spec_from_file_location("p11_migration_0001", path)
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_base_downgrade_drops_the_native_enum_types(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """PostgreSQL keeps enum types after DROP TABLE; the revision drops them."""
+        import types
+
+        import alembic.op as op
+
+        module = self._load_base_revision()
+        statements: list[str] = []
+        for name in ("drop_table", "drop_index"):
+            monkeypatch.setattr(op, name, lambda *args, **kwargs: None)
+        monkeypatch.setattr(op, "f", lambda name: name)
+        monkeypatch.setattr(
+            op,
+            "get_bind",
+            lambda: types.SimpleNamespace(dialect=types.SimpleNamespace(name="postgresql")),
+        )
+        monkeypatch.setattr(op, "execute", lambda statement: statements.append(str(statement)))
+        module.downgrade()
+        assert statements == [f'DROP TYPE IF EXISTS "{name}"' for name in module._ENUM_TYPES]
+        # PostgreSQL proof that the downgrade also drops the native enum types
+        # (otherwise the next upgrade fails with ``DuplicateObject``) lives in
+        # ``test_arena_postgres.py``, whose fixture runs downgrade → upgrade.
 
 
 class TestEngineSelection:

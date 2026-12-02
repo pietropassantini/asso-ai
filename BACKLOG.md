@@ -652,3 +652,29 @@ mixed tournament jobs → persisted, re-verified reports → API) and the CI
 Evidence (102 arena tests + 16 gated, whole suite 1157 passed, ruff/format/
 mypy green) in `reports/P11-arena-backend.md`. Status stays
 **WAITING_INDEPENDENT_REVIEW**; ADR-0013 remains **Proposed**.
+
+Note P11 fourth recheck remediation (2026-12-02, recheck of `5218536`): the
+four remaining blockers are addressed on this branch.
+
+- **PostgreSQL migration round trip**: revision `0001_arena_schema` now drops
+  the eight native enum types it owns on downgrade (`DROP TYPE IF EXISTS`,
+  PostgreSQL only), so the committed fixture's `downgrade base → upgrade head`
+  no longer hits `DuplicateObject`. A local recording-stub test pins the
+  emitted statements; the real round trip runs in CI.
+- **Platform-dependent certification test**: the effective isolation mode is
+  reported by the fixture and both official runner runs assert
+  `certified is (mode == "strict")`, with the second anchor advancing.
+- **Validation metadata**: `normalized_manifest` maps the P05 summary
+  (top-level name, nested model input width/output rank/opset) to the flat
+  registry columns; the CP11 demo asserts the metadata in the database and
+  over HTTP after the real validation jobs.
+- **Freeze provenance**: new `protocol_freezes` table + migration
+  `0003_protocol_freezes`, operator command
+  `python -m asso.arena.admin record-freeze`, and official admission that
+  requires the signed-off tag/commit/digest and the ADR-0012 chronology
+  (pilot and tournament after the recorded freeze). Negative tests cover an
+  absent freeze, a mismatched tag/digest and a pilot that predates the freeze.
+
+Evidence (113 Arena tests, whole suite 1168 passed, ruff/format/mypy
+green, CRLF-only diff notices) in `reports/P11-arena-backend.md`. Status stays
+**WAITING_INDEPENDENT_REVIEW**; ADR-0013 remains **Proposed**.

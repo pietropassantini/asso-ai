@@ -30,11 +30,27 @@ from asso.arena.database import (
     session_scope,
 )
 from asso.arena.editions import create_edition
+from asso.arena.freeze import record_freeze
 from asso.arena.models import Role
 
 LINUX = sys.platform.startswith("linux")
 
 POSTGRES_URL = os.environ.get("ARENA_TEST_POSTGRES_URL")
+
+# Test fixture: the ADR-0012 signed-off tag recorded before any pilot runs.
+FROZEN_TAG = "asso-bench-protocol-0.1.0"
+FROZEN_COMMIT = "a" * 40
+
+
+async def record_test_freeze(database_url: str) -> None:
+    """Record the freeze provenance an official tournament must quote."""
+    async with session_scope(database_url) as session:
+        await record_freeze(
+            session,
+            tag=FROZEN_TAG,
+            commit_sha=FROZEN_COMMIT,
+            approved_by="test-human-sign-off",
+        )
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
@@ -87,6 +103,9 @@ async def edition_id(database_url: str) -> AsyncIterator[str]:
     async with session_scope(database_url) as session:
         edition = await create_edition(session, f"test-edition-{uuid.uuid4().hex[:8]}")
         new_id = edition.id
+    # The fixture edition has its protocol freeze recorded; official-admission
+    # tests that need it absent create a separate edition explicitly.
+    await record_test_freeze(database_url)
     yield new_id
 
 

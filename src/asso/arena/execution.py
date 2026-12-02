@@ -74,6 +74,40 @@ class TournamentOutcome:
     """(head, seq) to persist for official editions; None for development."""
 
 
+def _shape_last_dim(shape: Any) -> int | None:
+    """The declared input width from a P05 model shape (``["N", 257]``)."""
+    if isinstance(shape, list) and shape:
+        dim = shape[-1]
+        if isinstance(dim, int) and dim > 0:
+            return dim
+    return None
+
+
+def _shape_rank(shape: Any) -> int | None:
+    if isinstance(shape, list) and shape:
+        return len(shape)
+    return None
+
+
+def normalized_manifest(package: dict[str, Any]) -> dict[str, Any]:
+    """Map the P05 validation summary to the registry's flat metadata fields.
+
+    ``asso.runtime.validate.summary`` exposes the declared name at the top
+    level and the model facts nested under ``model``; the entrant columns are
+    flat (``manifest_name``, ``input_dim``, ``output_rank``, ``opset``).
+    Review recheck of 5218536: the arena read a nonexistent ``manifest`` key,
+    so validated entrants kept null metadata.
+    """
+    model = package.get("model")
+    model = model if isinstance(model, dict) else {}
+    return {
+        "name": str(package.get("name") or ""),
+        "input_dim": _shape_last_dim((model.get("input") or {}).get("shape")),
+        "output_rank": _shape_rank((model.get("output") or {}).get("shape")),
+        "opset": model.get("opset") if isinstance(model.get("opset"), int) else None,
+    }
+
+
 def run_validation(package_bytes: bytes) -> ValidationOutcome:
     """Strict P05 smoke test (``validate_package(strict=True)``).
 
@@ -100,7 +134,7 @@ def run_validation(package_bytes: bytes) -> ValidationOutcome:
         )
     manifest: dict[str, Any] | None = None
     if report.package is not None:
-        manifest = dict(report.package.get("manifest", {}))
+        manifest = normalized_manifest(report.package)
     return ValidationOutcome(
         valid=report.valid,
         certified=report.certified,
@@ -273,6 +307,7 @@ __all__ = [
     "ensure_holdout_key",
     "execute_tournament",
     "execute_tournament_async",
+    "normalized_manifest",
     "open_ledger",
     "open_roster",
     "run_validation",
