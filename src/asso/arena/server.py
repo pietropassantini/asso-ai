@@ -1,62 +1,34 @@
-"""Entry point for running the Arena server.
-
-Usage:
-    python -m src.asso.arena.server
-"""
+"""Serve the arena API: ``python -m asso.arena.server``."""
 
 from __future__ import annotations
 
 import argparse
 import logging
-import sys
 
 import uvicorn
 
-from src.asso.arena.app import create_app
-from src.asso.arena.config import ArenaConfig
-
-logger = logging.getLogger(__name__)
+from .app import create_app
+from .config import ArenaConfig
 
 
-def main() -> None:
-    """Start the Arena server."""
-    parser = argparse.ArgumentParser(description="ASSO Arena Backend Server")
-    parser.add_argument("--host", default=None, help="Host to bind to")
-    parser.add_argument("--port", type=int, default=None, help="Port to bind to")
-    parser.add_argument("--workers", type=int, default=1, help="Number of workers")
-    parser.add_argument("--debug", action="store_true", help="Enable debug mode")
-    parser.add_argument("--log-level", default="info", help="Logging level")
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="ASSO Arena API server")
+    parser.add_argument("--host", default=None)
+    parser.add_argument("--port", type=int, default=None)
+    parser.add_argument("--log-level", default="info")
+    args = parser.parse_args(argv)
 
-    args = parser.parse_args()
-
-    # Load config from env (or CLI args override)
     config = ArenaConfig.from_env()
-
-    if args.debug:
-        config.debug = True
-    if args.host:
-        config.host = args.host
-    if args.port:
-        config.port = args.port
-
-    # Setup logging
+    host = args.host or config.host
+    port = args.port or config.port
     logging.basicConfig(
         level=getattr(logging, args.log_level.upper(), logging.INFO),
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-
-    # Create the app
     app = create_app(config)
-
-    # Start the server
-    uvicorn.run(
-        app,
-        host=config.host or "0.0.0.0",
-        port=config.port or 8000,
-        workers=args.workers,
-        log_level=args.log_level,
-    )
+    uvicorn.run(app, host=host, port=port, log_level=args.log_level)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -1,116 +1,168 @@
-"""Test fixtures for Arena tests.
+"""Fixtures for the arena test suite.
 
-Provides async database session, config, and test clients.
+Unit tests run on a per-test SQLite database (file-backed under tmp_path);
+PostgreSQL integration tests activate via ``ARENA_TEST_POSTGRES_URL`` and
+the ``arena_postgres`` marker. Real strict-isolation execution is
+Linux-only (ADR-0013: fail closed elsewhere).
 """
 
 from __future__ import annotations
 
-import asyncio
+import os
+import sys
+import uuid
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from pathlib import Path
 
+import httpx
 import pytest
 import pytest_asyncio
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.asso.arena.config import ArenaConfig
-from src.asso.arena.database import Base, reset_test_database
-from src.asso.arena.models import Entrant, Job, Tournament, TournamentEntrant
+from asso.arena.app import create_app
+from asso.arena.auth import Actor, AuthService
+from asso.arena.config import ArenaConfig
+from asso.arena.database import (
+    create_all,
+    dispose,
+    get_session_factory,
+    session_scope,
+)
+from asso.arena.models import Edition, EditionStatus, Role
 
+LINUX = sys.platform.startswith("linux")
 
-@pytest.fixture(scope="session")
-def anyio_backend():
-    return "asyncio"
-
-
-@pytest.fixture(scope="session")
-def event_loop():
-    """Create a session-scoped event loop."""
-    loop = asyncio.new_event_loop()
-    yield loop
-    loop.close()
-
-
-@pytest.fixture(scope="session")
-def test_database_url():
-    """Return the test database URL (in-memory SQLite)."""
-    return "sqlite+aiosqlite:///:memory:"
+POSTGRES_URL = os.environ.get("ARENA_TEST_POSTGRES_URL")
 
 
-@pytest.fixture(scope="session")
-def test_config(test_database_url: str) -> ArenaConfig:
-    """Return a test configuration with in-memory database."""
-    return ArenaConfig(
-        database_url=test_database_url,
-        auth_enabled=False,
-        max_archive_bytes=21 * 1024 * 1024,
-        max_entrants_per_user=100,
-        max_active_entrants_per_user=10,
-        max_tournaments_per_user=20,
-        max_jobs_per_user=50,
-        job_lease_seconds=300,
-    )
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    if POSTGRES_URL:
+        return
+    skip = pytest.mark.skip(reason="ARENA_TEST_POSTGRES_URL not set")
+    for item in items:
+        if "arena_postgres" in item.keywords:
+            item.add_marker(skip)
 
 
-@pytest_asyncio.fixture(autouse=True)
-async def setup_test_database(test_database_url: str):
-    """Set up and tear down the test database before each test."""
-    from src.asso.arena.database import get_engine, get_session_factory
-
-    # Reset the database
-    reset_test_database(test_database_url)
-
-    # Create tables
-    engine = get_engine(test_database_url)
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
-    yield
-
-    # Cleanup
-    reset_test_database(test_database_url)
+def make_config(database_url: str, storage_dir: Path, **overrides: object) -> ArenaConfig:
+    kwargs: dict[str, object] = {
+        "database_url": database_url,
+        "storage_dir": storage_dir,
+        "rate_limit_per_minute": 1000,
+        "rate_limit_burst": 1000,
+        "job_lease_seconds": 60,
+        "heartbeat_interval_seconds": 5.0,
+        "runner_poll_interval_seconds": 0.01,
+    }
+    kwargs.update(overrides)
+    return ArenaConfig(**kwargs)  # type: ignore[arg-type]
 
 
-@pytest_asyncio.fixture()
-async def session(test_database_url: str) -> AsyncIterator[AsyncSession]:
-    """Provide a transactional database session."""
-    from src.asso.arena.database import get_engine, get_session_factory
+@pytest_asyncio.fixture
+async def database_url(tmp_path: Path) -> AsyncIterator[str]:
+    """A fresh file-backed SQLite database per test."""
+    url = f"sqlite+aiosqlite:///{tmp_path.as_posix()}/arena.db"
+    await create_all(url)
+    yield url
+    await dispose(url)
 
-    engine = get_engine(test_database_url)
-    factory = get_session_factory(test_database_url)
 
+@pytest.fixture
+def storage_dir(tmp_path: Path) -> Path:
+    directory = tmp_path / "storage"
+    directory.mkdir()
+    return directory
+
+
+@pytest_asyncio.fixture
+async def config(database_url: str, storage_dir: Path) -> AsyncIterator[ArenaConfig]:
+    yield make_config(database_url, storage_dir)
+
+
+@pytest_asyncio.fixture
+async def edition_id(database_url: str) -> AsyncIterator[str]:
+    new_id = ""
+    async with session_scope(database_url) as session:
+        edition = Edition(id=str(uuid.uuid4()), name="test-edition", status=EditionStatus.ACTIVE)
+        session.add(edition)
+        await session.flush()
+        new_id = edition.id
+    yield new_id
+
+
+@pytest_asyncio.fixture
+async def principals(database_url: str, edition_id: str) -> AsyncIterator[dict[str, str]]:
+    """Provision admin, coach and student credentials; tokens returned once."""
+    tokens: dict[str, str] = {}
+    async with session_scope(database_url) as session:
+        service = AuthService(session)
+        for name, role in (
+            ("admin", Role.ADMIN),
+            ("coach", Role.COACH),
+            ("student", Role.STUDENT),
+        ):
+            principal, token = await service.provision(
+                label=name, role=role, edition_id=edition_id if role != Role.ADMIN else None
+            )
+            tokens[name] = token
+            tokens[f"{name}_id"] = principal.id
+    yield tokens
+
+
+@pytest_asyncio.fixture
+async def other_edition_id(database_url: str) -> AsyncIterator[str]:
+    new_id = ""
+    async with session_scope(database_url) as session:
+        edition = Edition(id=str(uuid.uuid4()), name="other-edition", status=EditionStatus.ACTIVE)
+        session.add(edition)
+        await session.flush()
+        new_id = edition.id
+    yield new_id
+
+
+@pytest_asyncio.fixture
+async def other_principals(
+    database_url: str, other_edition_id: str
+) -> AsyncIterator[dict[str, str]]:
+    tokens: dict[str, str] = {}
+    async with session_scope(database_url) as session:
+        service = AuthService(session)
+        principal, token = await service.provision(
+            label="coach-b", role=Role.COACH, edition_id=other_edition_id
+        )
+        tokens["coach"] = token
+        tokens["coach_id"] = principal.id
+    yield tokens
+
+
+@pytest_asyncio.fixture
+async def app(config: ArenaConfig) -> AsyncIterator[FastAPI]:
+    application = create_app(config)
+    yield application
+    engine = get_session_factory(config.database_url)
+    del engine
+
+
+@pytest_asyncio.fixture
+async def client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://arena") as ac:
+        yield ac
+
+
+@pytest_asyncio.fixture
+async def session(database_url: str) -> AsyncIterator[AsyncSession]:
+    """A plain (non-committing) session for direct service-layer tests."""
+    factory = get_session_factory(database_url)
     async with factory() as s:
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
         yield s
         await s.rollback()
 
-    # Don't dispose - engine is managed by get_engine singleton
+
+def admin_actor() -> Actor:
+    return Actor(id="test-admin", label="admin", role=Role.ADMIN, edition_id=None)
 
 
-@pytest.fixture()
-def test_user_id() -> str:
-    """Return a test user ID."""
-    return "test-user-001"
-
-
-@pytest.fixture()
-def test_entrant_data() -> dict:
-    """Return test entrant data."""
-    return {
-        "user_id": "test-user-001",
-        "filename": "test-model.asso",
-    }
-
-
-@pytest.fixture()
-def test_tournament_data() -> dict:
-    """Return test tournament data."""
-    return {
-        "name": "Test Tournament",
-        "description": "A test tournament",
-        "user_id": "test-user-001",
-        "max_rounds": 5,
-        "min_rounds": 2,
-        "max_candidates_per_round": 50,
-    }
+def coach_actor(edition_id: str) -> Actor:
+    return Actor(id="test-coach", label="coach", role=Role.COACH, edition_id=edition_id)

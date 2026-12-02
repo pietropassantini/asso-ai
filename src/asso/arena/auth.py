@@ -1,133 +1,172 @@
-"""Authentication and authorization (ADR-0013).
+"""Authentication and authorization (ADR-0013, fail closed).
 
-Implements Bearer token authentication via FastAPI security utilities.
-Tokens are validated against a configured secret or JWKS endpoint.
+The arena uses **provisioned opaque bearer credentials**: an operator tool
+(:mod:`asso.arena.admin`) provisions principals and stores only the SHA-256
+verifier of the high-entropy token. Authentication never falls back to a
+development mode, never hashes arbitrary tokens into identities, and always
+checks expiry and revocation. Roles: global admin, edition-scoped coach,
+edition student (read-only published results).
 """
 
 from __future__ import annotations
 
-import logging
-from typing import Any
+import hashlib
+import secrets
+import uuid
+from dataclasses import dataclass
+from datetime import timedelta
 
-from fastapi import Depends, HTTPException, Request, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from .config import ArenaConfig
+from .database import utcnow
 from .errors import AuthenticationRequired, AuthorizationDenied
+from .models import Principal, Role
 
-logger = logging.getLogger(__name__)
-
-# Bearer token scheme (used as FastAPI dependency)
-security = HTTPBearer(
-    auto_error=False,
-    description="Bearer token for arena authentication",
-)
+TOKEN_PREFIX = "asso_"
+"""One-time tokens handed to the principal; only verifiers are persisted."""
 
 
-class AuthManager:
-    """Manages authentication and authorization for arena requests."""
+def new_token() -> str:
+    """A fresh high-entropy opaque credential (256 bits of randomness)."""
+    return TOKEN_PREFIX + secrets.token_urlsafe(32)
 
-    def __init__(self, config: ArenaConfig) -> None:
-        self._config = config
 
-    async def authenticate(
+def token_verifier(token: str) -> str:
+    """The stored verifier of a token (SHA-256, hex)."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True)
+class Actor:
+    """An authenticated principal (or the internal runner actor)."""
+
+    id: str
+    label: str
+    role: Role
+    edition_id: str | None
+
+    def is_admin(self) -> bool:
+        return self.role == Role.ADMIN
+
+    def __str__(self) -> str:
+        return f"{self.role.value}:{self.label}"
+
+    @classmethod
+    def system_runner(cls, worker_id: str) -> Actor:
+        return cls(id="system:runner", label=worker_id, role=Role.ADMIN, edition_id=None)
+
+
+def actor_from_principal(principal: Principal) -> Actor:
+    return Actor(
+        id=principal.id,
+        label=principal.label,
+        role=principal.role,
+        edition_id=principal.edition_id,
+    )
+
+
+RUNNER_ACTOR_LABEL = "system:runner"
+
+
+class AuthService:
+    """Service-layer authentication and authorization (fail closed)."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def authenticate(self, token: str) -> Actor:
+        """Verify an opaque bearer token; raise :class:`AuthenticationRequired`.
+
+        Fail closed on unknown, expired or revoked credentials.
+        """
+        if not token.startswith(TOKEN_PREFIX) or len(token) <= len(TOKEN_PREFIX):
+            raise AuthenticationRequired("malformed bearer credential")
+        verifier = token_verifier(token)
+        result = await self._session.execute(
+            select(Principal).where(Principal.token_verifier == verifier)
+        )
+        principal = result.scalar_one_or_none()
+        if principal is None:
+            raise AuthenticationRequired("unknown credential")
+        if principal.revoked:
+            raise AuthenticationRequired("credential revoked")
+        if principal.expires_at is not None:
+            expires = principal.expires_at
+            if expires.tzinfo is None:
+                expires = expires.replace(tzinfo=utcnow().tzinfo)
+            if expires <= utcnow():
+                raise AuthenticationRequired("credential expired")
+        return actor_from_principal(principal)
+
+    async def provision(
         self,
-        credentials: HTTPAuthorizationCredentials | None = Depends(security),
-    ) -> str:
-        """Extract and validate the bearer token from the request.
+        *,
+        label: str,
+        role: Role,
+        edition_id: str | None,
+        ttl_days: int | None = None,
+        actor: Actor | None = None,
+    ) -> tuple[Principal, str]:
+        """Provision a principal; returns the record and the one-time token.
 
-        Returns the user_id associated with the token.
-        Raises HTTPException on authentication failure.
+        Only admins may provision; the token is returned exactly once and
+        never persisted.
         """
-        if not self._config.auth_enabled:
-            # Auth disabled: return a default user_id
-            return "anonymous"
+        caller = actor or Actor(id="bootstrap", label="bootstrap", role=Role.ADMIN, edition_id=None)
+        if not caller.is_admin():
+            raise AuthorizationDenied("only admins provision credentials")
+        if role != Role.ADMIN and edition_id is None:
+            raise AuthorizationDenied(f"{role.value} principals need an edition")
+        token = new_token()
+        principal = Principal(
+            id=str(uuid.uuid4()),
+            label=label,
+            role=role,
+            edition_id=edition_id,
+            token_verifier=token_verifier(token),
+        )
+        if ttl_days is not None:
+            principal.expires_at = utcnow() + timedelta(days=ttl_days)
+        self._session.add(principal)
+        await self._session.flush()
+        return principal, token
 
-        if credentials is None:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Authentication required",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
+    async def revoke(self, principal_id: str) -> Principal:
+        result = await self._session.execute(select(Principal).where(Principal.id == principal_id))
+        principal = result.scalar_one_or_none()
+        if principal is None:
+            raise AuthenticationRequired("principal not found")
+        principal.revoked = True
+        await self._session.flush()
+        return principal
 
-        token = credentials.credentials
-        if not token:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Empty token",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-
-        # Validate token against configured secret or JWKS
-        user_id = await self._validate_token(token)
-        return user_id
-
-    async def _validate_token(self, token: str) -> str:
-        """Validate a bearer token and extract the user_id.
-
-        In production, this would:
-        1. Check against a secret key (HMAC)
-        2. Or verify against a JWKS endpoint (JWT)
-        3. Or look up in a token store
-
-        For development/testing, accepts any non-empty token
-        and maps it to a deterministic user_id.
-        """
-        if not self._config.auth_public_key:
-            # Development mode: hash token to get a user_id
-            import hashlib
-            user_id = hashlib.sha256(token.encode()).hexdigest()[:32]
-            return user_id
-
-        # Production mode: verify JWT against public key
-        # This would use PyJWT or similar
-        try:
-            import jwt
-            payload = jwt.decode(
-                token,
-                self._config.auth_public_key,
-                algorithms=["RS256", "ES256"],
-            )
-            user_id = payload.get("sub", "")
-            if not user_id:
-                raise HTTPException(
-                    status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail="Invalid token: missing user ID",
-                )
-            return user_id
-        except ImportError:
-            # PyJWT not available, fall back to development mode
-            import hashlib
-            return hashlib.sha256(token.encode()).hexdigest()[:32]
-        except jwt.InvalidTokenError as e:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=f"Invalid token: {e}",
-            )
-
-    async def authorize(
-        self, user_id: str, resource: str, action: str
-    ) -> None:
-        """Check that a user has permission to perform an action on a resource.
-
-        Args:
-            user_id: The authenticated user ID
-            resource: The resource being accessed (e.g., "tournament:123")
-            action: The action being performed (e.g., "create", "read", "write")
-
-        Raises:
-            AuthorizationDenied: If the user lacks permission
-        """
-        if not self._config.auth_enabled:
-            return
-
-        # Simple RBAC check (in production, use a policy engine)
-        if user_id == "anonymous":
+    @staticmethod
+    def require_role(actor: Actor, *roles: Role) -> None:
+        if actor.role not in roles:
             raise AuthorizationDenied(
-                "anonymous users cannot perform this action"
+                f"role {actor.role.value} may not perform this action "
+                f"(requires one of {sorted(r.value for r in roles)})"
             )
 
-        # In production, check against a policy store
-        # For now, allow all authenticated users
-        logger.debug("Authorization check: user=%s resource=%s action=%s",
-                     user_id, resource, action)
+    @staticmethod
+    def check_edition_access(actor: Actor, edition_id: str | None) -> None:
+        """Edition separation: coach/student are bound to their own edition.
+
+        A missing edition on the resource is visible to admins only.
+        """
+        if actor.is_admin():
+            return
+        if edition_id is None or actor.edition_id != edition_id:
+            raise AuthorizationDenied("resource belongs to another edition")
+
+
+__all__ = [
+    "RUNNER_ACTOR_LABEL",
+    "TOKEN_PREFIX",
+    "Actor",
+    "AuthService",
+    "actor_from_principal",
+    "new_token",
+    "token_verifier",
+]

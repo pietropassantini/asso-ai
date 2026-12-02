@@ -1,19 +1,17 @@
 """${message}
 
-Revision ID: ${revision}
-Revises: ${parent_revision | comma, 20}
+Revision ID: ${up_revision}
+Revises: ${down_revision | comma,n}
 Create Date: ${create_date}
 """
 from typing import Sequence, Union
 
-from sqlalchemy import Column, MetaData, Table, text
 from alembic import op
 import sqlalchemy as sa
-
 ${imports if imports else ""}
 
 # revision identifiers
-revision: str = ${repr(down_revision)}
+revision: str = ${repr(up_revision)}
 down_revision: Union[str, Sequence[str], None] = ${repr(down_revision)}
 branch_labels: Union[str, Sequence[str], None] = ${repr(branch_labels)}
 depends_on: Union[str, Sequence[str], None] = ${repr(depends_on)}

@@ -1,141 +1,224 @@
-"""Tests for the AuthManager (Increment 4: API & CP11 Closure).
-
-Tests cover:
-- Positive: valid token authentication
-- Negative: missing token, invalid token
-- Regression: auth disabled mode
-"""
+"""Authentication: fail closed, roles, edition separation, sanitized audit."""
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from datetime import timedelta
 
 import pytest
-from fastapi.security import HTTPAuthorizationCredentials
+from httpx import AsyncClient
+from sqlalchemy import select
 
-from src.asso.arena.auth import AuthManager
-from src.asso.arena.config import ArenaConfig
+from asso.arena.auth import Actor, AuthService, new_token
+from asso.arena.database import session_scope, utcnow
+from asso.arena.errors import (
+    AuthenticationRequired,
+    AuthorizationDenied,
+    RateLimitExceeded,
+)
+from asso.arena.models import AuditEvent, Principal, Role
+from asso.arena.quota import RateLimiter
+
+pytestmark = pytest.mark.asyncio
 
 
-class TestAuthManager:
-    """Tests for AuthManager."""
+class TestFailClosed:
+    async def test_no_header_is_401(self, client: AsyncClient) -> None:
+        response = await client.get("/api/v1/jobs")
+        assert response.status_code == 401
+        assert response.json()["error"]["code"] == "authentication_required"
 
-    @pytest.fixture()
-    def test_config(self) -> ArenaConfig:
-        return ArenaConfig(auth_enabled=True)
+    async def test_malformed_token_is_401(self, client: AsyncClient) -> None:
+        response = await client.get("/api/v1/jobs", headers={"Authorization": "Bearer not-a-token"})
+        assert response.status_code == 401
 
-    @pytest.fixture()
-    def auth_manager(self, test_config: ArenaConfig) -> AuthManager:
-        return AuthManager(test_config)
+    async def test_unknown_token_is_401(self, client: AsyncClient) -> None:
+        response = await client.get(
+            "/api/v1/jobs", headers={"Authorization": f"Bearer {new_token()}"}
+        )
+        assert response.status_code == 401
+        assert response.json()["error"]["code"] == "authentication_required"
 
-    @pytest.mark.asyncio
-    async def test_auth_disabled_returns_anonymous(
-        self,
+    async def test_no_fallback_identity(self, database_url: str) -> None:
+        """A token that matches nothing must never map to an identity."""
+        async with session_scope(database_url) as session:
+            service = AuthService(session)
+            with pytest.raises(AuthenticationRequired):
+                await service.authenticate("asso_totally-unknown-credential")
+            with pytest.raises(AuthenticationRequired):
+                await service.authenticate("")
+
+    async def test_expired_token_is_401(
+        self, database_url: str, principals: dict[str, str]
     ) -> None:
-        """When auth is disabled, returns anonymous."""
-        test_config = ArenaConfig(auth_enabled=False)
-        manager = AuthManager(test_config)
-
-        user_id = await manager.authenticate()
-        assert user_id == "anonymous"
-
-    @pytest.mark.asyncio
-    async def test_no_credentials_raises(
-        self,
-        auth_manager: AuthManager,
-    ) -> None:
-        """No credentials raises HTTPException."""
-        with pytest.raises(Exception):  # HTTPException
-            await auth_manager.authenticate(credentials=None)
-
-    @pytest.mark.asyncio
-    async def test_empty_token_raises(
-        self,
-        auth_manager: AuthManager,
-    ) -> None:
-        """Empty token raises HTTPException."""
-        with pytest.raises(Exception):  # HTTPException
-            await auth_manager.authenticate(
-                credentials=HTTPAuthorizationCredentials(scheme="Bearer", credentials="")
+        async with session_scope(database_url) as session:
+            result = await session.execute(
+                select(Principal).where(Principal.id == principals["coach_id"])
             )
+            principal = result.scalar_one()
+            principal.expires_at = utcnow() - timedelta(days=1)
+        async with session_scope(database_url) as session:
+            service = AuthService(session)
+            with pytest.raises(AuthenticationRequired):
+                await service.authenticate(principals["coach"])
 
-    @pytest.mark.asyncio
-    async def test_valid_token_returns_user_id(
-        self,
-        auth_manager: AuthManager,
+    async def test_revoked_token_is_401(
+        self, database_url: str, principals: dict[str, str]
     ) -> None:
-        """Valid token returns a deterministic user_id."""
-        credentials = HTTPAuthorizationCredentials(
-            scheme="Bearer",
-            credentials="test-token"
+        async with session_scope(database_url) as session:
+            service = AuthService(session)
+            await service.revoke(principals["student_id"])
+        async with session_scope(database_url) as session:
+            service = AuthService(session)
+            with pytest.raises(AuthenticationRequired):
+                await service.authenticate(principals["student"])
+
+
+class TestRoles:
+    async def _create_tournament(self, client: AsyncClient, token: str, edition_id: str) -> str:
+        response = await client.post(
+            "/api/v1/tournaments",
+            json={"name": "t", "mode": "clone", "distributions": 2, "edition_id": edition_id},
+            headers={"Authorization": f"Bearer {token}"},
         )
+        assert response.status_code == 201
+        new_id: str = response.json()["id"]
+        return new_id
 
-        user_id = await auth_manager.authenticate(credentials=credentials)
-        assert user_id is not None
-        assert len(user_id) == 32  # SHA-256 hash truncated
-
-    @pytest.mark.asyncio
-    async def test_different_tokens_different_users(
-        self,
-        auth_manager: AuthManager,
+    async def test_student_cannot_create_tournaments(
+        self, client: AsyncClient, principals: dict[str, str], edition_id: str
     ) -> None:
-        """Different tokens produce different user_ids."""
-        credentials1 = HTTPAuthorizationCredentials(
-            scheme="Bearer",
-            credentials="token-1"
+        response = await client.post(
+            "/api/v1/tournaments",
+            json={"name": "s", "mode": "clone", "distributions": 2, "edition_id": edition_id},
+            headers={"Authorization": f"Bearer {principals['student']}"},
         )
-        credentials2 = HTTPAuthorizationCredentials(
-            scheme="Bearer",
-            credentials="token-2"
-        )
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "authorization_denied"
 
-        user_id1 = await auth_manager.authenticate(credentials=credentials1)
-        user_id2 = await auth_manager.authenticate(credentials=credentials2)
-
-        assert user_id1 != user_id2
-
-    @pytest.mark.asyncio
-    async def test_authorize_anonymous_denied(
-        self,
-        auth_manager: AuthManager,
+    async def test_coach_cannot_start(
+        self, client: AsyncClient, principals: dict[str, str], edition_id: str
     ) -> None:
-        """Anonymous users cannot perform actions."""
-        from src.asso.arena.errors import AuthorizationDenied
-
-        with pytest.raises(AuthorizationDenied):
-            await auth_manager.authorize("anonymous", "tournament:1", "create")
-
-    @pytest.mark.asyncio
-    async def test_authorize_authenticated_allowed(
-        self,
-        auth_manager: AuthManager,
-    ) -> None:
-        """Authenticated users can perform actions."""
-        # Should not raise
-        await auth_manager.authorize("user-123", "tournament:1", "read")
-
-
-class TestAuthManagerWithJWT:
-    """Tests for JWT token validation (when available)."""
-
-    @pytest.mark.asyncio
-    async def test_jwt_validation_with_public_key(
-        self,
-    ) -> None:
-        """JWT validation rejects invalid tokens with public key."""
-        test_config = ArenaConfig(
-            auth_enabled=True,
-            auth_public_key="-----BEGIN PUBLIC KEY-----\nfake-key\n-----END PUBLIC KEY-----",
+        tournament_id = await self._create_tournament(client, principals["admin"], edition_id)
+        response = await client.post(
+            f"/api/v1/tournaments/{tournament_id}/start",
+            headers={"Authorization": f"Bearer {principals['coach']}"},
         )
-        manager = AuthManager(test_config)
+        assert response.status_code == 403
 
-        # Invalid JWT with real public key will fail
-        credentials = HTTPAuthorizationCredentials(
-            scheme="Bearer",
-            credentials="invalid-token"
+    async def test_coach_cannot_read_jobs(
+        self, client: AsyncClient, principals: dict[str, str]
+    ) -> None:
+        response = await client.get(
+            "/api/v1/jobs", headers={"Authorization": f"Bearer {principals['coach']}"}
         )
+        assert response.status_code == 403
 
-        # Should raise HTTPException because token is invalid
-        from fastapi import HTTPException
-        with pytest.raises(HTTPException, match="Invalid token"):
-            await manager.authenticate(credentials=credentials)
+    async def test_coach_cannot_read_audit(
+        self, client: AsyncClient, principals: dict[str, str]
+    ) -> None:
+        response = await client.get(
+            "/api/v1/audit", headers={"Authorization": f"Bearer {principals['coach']}"}
+        )
+        assert response.status_code == 403
+
+    async def test_student_lists_own_edition_tournaments(
+        self, client: AsyncClient, principals: dict[str, str]
+    ) -> None:
+        response = await client.get(
+            "/api/v1/tournaments",
+            headers={"Authorization": f"Bearer {principals['student']}"},
+        )
+        assert response.status_code == 200
+        assert response.json()["total"] == 0
+
+
+class TestEditionSeparation:
+    async def _create_in(self, client: AsyncClient, admin_token: str, edition_id: str) -> str:
+        response = await client.post(
+            "/api/v1/tournaments",
+            json={"name": "e", "mode": "clone", "distributions": 2, "edition_id": edition_id},
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        new_id: str = response.json()["id"]
+        return new_id
+
+    async def test_other_edition_resource_is_404(
+        self,
+        client: AsyncClient,
+        principals: dict[str, str],
+        other_principals: dict[str, str],
+        edition_id: str,
+        other_edition_id: str,
+    ) -> None:
+        tournament_id = await self._create_in(client, principals["admin"], other_edition_id)
+        response = await client.get(
+            f"/api/v1/tournaments/{tournament_id}",
+            headers={"Authorization": f"Bearer {principals['coach']}"},
+        )
+        assert response.status_code == 404
+        assert response.json()["error"]["code"] == "tournament_not_found"
+
+    async def test_coach_of_other_edition_cannot_enroll(
+        self,
+        client: AsyncClient,
+        principals: dict[str, str],
+        other_principals: dict[str, str],
+        edition_id: str,
+    ) -> None:
+        tournament_id = await self._create_in(client, principals["admin"], edition_id)
+        # A coach of another edition cannot even see the tournament.
+        response = await client.post(
+            f"/api/v1/tournaments/{tournament_id}/entrants",
+            json={"entrant_id": "does-not-matter"},
+            headers={"Authorization": f"Bearer {other_principals['coach']}"},
+        )
+        assert response.status_code == 404
+
+
+class TestProvisioning:
+    async def test_only_verifiers_are_stored(
+        self, database_url: str, principals: dict[str, str]
+    ) -> None:
+        async with session_scope(database_url) as session:
+            result = await session.execute(select(Principal))
+            rows = result.scalars().all()
+        assert rows
+        for row in rows:
+            assert len(row.token_verifier) == 64
+            int(row.token_verifier, 16)  # hex verifier, not a raw token
+
+    async def test_raw_tokens_never_reach_the_audit(
+        self, database_url: str, principals: dict[str, str], edition_id: str
+    ) -> None:
+        async with session_scope(database_url) as session:
+            service = AuthService(session)
+            _principal, token = await service.provision(
+                label="extra",
+                role=Role.STUDENT,
+                edition_id=edition_id,
+                actor=Actor(id="t", label="t", role=Role.ADMIN, edition_id=None),
+            )
+        assert token.startswith("asso_")
+        async with session_scope(database_url) as session:
+            result = await session.execute(select(AuditEvent))
+            events = result.scalars().all()
+        for event in events:
+            assert token not in str(event.detail)
+            for key in (principals["admin"], principals["coach"], principals["student"]):
+                assert key not in str(event.detail)
+
+    async def test_coach_needs_edition(self, database_url: str) -> None:
+        async with session_scope(database_url) as session:
+            service = AuthService(session)
+            with pytest.raises(AuthorizationDenied):
+                await service.provision(label="x", role=Role.COACH, edition_id=None)
+
+
+class TestRateLimit:
+    async def test_per_instance_limiter(self) -> None:
+        limiter = RateLimiter(1, 1)
+        await limiter.check("k")
+        with pytest.raises(RateLimitExceeded):
+            await limiter.check("k")
+        # A different principal is not affected.
+        await limiter.check("k2")

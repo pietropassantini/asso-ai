@@ -1,0 +1,464 @@
+"""PostgreSQL integration: DB-clock leases, row locks, concurrent start, recovery.
+
+Skipped unless ``ARENA_TEST_POSTGRES_URL`` points at a live database. These
+are the checks the independent review asked to run on the real contract
+(P11 step §5): concurrent start, expired lease, stale completion, rollback,
+and the official crash windows around the ledger.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import uuid
+from collections.abc import AsyncIterator, Iterator
+from contextlib import ExitStack
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+import pytest_asyncio
+from sqlalchemy import select, update
+
+from asso.arena import execution
+from asso.arena.auth import Actor
+from asso.arena.config import ArenaConfig
+from asso.arena.database import db_clock, session_scope
+from asso.arena.entrant_service import EntrantService
+from asso.arena.errors import JobLeaseExpired, LedgerDivergence, SnapshotConflict
+from asso.arena.execution import RosterEntry, execute_tournament
+from asso.arena.job_service import JobService
+from asso.arena.migrate import main as migrate_main
+from asso.arena.models import (
+    Edition,
+    EditionStatus,
+    ExecutionClass,
+    Job,
+    JobStatus,
+    JobType,
+    Role,
+    Tournament,
+    TournamentMode,
+    TournamentStatus,
+)
+from asso.arena.runner import ArenaRunner
+from asso.arena.tournament_service import TournamentService
+from asso.bench.runner import Entrant
+from tests.runtime_support import demo_package
+from tests.test_arena.conftest import POSTGRES_URL, make_config
+
+pytestmark = [pytest.mark.asyncio, pytest.mark.arena_postgres]
+
+ADMIN = Actor(id="admin-1", label="admin", role=Role.ADMIN, edition_id=None)
+
+
+async def _aiter(data: bytes) -> AsyncIterator[bytes]:
+    yield data
+
+
+@pytest.fixture(scope="session")
+def postgres_url() -> str:
+    assert POSTGRES_URL is not None
+    return POSTGRES_URL
+
+
+def migrate_revisions(url: str) -> list[str]:
+    """The committed revision identifiers (newest first)."""
+    from alembic.script import ScriptDirectory
+
+    from asso.arena.migrate import build_config
+
+    config = build_config(url)
+    script = ScriptDirectory.from_config(config)
+    return [rev.revision for rev in script.walk_revisions()]
+
+
+@pytest.fixture(scope="session")
+def migrated_postgres(postgres_url: str) -> str:
+    """Run the committed migrations against the test database once."""
+    sync_url = postgres_url.replace("postgresql+asyncpg://", "postgresql+psycopg2://")
+    os.environ["ARENA_DATABASE_URL"] = sync_url
+    migrate_main(["downgrade", "base"])
+    migrate_main(["upgrade", "head"])
+    return postgres_url
+
+
+@pytest_asyncio.fixture
+async def pg_config(migrated_postgres: str, tmp_path: Path) -> AsyncIterator[ArenaConfig]:
+    yield make_config(migrated_postgres, tmp_path / "storage", runner_poll_interval_seconds=0.01)
+
+
+@pytest_asyncio.fixture
+async def pg_edition(pg_config: ArenaConfig) -> AsyncIterator[str]:
+    edition = Edition(
+        id=str(uuid.uuid4()), name=f"pg-edition-{uuid.uuid4()}", status=EditionStatus.ACTIVE
+    )
+    async with session_scope(pg_config.database_url) as session:
+        session.add(edition)
+        await session.flush()
+        edition_id = edition.id
+    yield edition_id
+
+
+class TestMigration:
+    async def test_head_is_a_committed_revision(self, migrated_postgres: str) -> None:
+        revisions = migrate_revisions(migrated_postgres)
+        assert revisions, "at least one committed migration is required"
+        assert any("arena" in rev for rev in revisions)
+
+
+class TestLeases:
+    async def test_db_clock_is_authoritative(self, pg_config: ArenaConfig) -> None:
+        async with session_scope(pg_config.database_url) as session:
+            clock = await db_clock(session)
+        assert clock.tzinfo is not None
+
+    async def test_concurrent_claims_yield_one_winner(self, pg_config: ArenaConfig) -> None:
+        async with session_scope(pg_config.database_url) as session:
+            job = await JobService(session, pg_config).enqueue(
+                actor=ADMIN,
+                job_type=JobType.VALIDATION,
+                entity_id="entity",
+                snapshot_digest="a" * 64,
+            )
+            job_id = job.id
+        winners: list[str] = []
+
+        async def claim(worker: str) -> None:
+            async with session_scope(pg_config.database_url) as session:
+                claimed = await JobService(session, pg_config).claim_next(worker_id=worker)
+                if claimed is not None:
+                    winners.append(claimed.job_id)
+
+        await asyncio.gather(*(claim(f"w{i}") for i in range(8)))
+        assert winners == [job_id]
+
+    async def test_expired_lease_requeues_and_old_token_loses(self, pg_config: ArenaConfig) -> None:
+        async with session_scope(pg_config.database_url) as session:
+            job = await JobService(session, pg_config).enqueue(
+                actor=ADMIN,
+                job_type=JobType.VALIDATION,
+                entity_id="entity-2",
+                snapshot_digest="b" * 64,
+            )
+            job_id = job.id
+        async with session_scope(pg_config.database_url) as session:
+            old = await JobService(session, pg_config).claim_next(worker_id="w1")
+            assert old is not None
+        async with session_scope(pg_config.database_url) as session:
+            now = await db_clock(session)
+            await session.execute(
+                update(Job)
+                .where(Job.id == job_id)
+                .values(lease_expires_at=now - timedelta(seconds=1))
+            )
+        async with session_scope(pg_config.database_url) as session:
+            expired = await JobService(session, pg_config).expire_stale()
+            assert [job.id for job in expired] == [job_id]
+        async with session_scope(pg_config.database_url) as session:
+            new = await JobService(session, pg_config).claim_next(worker_id="w2")
+            assert new is not None
+        async with session_scope(pg_config.database_url) as session:
+            with pytest.raises(JobLeaseExpired):
+                await JobService(session, pg_config).finalize(
+                    job_id=job_id, lease_token=old.lease_token, status=JobStatus.COMPLETED
+                )
+        async with session_scope(pg_config.database_url) as session:
+            await JobService(session, pg_config).finalize(
+                job_id=job_id, lease_token=new.lease_token, status=JobStatus.COMPLETED
+            )
+        async with session_scope(pg_config.database_url) as session:
+            stored = await session.get(Job, job_id)
+            assert stored is not None and stored.status == JobStatus.COMPLETED
+
+
+class TestConcurrentStart:
+    async def test_concurrent_start_creates_one_job(
+        self, pg_config: ArenaConfig, pg_edition: str
+    ) -> None:
+        entrant_ids = []
+        async with session_scope(pg_config.database_url) as session:
+            entrants = EntrantService(session, pg_config)
+            tournaments = TournamentService(session, pg_config)
+            for index in range(2):
+                entrant, _ = await entrants.ingest(
+                    actor=ADMIN,
+                    edition_id=pg_edition,
+                    label=f"pg-{index}",
+                    stream=_aiter(demo_package(800 + index)),
+                )
+                await entrants.apply_validation_result(
+                    actor=ADMIN, entrant_id=entrant.id, valid=True, manifest={"name": entrant.label}
+                )
+                entrant_ids.append(entrant.id)
+            tournament = await tournaments.create(
+                actor=ADMIN,
+                edition_id=pg_edition,
+                name="pg-start",
+                mode=TournamentMode.CLONE,
+                distributions=1,
+            )
+            for entrant_id in entrant_ids:
+                await tournaments.add_entrant(
+                    actor=ADMIN, tournament_id=tournament.id, entrant_id=entrant_id
+                )
+            tournament_id = tournament.id
+
+        outcomes: list[str] = []
+
+        async def start() -> None:
+            async with session_scope(pg_config.database_url) as session:
+                try:
+                    _, job = await TournamentService(session, pg_config).start(
+                        actor=ADMIN, tournament_id=tournament_id
+                    )
+                    outcomes.append(job.id)
+                except SnapshotConflict:
+                    outcomes.append("conflict")
+
+        await asyncio.gather(*(start() for _ in range(5)))
+        async with session_scope(pg_config.database_url) as session:
+            jobs = (
+                (await session.execute(select(Job).where(Job.entity_id == tournament_id)))
+                .scalars()
+                .all()
+            )
+        assert len(jobs) == 1
+        assert len(set(outcomes)) == 1  # every caller saw the same job
+
+
+class TestOfficialRecovery:
+    async def _register(
+        self, config: ArenaConfig, edition_id: str, base: int
+    ) -> tuple[list[RosterEntry], dict[str, bytes]]:
+        async def _run() -> tuple[list[RosterEntry], dict[str, bytes]]:
+            roster: list[RosterEntry] = []
+            packages: dict[str, bytes] = {}
+            async with session_scope(config.database_url) as session:
+                entrants = EntrantService(session, config)
+                for index in range(2):
+                    data = demo_package(base + index)
+                    entrant, _ = await entrants.ingest(
+                        actor=ADMIN,
+                        edition_id=edition_id,
+                        label=f"official-{base + index}",
+                        stream=_aiter(data),
+                    )
+                    await entrants.apply_validation_result(
+                        actor=ADMIN,
+                        entrant_id=entrant.id,
+                        valid=True,
+                        manifest={"name": entrant.label},
+                    )
+                    roster.append(
+                        RosterEntry(
+                            entrant_id=entrant.id,
+                            label=entrant.label,
+                            package_sha256=entrant.package_sha256,
+                        )
+                    )
+                    packages[entrant.id] = data
+            return roster, packages
+
+        return await _run()
+
+    @pytest.fixture(autouse=True)
+    def diagnose(self, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+        from tests.test_arena.conftest import LINUX
+
+        if LINUX:
+            yield None
+            return
+        from asso.bench.runner import open_package_entrant as real_open
+
+        def open_diagnostic(data: bytes, name: str, stack: ExitStack, **kwargs: Any) -> Entrant:
+            kwargs.pop("isolation", None)
+            return real_open(data, name, stack, isolation="diagnostic", **kwargs)
+
+        monkeypatch.setattr(execution, "open_package_entrant", open_diagnostic)
+
+    async def test_restart_before_claim_generates_a_new_attempt(
+        self, pg_config: ArenaConfig, pg_edition: str
+    ) -> None:
+        roster, packages = await self._register(pg_config, pg_edition, 810)
+        outcome = await asyncio.to_thread(
+            execute_tournament,
+            mode=TournamentMode.CLONE,
+            distributions=1,
+            execution_class=ExecutionClass.OFFICIAL,
+            roster=roster,
+            packages=packages,
+            sizing_reference="d" * 64,
+            anchor=None,
+            config=pg_config,
+            edition_id=pg_edition,
+        )
+        assert outcome.new_anchor is not None
+        head, seq = outcome.new_anchor
+        # A restart with the matching anchor resumes from the recorded head.
+        roster2, packages2 = await self._register(pg_config, pg_edition, 820)
+        resumed = await asyncio.to_thread(
+            execute_tournament,
+            mode=TournamentMode.CLONE,
+            distributions=1,
+            execution_class=ExecutionClass.OFFICIAL,
+            roster=roster2,
+            packages=packages2,
+            sizing_reference="d" * 64,
+            anchor=(head, seq),
+            config=pg_config,
+            edition_id=pg_edition,
+        )
+        assert resumed.new_anchor is not None
+        assert resumed.new_anchor[1] > seq
+
+    async def test_restart_after_claim_never_repeats_the_holdout(
+        self, pg_config: ArenaConfig, pg_edition: str
+    ) -> None:
+        roster, packages = await self._register(pg_config, pg_edition, 830)
+        outcome = await asyncio.to_thread(
+            execute_tournament,
+            mode=TournamentMode.CLONE,
+            distributions=1,
+            execution_class=ExecutionClass.OFFICIAL,
+            roster=roster,
+            packages=packages,
+            sizing_reference="e" * 64,
+            anchor=None,
+            config=pg_config,
+            edition_id=pg_edition,
+        )
+        assert outcome.new_anchor is not None
+        # The DB never received the anchor row (crash after the ledger write).
+        with pytest.raises(LedgerDivergence):
+            await asyncio.to_thread(
+                execute_tournament,
+                mode=TournamentMode.CLONE,
+                distributions=1,
+                execution_class=ExecutionClass.OFFICIAL,
+                roster=roster,
+                packages=packages,
+                sizing_reference="e" * 64,
+                anchor=("0" * 64, 0),
+                config=pg_config,
+                edition_id=pg_edition,
+            )
+
+    async def test_official_job_is_interrupted_not_requeued(
+        self, pg_config: ArenaConfig, pg_edition: str
+    ) -> None:
+        roster, _packages = await self._register(pg_config, pg_edition, 840)
+        async with session_scope(pg_config.database_url) as session:
+            tournaments = TournamentService(session, pg_config)
+            tournament = await tournaments.create(
+                actor=ADMIN,
+                edition_id=pg_edition,
+                name="official-recovery",
+                mode=TournamentMode.CLONE,
+                distributions=1,
+                execution_class=ExecutionClass.OFFICIAL,
+                sizing_reference="f" * 64,
+            )
+            for entry in roster:
+                await tournaments.add_entrant(
+                    actor=ADMIN, tournament_id=tournament.id, entrant_id=entry.entrant_id
+                )
+            started, job = await tournaments.start(actor=ADMIN, tournament_id=tournament.id)
+            tournament_id = started.id
+            job_id = job.id
+        runner = ArenaRunner(pg_config)
+        claim = await runner._claim_any()  # simulate a crash while claimed
+        assert claim is not None
+        async with session_scope(pg_config.database_url) as session:
+            now = await db_clock(session)
+            await session.execute(
+                update(Job)
+                .where(Job.id == job_id)
+                .values(lease_expires_at=now - timedelta(seconds=1))
+            )
+        async with session_scope(pg_config.database_url) as session:
+            await JobService(session, pg_config).expire_stale()
+        async with session_scope(pg_config.database_url) as session:
+            stored = await session.get(Job, job_id)
+            tournament_row = await session.get(Tournament, tournament_id)
+        assert stored is not None and stored.status == JobStatus.INTERRUPTED
+        assert tournament_row is not None
+        assert tournament_row.execution_class == ExecutionClass.OFFICIAL
+        assert tournament_row.status == TournamentStatus.RUNNING
+
+    async def test_report_and_state_commit_together(
+        self, pg_config: ArenaConfig, pg_edition: str
+    ) -> None:
+        """A rollback in the finalize transaction leaves no report behind."""
+        roster, packages = await self._register(pg_config, pg_edition, 850)
+        async with session_scope(pg_config.database_url) as session:
+            tournaments = TournamentService(session, pg_config)
+            tournament = await tournaments.create(
+                actor=ADMIN,
+                edition_id=pg_edition,
+                name="rollback",
+                mode=TournamentMode.CLONE,
+                distributions=1,
+            )
+            for entry in roster:
+                await tournaments.add_entrant(
+                    actor=ADMIN, tournament_id=tournament.id, entrant_id=entry.entrant_id
+                )
+            started, job = await tournaments.start(actor=ADMIN, tournament_id=tournament.id)
+            tournament_id, job_id = started.id, job.id
+        outcome = await asyncio.to_thread(
+            execute_tournament,
+            mode=TournamentMode.CLONE,
+            distributions=1,
+            execution_class=ExecutionClass.DEVELOPMENT,
+            roster=roster,
+            packages=packages,
+            sizing_reference=None,
+            anchor=None,
+            config=pg_config,
+            edition_id=pg_edition,
+        )
+        with pytest.raises(RuntimeError):
+            async with session_scope(pg_config.database_url) as session:
+                tournaments = TournamentService(session, pg_config)
+                jobs = JobService(session, pg_config)
+                tournament_row = await session.get(Tournament, tournament_id)
+                assert tournament_row is not None
+                await tournaments.complete(
+                    actor=ADMIN,
+                    tournament=tournament_row,
+                    job=await jobs.get_job(job_id),
+                    report_payload=outcome.report,
+                    verification=outcome.verification,
+                )
+                raise RuntimeError("crash before commit")
+        async with session_scope(pg_config.database_url) as session:
+            tournaments = TournamentService(session, pg_config)
+            assert await tournaments.get_report(tournament_id) is None
+            row = await session.get(Tournament, tournament_id)
+            assert row is not None and row.status == TournamentStatus.RUNNING
+
+    async def test_reused_snapshot_job_is_unique(
+        self, pg_config: ArenaConfig, pg_edition: str
+    ) -> None:
+        from sqlalchemy.exc import IntegrityError
+
+        async with session_scope(pg_config.database_url) as session:
+            service = JobService(session, pg_config)
+            await service.enqueue(
+                actor=ADMIN,
+                job_type=JobType.VALIDATION,
+                entity_id="unique-entity",
+                snapshot_digest="9" * 64,
+            )
+        with pytest.raises(IntegrityError):
+            async with session_scope(pg_config.database_url) as session:
+                session.add(
+                    Job(
+                        job_type=JobType.VALIDATION,
+                        entity_id="unique-entity",
+                        snapshot_digest="9" * 64,
+                    )
+                )
+                await session.flush()

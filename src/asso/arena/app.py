@@ -1,74 +1,104 @@
-"""FastAPI application factory for the Arena backend.
+"""FastAPI application factory for the arena backend.
 
-Creates the FastAPI app with all routes, middleware, and lifecycle hooks.
+The app is wired with the injected configuration only: the session factory
+comes from ``config.database_url`` (no hidden in-memory default), health is
+served at ``/health`` and every error is returned as the P06 envelope.
+The schema is created by migrations (:mod:`asso.arena.migrate`); table
+bootstrap at startup is an explicit test/dev flag, never the default.
 """
 
 from __future__ import annotations
 
 import logging
+import uuid
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 
+from .api import (
+    arena_error_handler,
+    router,
+    unhandled_error_handler,
+    validation_error_handler,
+)
+from .auth import token_verifier
 from .config import ArenaConfig
-from .database import create_tables
-from .api import router
+from .database import get_session_factory
+from .errors import ArenaError
+from .models import Principal, Role
+from .quota import RateLimiter
 
 logger = logging.getLogger(__name__)
 
+VERSION = "0.1.0"
+
+
+async def bootstrap_admin(config: ArenaConfig) -> str | None:
+    """Ensure the operator-provisioned admin principal exists (verifier only)."""
+    if not config.admin_bootstrap_token:
+        return None
+    factory = get_session_factory(config.database_url)
+    async with factory() as session, session.begin():
+        verifier = token_verifier(config.admin_bootstrap_token)
+        result = await session.execute(
+            Principal.__table__.select().where(Principal.__table__.c.token_verifier == verifier)
+        )
+        if result.first() is not None:
+            return None
+        principal = Principal(
+            id=str(uuid.uuid4()),
+            label="bootstrap-admin",
+            role=Role.ADMIN,
+            edition_id=None,
+            token_verifier=verifier,
+        )
+        session.add(principal)
+        return principal.id
+
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> None:
-    """Application lifespan handler.
-
-    Creates database tables on startup.
-    """
-    logger.info("Arena backend starting...")
-    await create_tables()
-    logger.info("Arena backend ready.")
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    config: ArenaConfig = app.state.config
+    logger.info("arena API starting (db=%s…)", config.database_url.split("@")[-1][:40])
+    await bootstrap_admin(config)
     yield
-    logger.info("Arena backend shutting down.")
+    logger.info("arena API stopped")
 
 
 def create_app(config: ArenaConfig | None = None) -> FastAPI:
-    """Create and configure the FastAPI application.
-
-    Args:
-        config: Optional ArenaConfig. If not provided, loads from env.
-
-    Returns:
-        Configured FastAPI application.
-    """
+    """Create the arena API application from the given (or env) configuration."""
     if config is None:
         config = ArenaConfig.from_env()
-
     app = FastAPI(
         title="ASSO Arena Backend",
-        description=(
-            "Arena backend for the ASSO AI Championship. "
-            "Manages entrant registration, tournament execution, "
-            "and job orchestration."
-        ),
-        version="0.1.0",
+        version=VERSION,
         lifespan=lifespan,
-        docs_url="/docs" if config.debug else None,
-        redoc_url="/redoc" if config.debug else None,
+        docs_url=None,
+        redoc_url=None,
     )
-
-    # CORS middleware
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=config.cors_origins,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
-
-    # Include API router
-    app.include_router(router)
-
-    # Store config on app state
     app.state.config = config
+    app.state.session_factory = get_session_factory(config.database_url)
+    app.state.rate_limiter = RateLimiter(config.rate_limit_per_minute, config.rate_limit_burst)
 
+    @app.middleware("http")
+    async def correlation_id(request: Request, call_next: Any) -> Any:
+        request.state.correlation_id = request.headers.get("x-request-id") or str(uuid.uuid4())
+        response = await call_next(request)
+        response.headers["x-request-id"] = request.state.correlation_id
+        return response
+
+    @app.get("/health", tags=["arena"], summary="Service health (no internals)")
+    async def health() -> dict[str, str]:
+        return {"status": "ok", "version": VERSION}
+
+    app.include_router(router)
+    app.add_exception_handler(RequestValidationError, validation_error_handler)  # type: ignore[arg-type]
+    app.add_exception_handler(ArenaError, arena_error_handler)  # type: ignore[arg-type]
+    app.add_exception_handler(Exception, unhandled_error_handler)
     return app
+
+
+__all__ = ["VERSION", "bootstrap_admin", "create_app"]

@@ -1,220 +1,361 @@
-"""Tests for the EntrantService (Increment 1: Registry & Validation).
-
-Tests cover:
-- Positive: valid package upload, active status
-- Negative: invalid filename, oversized archive, invalid package content
-- Regression: duplicate package detection, quota enforcement
-"""
+"""Entrant registry: streaming ingestion, quotas, states, hash recheck."""
 
 from __future__ import annotations
 
-import asyncio
-import hashlib
-import tempfile
-from unittest.mock import AsyncMock, patch
+import io
+import zipfile
+from collections.abc import AsyncIterator
+from pathlib import Path
 
+import httpx
 import pytest
+from httpx import AsyncClient
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.asso.arena.config import ArenaConfig
-from src.asso.arena.errors import (
+from asso.arena.app import create_app
+from asso.arena.auth import Actor
+from asso.arena.config import ArenaConfig
+from asso.arena.database import session_scope
+from asso.arena.entrant_service import EntrantService, stream_to_hash
+from asso.arena.errors import (
     ArchiveTooLarge,
-    EntrantValidationError,
+    EntrantNotRegistrable,
+    HashMismatch,
     QuotaExceeded,
 )
-from src.asso.arena.models import Entrant, EntrantStatus
-from src.asso.arena.entrant_service import EntrantService
+from asso.arena.models import Entrant, EntrantStatus, Job, JobType, Role
+from asso.arena.runner import ArenaRunner
+from tests.runtime_support import demo_package
+from tests.test_arena.conftest import LINUX
+
+pytestmark = pytest.mark.asyncio
 
 
-class TestEntrantService:
-    """Tests for EntrantService."""
+def _admin(edition_id: str) -> Actor:
+    return Actor(id="test-admin", label="admin", role=Role.ADMIN, edition_id=None)
 
-    @pytest.fixture()
-    def test_config(self) -> ArenaConfig:
-        return ArenaConfig(
-            max_archive_bytes=21 * 1024 * 1024,
-            max_entrants_per_user=100,
-            max_active_entrants_per_user=10,
-        )
 
-    @pytest.fixture()
-    def service(self, session: AsyncSession, test_config: ArenaConfig) -> EntrantService:
-        return EntrantService(session, test_config)
+def _coach(principals: dict[str, str], edition_id: str) -> Actor:
+    return Actor(id=principals["coach_id"], label="coach", role=Role.COACH, edition_id=edition_id)
 
-    async def _create_valid_package(self) -> bytes:
-        """Create a minimal valid .asso package for testing."""
-        from src.asso.runtime.archive import write_package
-        from src.asso.runtime.pipeline import FeaturePipeline
 
-        # Create a minimal valid package
-        # We'll use a mock approach since we can't easily create ONNX models in tests
-        return b"fake_package_data"
+async def _aiter(data: bytes) -> AsyncIterator[bytes]:
+    view = memoryview(data)
+    for start in range(0, len(data), 16 * 1024):
+        yield bytes(view[start : start + 16 * 1024])
 
-    @pytest.mark.asyncio
-    async def test_create_entrant_invalid_filename(self, service: EntrantService) -> None:
-        """Invalid filename is rejected."""
-        with pytest.raises(EntrantValidationError, match="must end with .asso"):
-            await service.create_entrant("user-1", "test.json", b"data")
 
-    @pytest.mark.asyncio
-    async def test_create_entrant_filename_invalid_chars(self, service: EntrantService) -> None:
-        """Filename with invalid characters is rejected."""
-        with pytest.raises(EntrantValidationError, match="invalid characters"):
-            await service.create_entrant("user-1", "test file.asso", b"data")
+class TestIngestion:
+    async def test_upload_202_pending_with_validation_job(
+        self,
+        config: ArenaConfig,
+        database_url: str,
+        edition_id: str,
+        principals: dict[str, str],
+    ) -> None:
+        async with session_scope(database_url) as session:
+            service = EntrantService(session, config)
+            entrant, created = await service.ingest(
+                actor=_coach(principals, edition_id),
+                edition_id=edition_id,
+                label="demo-0",
+                stream=_aiter(demo_package(0)),
+            )
+            assert created
+            assert entrant.status == EntrantStatus.PENDING_VALIDATION
+            assert len(entrant.package_bytes) == entrant.package_size_bytes
+            assert len(entrant.package_sha256) == 64
+            result = await session.execute(select(Job))
+            jobs = result.scalars().all()
+        assert len(jobs) == 1
+        assert jobs[0].job_type == JobType.VALIDATION
+        assert jobs[0].entity_id == entrant.id
 
-    @pytest.mark.asyncio
-    async def test_create_entrant_archive_too_large(self, service: EntrantService) -> None:
-        """Archive exceeding max size is rejected."""
-        big_data = b"x" * (service._config.max_archive_bytes + 1)
-        with pytest.raises(ArchiveTooLarge):
-            await service.create_entrant("user-1", "test.asso", big_data)
+    async def test_duplicate_hash_is_idempotent(
+        self, config: ArenaConfig, database_url: str, edition_id: str, principals: dict[str, str]
+    ) -> None:
+        data = demo_package(1)
+        async with session_scope(database_url) as session:
+            service = EntrantService(session, config)
+            first, created1 = await service.ingest(
+                actor=_admin(edition_id), edition_id=edition_id, label="a", stream=_aiter(data)
+            )
+            second, created2 = await service.ingest(
+                actor=_admin(edition_id), edition_id=edition_id, label="b", stream=_aiter(data)
+            )
+        assert created1 and not created2
+        assert first.id == second.id
 
-    @pytest.mark.asyncio
-    async def test_create_entrant_quota_exceeded(self, session: AsyncSession, test_config: ArenaConfig) -> None:
-        """User exceeding entrant quota is rejected."""
+    async def test_oversize_stream_raises_413(
+        self, config: ArenaConfig, database_url: str, edition_id: str
+    ) -> None:
         from dataclasses import replace
-        limited_config = replace(test_config, max_entrants_per_user=2)
-        service = EntrantService(session, limited_config)
 
-        # Create two entrants (these succeed)
-        data1 = b"fake1"
-        data2 = b"fake2"
+        small = replace(config, max_archive_bytes=1024)
+        async with session_scope(database_url) as session:
+            service = EntrantService(session, small)
+            with pytest.raises(ArchiveTooLarge):
+                await service.ingest(
+                    actor=_admin(edition_id),
+                    edition_id=edition_id,
+                    label="big",
+                    stream=_aiter(b"x" * 4096),
+                )
 
-        # The quota check happens before the package is actually stored
-        # We need to test the quota logic directly
-        await service._check_user_quota("test-user")
+    async def test_stream_to_hash_counts_without_content_length(self) -> None:
+        data = demo_package(2)
+        blob, digest = await stream_to_hash(_aiter(data), max_bytes=10**7)
+        import hashlib
 
-    @pytest.mark.asyncio
-    async def test_get_entrant_not_found(self, service: EntrantService) -> None:
-        """Getting a non-existent entrant raises EntrantNotFound."""
-        from src.asso.arena.errors import EntrantNotFound
-
-        with pytest.raises(EntrantNotFound):
-            await service.get_entrant("non-existent-id")
-
-    @pytest.mark.asyncio
-    async def test_list_entrants_empty(self, service: EntrantService) -> None:
-        """List returns empty when no entrants exist."""
-        entrants = await service.list_entrants()
-        assert entrants == []
-
-    @pytest.mark.asyncio
-    async def test_list_entrants_with_filter(self, service: EntrantService) -> None:
-        """List respects user_id and status filters."""
-        entrants = await service.list_entrants(user_id="test-user")
-        assert isinstance(entrants, list)
-
-    @pytest.mark.asyncio
-    async def test_check_active_quota(self, service: EntrantService) -> None:
-        """Active quota check works."""
-        # No active entrants, should not raise
-        await service.check_active_quota("test-user")
-
-    @pytest.mark.asyncio
-    async def test_get_active_entrant_count(self, service: EntrantService) -> None:
-        """Active entrant count is 0 for new user."""
-        count = await service.get_active_entrant_count("test-user")
-        assert count == 0
+        assert blob == data
+        assert digest == hashlib.sha256(data).hexdigest()
 
 
-class TestEntrantServiceValidation:
-    """Tests for entrant package validation."""
+class TestStates:
+    async def test_archive_blocks_registration(
+        self, config: ArenaConfig, database_url: str, edition_id: str, principals: dict[str, str]
+    ) -> None:
+        async with session_scope(database_url) as session:
+            service = EntrantService(session, config)
+            entrant, _ = await service.ingest(
+                actor=_coach(principals, edition_id),
+                edition_id=edition_id,
+                label="arch",
+                stream=_aiter(demo_package(3)),
+            )
+            await service.apply_validation_result(
+                actor=_admin(edition_id), entrant_id=entrant.id, valid=True
+            )
+            await service.archive(actor=_admin(edition_id), entrant_id=entrant.id)
+            with pytest.raises(EntrantNotRegistrable):
+                await service.ensure_registrable(await service.get_entrant(entrant.id))
 
-    @pytest.mark.asyncio
-    async def test_validation_starts_async(self, session: AsyncSession, test_config: ArenaConfig) -> None:
-        """Package validation starts asynchronously."""
-        service = EntrantService(session, test_config)
-
-        # Create entrant with fake data (validation will fail but starts async)
-        entrant = await service.create_entrant("user-1", "test.asso", b"fake")
-
-        # Entrant should be created (status will be updated by async task)
-        assert entrant is not None
-        assert entrant.user_id == "user-1"
-        assert entrant.package_filename == "test.asso"
-
-    @pytest.mark.asyncio
-    async def test_duplicate_package_detection(self, session: AsyncSession, test_config: ArenaConfig) -> None:
-        """Duplicate packages are detected and the existing entrant is returned."""
-        service = EntrantService(session, test_config)
-
-        # First upload
-        data = b"same_data"
-        entrant1 = await service.create_entrant("user-1", "test1.asso", data)
-
-        # Second upload with same content
-        entrant2 = await service.create_entrant("user-1", "test2.asso", data)
-
-        # Should return the same entrant
-        assert entrant1.id == entrant2.id
+    async def test_hash_recheck_detects_tampering(
+        self, config: ArenaConfig, database_url: str, edition_id: str, principals: dict[str, str]
+    ) -> None:
+        async with session_scope(database_url) as session:
+            service = EntrantService(session, config)
+            entrant, _ = await service.ingest(
+                actor=_admin(edition_id),
+                edition_id=edition_id,
+                label="tamper",
+                stream=_aiter(demo_package(4)),
+            )
+            await service.apply_validation_result(
+                actor=_admin(edition_id), entrant_id=entrant.id, valid=True
+            )
+            # Corrupt the stored bytes: the hash recheck must fail closed.
+            entrant.package_bytes = b"tampered"
+            with pytest.raises(HashMismatch):
+                await service.load_package(entrant.id)
 
 
-class TestEntrantServiceStatusTransitions:
-    """Tests for status transition validation."""
+class TestQuotas:
+    async def test_entrants_per_actor(
+        self, database_url: str, storage_dir: Path, edition_id: str
+    ) -> None:
+        from dataclasses import replace
 
-    @pytest.mark.asyncio
-    async def test_valid_status_transition_pending_to_rejected(self, session: AsyncSession, test_config: ArenaConfig) -> None:
-        """Valid transition: PENDING → REJECTED."""
-        from src.asso.arena.models import Entrant
-
-        service = EntrantService(session, test_config)
-
-        # Create an entrant record directly
-        entrant = Entrant(
-            id="test-id",
-            user_id="user-1",
-            package_sha256="abc",
-            package_size_bytes=100,
-            package_filename="test.asso",
-            status=EntrantStatus.PENDING,
+        config = replace(
+            ArenaConfig(database_url=database_url, storage_dir=storage_dir),
+            max_entrants_per_actor=1,
         )
-        session.add(entrant)
-        await session.flush()
+        async with session_scope(database_url) as session:
+            service = EntrantService(session, config)
+            await service.ingest(
+                actor=_admin(edition_id),
+                edition_id=edition_id,
+                label="one",
+                stream=_aiter(demo_package(5)),
+            )
+            with pytest.raises(QuotaExceeded):
+                await service.ingest(
+                    actor=_admin(edition_id),
+                    edition_id=edition_id,
+                    label="two",
+                    stream=_aiter(demo_package(6)),
+                )
 
-        # Transition to REJECTED
-        updated = await service.update_entrant_status("test-id", EntrantStatus.REJECTED)
-        assert updated.status == EntrantStatus.REJECTED
+    async def test_bytes_per_actor(
+        self, database_url: str, storage_dir: Path, edition_id: str
+    ) -> None:
+        from dataclasses import replace
 
-    @pytest.mark.asyncio
-    async def test_invalid_status_transition(self, session: AsyncSession, test_config: ArenaConfig) -> None:
-        """Invalid status transition raises EntrantValidationError."""
-        from src.asso.arena.models import Entrant, EntrantStatus
-
-        service = EntrantService(session, test_config)
-
-        entrant = Entrant(
-            id="test-id-2",
-            user_id="user-1",
-            package_sha256="def",
-            package_size_bytes=100,
-            package_filename="test.asso",
-            status=EntrantStatus.ACTIVE,
+        package = demo_package(7)
+        config = replace(
+            ArenaConfig(database_url=database_url, storage_dir=storage_dir),
+            max_bytes_per_actor=len(package) - 1,
         )
-        session.add(entrant)
-        await session.flush()
+        async with session_scope(database_url) as session:
+            service = EntrantService(session, config)
+            with pytest.raises(QuotaExceeded):
+                await service.ingest(
+                    actor=_admin(edition_id),
+                    edition_id=edition_id,
+                    label="b",
+                    stream=_aiter(package),
+                )
 
-        # ACTIVE → PENDING is invalid
-        with pytest.raises(EntrantValidationError, match="cannot transition"):
-            await service.update_entrant_status("test-id-2", EntrantStatus.PENDING)
 
-    @pytest.mark.asyncio
-    async def test_active_status_sets_validated_at(self, session: AsyncSession, test_config: ArenaConfig) -> None:
-        """Setting ACTIVE status sets validated_at timestamp."""
-        from src.asso.arena.models import Entrant
+class TestValidationExecution:
+    async def test_invalid_archive_is_rejected_by_runner(
+        self, config: ArenaConfig, database_url: str, edition_id: str, principals: dict[str, str]
+    ) -> None:
+        """A broken ZIP is rejected without needing isolation (load fails first)."""
+        broken = zipfile.ZipFile(io.BytesIO(), "w")
+        broken.close()
+        async with session_scope(database_url) as session:
+            service = EntrantService(session, config)
+            entrant, _ = await service.ingest(
+                actor=_coach(principals, edition_id),
+                edition_id=edition_id,
+                label="broken",
+                stream=_aiter(b"not a zip at all"),
+            )
+        runner = ArenaRunner(config)
+        await runner.process_next()
+        async with session_scope(database_url) as session:
+            result = await session.execute(select(Entrant).where(Entrant.id == entrant.id))
+            updated = result.scalar_one()
+            assert updated.status == EntrantStatus.REJECTED
+            assert updated.rejection_reason
 
-        service = EntrantService(session, test_config)
+    async def test_strict_isolation_unavailable_fails_closed(
+        self, config: ArenaConfig, database_url: str, edition_id: str, principals: dict[str, str]
+    ) -> None:
+        """A valid package on a platform without strict isolation: job failed,
+        entrant NOT rejected (infrastructure, not the model)."""
+        if LINUX:
+            pytest.skip("strict isolation is available on Linux")
+        async with session_scope(database_url) as session:
+            service = EntrantService(session, config)
+            entrant, _ = await service.ingest(
+                actor=_coach(principals, edition_id),
+                edition_id=edition_id,
+                label="demo",
+                stream=_aiter(demo_package(8)),
+            )
+        runner = ArenaRunner(config)
+        await runner.process_next()
+        async with session_scope(database_url) as session:
+            updated = await session.get(Entrant, entrant.id)
+            job = (
+                await session.execute(select(Job).where(Job.entity_id == entrant.id))
+            ).scalar_one()
+        assert updated is not None
+        assert updated.status == EntrantStatus.PENDING_VALIDATION
+        assert job.status.value == "failed"
+        assert "solation" in (job.last_error or "")
 
-        entrant = Entrant(
-            id="test-id-3",
-            user_id="user-1",
-            package_sha256="ghi",
-            package_size_bytes=100,
-            package_filename="test.asso",
-            status=EntrantStatus.VALIDATING,
+
+class TestApiUpload:
+    async def test_upload_requires_multipart_file(
+        self, client: AsyncClient, principals: dict[str, str], edition_id: str
+    ) -> None:
+        response = await client.post(
+            "/api/v1/entrants",
+            data={"edition_id": edition_id, "label": "x"},
+            headers={"Authorization": f"Bearer {principals['coach']}"},
         )
-        session.add(entrant)
-        await session.flush()
+        assert response.status_code in (400, 422)
+        body = response.json()
+        assert body["error"]["code"]
 
-        updated = await service.update_entrant_status("test-id-3", EntrantStatus.ACTIVE)
-        assert updated.validated_at is not None
+    async def test_upload_with_content_length_over_limit_is_413_before_parsing(
+        self,
+        database_url: str,
+        storage_dir: Path,
+        edition_id: str,
+        principals: dict[str, str],
+    ) -> None:
+        from dataclasses import replace
+
+        config = replace(
+            ArenaConfig(database_url=database_url, storage_dir=storage_dir),
+            max_archive_bytes=100,
+            max_body_overhead_bytes=0,
+        )
+        app = create_app(config)
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://arena"
+        ) as http:
+            response = await http.post(
+                "/api/v1/entrants",
+                content=b"x" * 300,
+                headers={
+                    "Authorization": f"Bearer {principals['coach']}",
+                    "Content-Type": "application/octet-stream",
+                    "Content-Length": "300",
+                },
+            )
+        assert response.status_code == 413
+        assert response.json()["error"]["code"] == "body_too_large"
+
+    async def test_upload_without_content_length_streams_to_413(
+        self,
+        database_url: str,
+        storage_dir: Path,
+        edition_id: str,
+        principals: dict[str, str],
+    ) -> None:
+        """Chunked multipart upload (no Content-Length) is capped while parsing."""
+        from dataclasses import replace
+
+        config = replace(
+            ArenaConfig(database_url=database_url, storage_dir=storage_dir),
+            max_archive_bytes=100,
+            max_body_overhead_bytes=0,
+        )
+        app = create_app(config)
+        boundary = "----assoboundary"
+
+        def field(name: str, value: str) -> bytes:
+            return (
+                f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'
+            ).encode()
+
+        head = (
+            field("edition_id", edition_id)
+            + field("label", "chunked")
+            + (
+                f"--{boundary}\r\n"
+                'Content-Disposition: form-data; name="file"; '
+                'filename="demo.asso"\r\n'
+                "Content-Type: application/octet-stream\r\n\r\n"
+            ).encode()
+        )
+        tail = f"\r\n--{boundary}--\r\n".encode()
+        payload = head + b"y" * 500 + tail
+
+        async def chunks() -> AsyncIterator[bytes]:
+            for start in range(0, len(payload), 64):
+                yield payload[start : start + 64]
+
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://arena"
+        ) as http:
+            response = await http.post(
+                "/api/v1/entrants",
+                content=chunks(),
+                headers={
+                    "Authorization": f"Bearer {principals['coach']}",
+                    "Content-Type": f"multipart/form-data; boundary={boundary}",
+                },
+            )
+        assert response.status_code == 413
+        assert response.json()["error"]["code"] in ("archive_too_large", "body_too_large")
+
+    async def test_upload_happy_path_202(
+        self, client: AsyncClient, principals: dict[str, str], edition_id: str
+    ) -> None:
+        response = await client.post(
+            "/api/v1/entrants",
+            files={"file": ("demo.asso", demo_package(9), "application/octet-stream")},
+            data={"edition_id": edition_id, "label": "via-api"},
+            headers={"Authorization": f"Bearer {principals['coach']}"},
+        )
+        assert response.status_code == 202
+        body = response.json()
+        assert body["status"] == "pending_validation"
+        assert body["label"] == "via-api"
+        assert len(body["package_sha256"]) == 64

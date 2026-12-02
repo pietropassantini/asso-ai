@@ -1,260 +1,252 @@
-"""Entrant service: upload, validation, and registry management (Increment 1).
+"""Entrant registry: streaming ingestion, atomic persistence, validation.
 
-Implements the entrant lifecycle:
-  PENDING → VALIDATING → (ACTIVE | REJECTED)
-
-Validation uses the existing runtime package loader (load_package)
-to verify .asso packages before storing them in the arena registry.
+The upload path streams the archive bytes (counting and hashing without
+relying on Content-Length), stores the original bytes in a BYTEA column with
+their SHA-256, schedules the strict P05 validation as a **persisted job**
+(runner-owned, never a fire-and-forget task on the API session) and writes
+the audit event — all in one transaction. Rejection keeps bytes and reason;
+activation requires the strict smoke test through the runner.
 """
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
-import logging
-from datetime import datetime, timezone
-from pathlib import Path
+import re
+from collections.abc import AsyncIterator
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
-try:
-    from ..runtime.archive import load_package
-    from ..runtime.errors import ArchiveError, ManifestError
-    from ..runtime.limits import DEFAULT_LIMITS
-except ImportError:
-    # Fallback for testing when runtime is not installed
-    DEFAULT_LIMITS = type('Limits', (), {'max_memory_mib': 256, 'max_decision_ms': 1000})()
-    
-    class _FakeManifest:
-        class Manifest:
-            def __init__(self, **kwargs):
-                for k, v in kwargs.items():
-                    setattr(self, k, v)
-    
-    class _FakeArchiveError(Exception):
-        pass
-    
-    class _FakeManifestError(Exception):
-        pass
-    
-    ArchiveError = _FakeArchiveError
-    ManifestError = _FakeManifestError
-    
-    async def load_package(path):
-        raise ArchiveError("runtime not available")
+from .audit import AuditService
+from .auth import Actor
 from .config import ArenaConfig
 from .errors import (
-    ArchiveInvalid,
     ArchiveTooLarge,
-    EntrantAlreadyActive,
     EntrantNotFound,
-    EntrantRejected,
-    EntrantValidationError,
-    QuotaExceeded,
+    EntrantNotRegistrable,
+    HashMismatch,
 )
-from .models import Entrant, EntrantStatus
-from .schemas import EntrantCreate
+from .job_service import JobService
+from .models import Entrant, EntrantStatus, JobType
+from .quota import QuotaService
 
-logger = logging.getLogger(__name__)
+_CHUNK = 64 * 1024
+_LABEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]{0,127}$")
+
+
+def validate_label(label: str) -> str:
+    """The client label is an identity for the frozen roster (no commas: P10)."""
+    if not _LABEL_RE.match(label) or "," in label:
+        raise ValueError(
+            "label must be 1-128 chars of letters, digits, dots, dashes, spaces "
+            "and start alphanumeric; no commas"
+        )
+    return label
+
+
+async def stream_to_hash(stream: AsyncIterator[bytes], *, max_bytes: int) -> tuple[bytes, str]:
+    """Consume a stream in chunks; return ``(bytes, sha256)`` or ArchiveTooLarge."""
+    hasher = hashlib.sha256()
+    total = 0
+    chunks: list[bytes] = []
+    async for chunk in stream:
+        total += len(chunk)
+        if total > max_bytes:
+            raise ArchiveTooLarge(total, max_bytes)
+        hasher.update(chunk)
+        chunks.append(chunk)
+    return b"".join(chunks), hasher.hexdigest()
 
 
 class EntrantService:
-    """Manages entrant registration and package validation."""
+    """Registry operations for uploaded ``.asso`` packages."""
 
     def __init__(self, session: AsyncSession, config: ArenaConfig) -> None:
         self._session = session
         self._config = config
+        self._audit = AuditService(session)
+        self._quotas = QuotaService(session, config)
+        self._jobs = JobService(session, config)
 
-    async def create_entrant(
+    async def ingest(
         self,
-        user_id: str,
-        filename: str,
-        package_bytes: bytes,
-    ) -> Entrant:
-        """Create a new entrant from uploaded package bytes.
+        *,
+        actor: Actor,
+        edition_id: str,
+        label: str,
+        stream: AsyncIterator[bytes],
+        correlation_id: str | None = None,
+    ) -> tuple[Entrant, bool]:
+        """Ingest one archive: bytes, record, validation job and audit atomically.
 
-        Performs initial validation checks (size, filename) and starts
-        the async validation process.
+        Returns ``(entrant, created)``; an already-known hash is idempotent
+        (``created=False``) and reuses the existing record.
         """
-        # Check archive size limit
-        if len(package_bytes) > self._config.max_archive_bytes:
-            raise ArchiveTooLarge(
-                len(package_bytes), self._config.max_archive_bytes
-            )
-
-        # Check filename
-        if not filename.endswith(".asso"):
-            raise EntrantValidationError("package filename must end with .asso")
-
-        # Check filename characters
-        import re
-        if not re.match(r"^[A-Za-z0-9._-]+$", filename):
-            raise EntrantValidationError(
-                "package filename contains invalid characters"
-            )
-
-        # Check user quota
-        await self._check_user_quota(user_id)
-
-        # Compute SHA-256 of the original bytes
-        sha256 = hashlib.sha256(package_bytes).hexdigest()
-
-        # Check for duplicate packages
-        existing = await self._session.execute(
-            select(Entrant).where(Entrant.package_sha256 == sha256)
+        label = validate_label(label)
+        package_bytes, sha256 = await stream_to_hash(
+            stream, max_bytes=self._config.max_archive_bytes
         )
-        existing_entrant = existing.scalar_one_or_none()
-        if existing_entrant:
-            # Reuse existing entrant record
-            return existing_entrant
+        existing = await self._find_by_hash(sha256)
+        if existing is not None:
+            await self._audit.record(
+                actor=actor,
+                action="entrant.ingest.duplicate",
+                resource_type="entrant",
+                resource_id=existing.id,
+                edition_id=edition_id,
+                correlation_id=correlation_id,
+                detail={"package_sha256": sha256, "size": existing.package_size_bytes},
+            )
+            return existing, False
 
-        # Create entrant record
+        await self._quotas.check_entrant_ingestion(actor, len(package_bytes))
+
         entrant = Entrant(
-            user_id=user_id,
+            edition_id=edition_id,
+            owner_principal_id=actor.id,
+            label=label,
+            package_bytes=package_bytes,
             package_sha256=sha256,
             package_size_bytes=len(package_bytes),
-            package_filename=filename,
-            status=EntrantStatus.PENDING,
+            status=EntrantStatus.PENDING_VALIDATION,
         )
         self._session.add(entrant)
         await self._session.flush()
 
-        # Start async validation
-        asyncio.create_task(self._validate_package(entrant.id, package_bytes))
+        job = await self._jobs.enqueue(
+            actor=actor,
+            job_type=JobType.VALIDATION,
+            entity_id=entrant.id,
+            snapshot_digest=sha256,
+            edition_id=edition_id,
+        )
+        await self._audit.record(
+            actor=actor,
+            action="entrant.ingest",
+            resource_type="entrant",
+            resource_id=entrant.id,
+            edition_id=edition_id,
+            correlation_id=correlation_id,
+            detail={
+                "package_sha256": sha256,
+                "size": len(package_bytes),
+                "label": label,
+                "validation_job_id": job.id,
+            },
+        )
+        return entrant, True
 
+    async def apply_validation_result(
+        self,
+        *,
+        actor: Actor,
+        entrant_id: str,
+        valid: bool,
+        manifest: dict[str, Any] | None = None,
+        reason: str | None = None,
+        job_id: str | None = None,
+    ) -> Entrant:
+        """Apply the runner's strict validation outcome (same transaction as finalize)."""
+        entrant = await self.get_entrant(entrant_id)
+        if valid:
+            entrant.status = EntrantStatus.ACTIVE
+            if manifest is not None:
+                entrant.manifest_name = str(manifest.get("name", ""))
+                entrant.input_dim = manifest.get("input_dim")
+                entrant.output_rank = manifest.get("output_rank")
+                entrant.opset = manifest.get("opset")
+            entrant.rejection_reason = None
+            from .database import utcnow  # local import avoids cycle at module load
+
+            entrant.validated_at = utcnow()
+        else:
+            entrant.status = EntrantStatus.REJECTED
+            entrant.rejection_reason = reason or "strict validation failed"
+        await self._session.flush()
+        await self._audit.record(
+            actor=actor,
+            action="entrant.validation_result",
+            resource_type="entrant",
+            resource_id=entrant.id,
+            edition_id=entrant.edition_id,
+            outcome="success" if valid else "rejected",
+            detail={"valid": valid, "reason": reason, "job_id": job_id},
+        )
         return entrant
 
-    async def _validate_package(self, entrant_id: str, package_bytes: bytes) -> None:
-        """Validate a .asso package and update entrant status."""
-        try:
-            # Load and validate the package using runtime
-            package = load_package(package_bytes, DEFAULT_LIMITS)
+    async def load_package(self, entrant_id: str) -> tuple[bytes, Entrant]:
+        """Load stored bytes for a race, re-verifying the SHA-256 first."""
+        entrant = await self.get_entrant(entrant_id)
+        data = bytes(entrant.package_bytes)
+        digest = hashlib.sha256(data).hexdigest()
+        if digest != entrant.package_sha256:
+            raise HashMismatch(entrant_id)
+        return data, entrant
 
-            # Update entrant with validated metadata
-            entrant = await self._get_entrant(entrant_id)
-            entrant.status = EntrantStatus.ACTIVE
-            entrant.package_name = package.manifest.name
-            entrant.input_dim = package.manifest.input_dim
-            entrant.output_rank = package.manifest.output_rank
-            entrant.opset = package.manifest.opset
-            entrant.decision_ms = package.manifest.decision_ms
-            entrant.memory_mib = package.manifest.memory_mib
-            entrant.validated_at = datetime.now(timezone.utc)
-
-        except (ArchiveError, ManifestError) as e:
-            logger.warning("Entrant %s validation failed: %s", entrant_id, e)
-            entrant = await self._get_entrant(entrant_id)
-            entrant.status = EntrantStatus.REJECTED
-            entrant.rejection_reason = str(e)
-
-        except Exception as e:
-            logger.exception("Entrant %s validation error: %s", entrant_id, e)
-            entrant = await self._get_entrant(entrant_id)
-            entrant.status = EntrantStatus.REJECTED
-            entrant.rejection_reason = f"validation error: {e}"
-
-        finally:
-            await self._session.flush()
-
-    async def _get_entrant(self, entrant_id: str) -> Entrant:
-        """Get an entrant by ID, raising EntrantNotFound if missing."""
-        result = await self._session.execute(
-            select(Entrant).where(Entrant.id == entrant_id)
+    async def archive(self, *, actor: Actor, entrant_id: str) -> Entrant:
+        """Logical archive (admin); the record and bytes stay for audit."""
+        entrant = await self.get_entrant(entrant_id)
+        entrant.status = EntrantStatus.ARCHIVED
+        await self._session.flush()
+        await self._audit.record(
+            actor=actor,
+            action="entrant.archive",
+            resource_type="entrant",
+            resource_id=entrant.id,
+            edition_id=entrant.edition_id,
         )
-        entrant = result.scalar_one_or_none()
-        if not entrant:
-            raise EntrantNotFound(entrant_id)
+        return entrant
+
+    async def suspend(self, *, actor: Actor, entrant_id: str, reason: str) -> Entrant:
+        entrant = await self.get_entrant(entrant_id)
+        entrant.status = EntrantStatus.SUSPENDED
+        entrant.rejection_reason = reason
+        await self._session.flush()
+        await self._audit.record(
+            actor=actor,
+            action="entrant.suspend",
+            resource_type="entrant",
+            resource_id=entrant.id,
+            edition_id=entrant.edition_id,
+            detail={"reason": reason},
+        )
         return entrant
 
     async def get_entrant(self, entrant_id: str) -> Entrant:
-        """Get an entrant by ID."""
-        return await self._get_entrant(entrant_id)
+        result = await self._session.execute(select(Entrant).where(Entrant.id == entrant_id))
+        entrant = result.scalar_one_or_none()
+        if entrant is None:
+            raise EntrantNotFound(entrant_id)
+        return entrant
 
     async def list_entrants(
         self,
-        user_id: str | None = None,
+        *,
+        edition_id: str,
         status: EntrantStatus | None = None,
+        owner_principal_id: str | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> list[Entrant]:
-        """List entrants with optional filters."""
-        query = select(Entrant).order_by(Entrant.created_at.desc())
-
-        if user_id:
-            query = query.where(Entrant.user_id == user_id)
-        if status:
+        query = select(Entrant).where(Entrant.edition_id == edition_id)
+        if status is not None:
             query = query.where(Entrant.status == status)
+        if owner_principal_id is not None:
+            query = query.where(Entrant.owner_principal_id == owner_principal_id)
+        query = query.order_by(Entrant.created_at, Entrant.id).limit(limit).offset(offset)
+        return list((await self._session.execute(query)).scalars().all())
 
-        query = query.limit(limit).offset(offset)
-        result = await self._session.execute(query)
-        return list(result.scalars().all())
+    async def ensure_registrable(self, entrant: Entrant) -> None:
+        """Entrants must be active (not rejected/suspended/archived) to enroll."""
+        if entrant.status != EntrantStatus.ACTIVE:
+            raise EntrantNotRegistrable(entrant.id, f"status is {entrant.status.value}")
 
-    async def update_entrant_status(
-        self,
-        entrant_id: str,
-        status: EntrantStatus,
-        rejection_reason: str | None = None,
-    ) -> Entrant:
-        """Manually update an entrant's status (admin operation)."""
-        entrant = await self._get_entrant(entrant_id)
-
-        # Validate state transitions
-        valid_transitions = {
-            EntrantStatus.PENDING: {EntrantStatus.VALIDATING, EntrantStatus.REJECTED},
-            EntrantStatus.VALIDATING: {EntrantStatus.ACTIVE, EntrantStatus.REJECTED},
-            EntrantStatus.ACTIVE: {EntrantStatus.DISABLED},
-            EntrantStatus.REJECTED: {EntrantStatus.PENDING},
-            EntrantStatus.DISABLED: {EntrantStatus.ACTIVE},
-        }
-
-        allowed = valid_transitions.get(entrant.status, set())
-        if status not in allowed:
-            raise EntrantValidationError(
-                f"cannot transition from {entrant.status.value} to {status.value}"
-            )
-
-        entrant.status = status
-        if rejection_reason is not None:
-            entrant.rejection_reason = rejection_reason
-        if status == EntrantStatus.ACTIVE:
-            entrant.validated_at = datetime.now(timezone.utc)
-
-        await self._session.flush()
-        return entrant
-
-    async def _check_user_quota(self, user_id: str) -> None:
-        """Check that the user hasn't exceeded their entrant quota."""
-        count_result = await self._session.execute(
-            select(Entrant.user_id).where(Entrant.user_id == user_id)
-        )
-        count = len(count_result.all())
-
-        if count >= self._config.max_entrants_per_user:
-            raise QuotaExceeded(
-                "total_entrants",
-                self._config.max_entrants_per_user,
-                count,
-            )
-
-    async def get_active_entrant_count(self, user_id: str) -> int:
-        """Get count of active entrants for a user."""
+    async def _find_by_hash(self, sha256: str) -> Entrant | None:
         result = await self._session.execute(
-            select(Entrant.id)
-            .where(
-                Entrant.user_id == user_id,
-                Entrant.status == EntrantStatus.ACTIVE,
-            )
+            select(Entrant).where(Entrant.package_sha256 == sha256)
         )
-        return len(result.all())
+        return result.scalar_one_or_none()
 
-    async def check_active_quota(self, user_id: str) -> None:
-        """Check that the user hasn't exceeded their active entrant quota."""
-        count = await self.get_active_entrant_count(user_id)
-        if count >= self._config.max_active_entrants_per_user:
-            raise QuotaExceeded(
-                "active_entrants",
-                self._config.max_active_entrants_per_user,
-                count,
-            )
+
+__all__ = ["EntrantService", "stream_to_hash", "validate_label"]

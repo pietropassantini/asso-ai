@@ -22,7 +22,7 @@ jobs:
           cache-dependency-path: pyproject.toml
 
       - name: Install
-        run: python -m pip install -e ".[dev,lab]" --extra-index-url https://download.pytorch.org/whl/cpu
+        run: python -m pip install -e ".[dev,lab,arena]" --extra-index-url https://download.pytorch.org/whl/cpu
 
       - name: Ruff (lint)
         run: ruff check .
@@ -77,7 +77,7 @@ jobs:
           cache-dependency-path: pyproject.toml
 
       - name: Install
-        run: python -m pip install -e ".[dev,lab]" --extra-index-url https://download.pytorch.org/whl/cpu
+        run: python -m pip install -e ".[dev,lab,arena]" --extra-index-url https://download.pytorch.org/whl/cpu
 
       - name: Inventory
         run: |
@@ -86,3 +86,48 @@ jobs:
           python -m pip check
           echo "---"
           python -m pip show asso || true
+
+  arena:
+    name: Arena PostgreSQL integration (P11)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: asso
+          POSTGRES_PASSWORD: asso
+          POSTGRES_DB: asso_arena
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U asso"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      ARENA_TEST_POSTGRES_URL: postgresql+asyncpg://asso:asso@localhost:5432/asso_arena
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install (arena extra only: no torch needed)
+        run: python -m pip install -e ".[dev,arena]"
+
+      - name: Migrations (upgrade head)
+        env:
+          ARENA_DATABASE_URL: postgresql+asyncpg://asso:asso@localhost:5432/asso_arena
+        run: python -m asso.arena.migrate upgrade
+
+      - name: PostgreSQL integration tests
+        run: python -m pytest tests/test_arena -m arena_postgres -q
+
+      - name: Arena suite (SQLite unit + strict isolation)
+        run: python -m pytest tests/test_arena -q
+
+      - name: CP11 eight-model demo (real strict isolation)
+        run: python -m pytest tests/test_arena/test_arena_cp11_demo.py -m arena_demo -q

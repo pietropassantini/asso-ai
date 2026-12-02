@@ -1,377 +1,249 @@
-"""Tests for the JobService (Increment 2: Queue & Tournament).
-
-Tests cover:
-- Positive: job claim, finalize, list
-- Negative: claim already claimed job, finalize without token
-- Regression: atomic claim, lease expiration
-"""
+"""Persistent queue: atomic claim, DB-clock leases, conditional finalize."""
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
-from unittest.mock import patch
+from datetime import timedelta
 
 import pytest
-from sqlalchemy.ext.asyncio import AsyncSession
+from httpx import AsyncClient
+from sqlalchemy import select, update
 
-from src.asso.arena.config import ArenaConfig
-from src.asso.arena.errors import (
-    JobAlreadyClaimed,
-    JobInvalidFinalizer,
-    JobLeaseExpired,
-    JobNotFound,
-)
-from src.asso.arena.job_service import JobService
-from src.asso.arena.models import EntrantStatus, JobStatus, TournamentStatus
-from src.asso.arena.schemas import JobFinalizeRequest
-from src.asso.arena.tournament_service import TournamentService
+from asso.arena.auth import Actor
+from asso.arena.config import ArenaConfig
+from asso.arena.database import db_clock, session_scope
+from asso.arena.errors import JobAlreadyFinalized, JobLeaseExpired
+from asso.arena.job_service import JobService
+from asso.arena.models import Job, JobStatus, JobType, Role
+
+pytestmark = pytest.mark.asyncio
+
+ADMIN = Actor(id="admin-1", label="admin", role=Role.ADMIN, edition_id=None)
 
 
-class TestJobService:
-    """Tests for JobService."""
-
-    @pytest.fixture()
-    def test_config(self) -> ArenaConfig:
-        return ArenaConfig(
-            job_lease_seconds=300,
+async def _enqueue(config: ArenaConfig, digest: str = "a" * 64, entity: str = "entity-1") -> str:
+    async with session_scope(config.database_url) as session:
+        service = JobService(session, config)
+        job = await service.enqueue(
+            actor=ADMIN,
+            job_type=JobType.VALIDATION,
+            entity_id=entity,
+            snapshot_digest=digest,
         )
+        return job.id
 
-    @pytest.fixture()
-    def service(self, session: AsyncSession, test_config: ArenaConfig) -> JobService:
-        return JobService(session, test_config)
 
-    @pytest.fixture()
-    async def tournament_with_jobs(
-        self, session: AsyncSession, test_config: ArenaConfig
-    ) -> str:
-        """Create a tournament with entrants and jobs."""
-        from src.asso.arena.models import Entrant, Tournament
+class TestEnqueue:
+    async def test_enqueue_is_idempotent_per_snapshot(self, config: ArenaConfig) -> None:
+        first = await _enqueue(config)
+        second = await _enqueue(config)
+        assert first == second
 
-        service = TournamentService(session, test_config)
+    async def test_unique_constraint_is_in_the_schema(self, config: ArenaConfig) -> None:
+        names = {c.name for c in Job.__table__.constraints if c.name}  # type: ignore[attr-defined]
+        assert "uq_jobs_type_entity_snapshot" in names
 
-        # Create tournament
-        tournament = Tournament(
-            id="tournament-1",
-            name="Test",
-            user_id="test-user",
-            status=TournamentStatus.DRAFT,
-            max_rounds=2,
-            min_rounds=1,
-        )
-        session.add(tournament)
+    async def test_different_snapshot_creates_another_job(self, config: ArenaConfig) -> None:
+        first = await _enqueue(config, digest="b" * 64)
+        second = await _enqueue(config, digest="c" * 64)
+        assert first != second
 
-        # Create entrants
-        for i in range(4):
-            entrant = Entrant(
-                id=f"entrant-{i}",
-                user_id="test-user",
-                package_sha256=f"hash-{i}",
-                package_size_bytes=100,
-                package_filename=f"test{i}.asso",
-                status=EntrantStatus.ACTIVE,
+
+class TestClaim:
+    async def test_claim_assigns_a_lease_and_token(self, config: ArenaConfig) -> None:
+        job_id = await _enqueue(config)
+        async with session_scope(config.database_url) as session:
+            claim = await JobService(session, config).claim_next(worker_id="w1")
+            assert claim is not None
+            assert claim.job_id == job_id
+            assert len(claim.lease_token) == 64
+            assert claim.attempts == 1
+            assert claim.lease_expires_at is not None
+        async with session_scope(config.database_url) as session:
+            job = await session.get(Job, job_id)
+            assert job is not None
+            assert job.status == JobStatus.CLAIMED
+            assert job.worker_id == "w1"
+
+    async def test_second_claim_gets_nothing(self, config: ArenaConfig) -> None:
+        await _enqueue(config)
+        async with session_scope(config.database_url) as session:
+            first = await JobService(session, config).claim_next(worker_id="w1")
+        assert first is not None
+        async with session_scope(config.database_url) as session:
+            second = await JobService(session, config).claim_next(worker_id="w2")
+        assert second is None
+
+    async def test_concurrent_claims_yield_one_winner(self, config: ArenaConfig) -> None:
+        import asyncio
+
+        await _enqueue(config)
+        results: list[str | None] = []
+
+        async def claim(worker: str) -> None:
+            async with session_scope(config.database_url) as session:
+                claim_obj = await JobService(session, config).claim_next(worker_id=worker)
+                results.append(None if claim_obj is None else claim_obj.job_id)
+
+        await asyncio.gather(*(claim(f"w{i}") for i in range(4)))
+        assert len([r for r in results if r]) == 1
+
+
+class TestLease:
+    async def test_expired_lease_cannot_finalize(self, config: ArenaConfig) -> None:
+        job_id = await _enqueue(config)
+        async with session_scope(config.database_url) as session:
+            claim = await JobService(session, config).claim_next(worker_id="w1")
+        assert claim is not None
+        async with session_scope(config.database_url) as session:
+            now = await db_clock(session)
+            await session.execute(
+                update(Job)
+                .where(Job.id == job_id)
+                .values(lease_expires_at=now - timedelta(seconds=1))
             )
-            session.add(entrant)
+        async with session_scope(config.database_url) as session:
+            with pytest.raises(JobLeaseExpired):
+                await JobService(session, config).finalize(
+                    job_id=job_id,
+                    lease_token=claim.lease_token,
+                    status=JobStatus.COMPLETED,
+                )
 
-        await session.flush()
-        return "tournament-1"
+    async def test_wrong_token_cannot_finalize(self, config: ArenaConfig) -> None:
+        job_id = await _enqueue(config)
+        async with session_scope(config.database_url) as session:
+            await JobService(session, config).claim_next(worker_id="w1")
+        async with session_scope(config.database_url) as session:
+            with pytest.raises(JobLeaseExpired):
+                await JobService(session, config).finalize(
+                    job_id=job_id,
+                    lease_token="0" * 64,
+                    status=JobStatus.COMPLETED,
+                )
 
-    @pytest.mark.asyncio
-    async def test_get_pending_job_empty(self, service: JobService) -> None:
-        """No pending jobs returns None."""
-        job = await service.get_pending_job()
-        assert job is None
-
-    @pytest.mark.asyncio
-    async def test_get_pending_job_returns_oldest(self, session: AsyncSession, test_config: ArenaConfig) -> None:
-        """get_pending_job returns the oldest pending job."""
-        service = JobService(session, test_config)
-
-        # Create jobs via tournament
-        from src.asso.arena.models import Entrant, Job, Tournament, TournamentEntrant
-        from src.asso.arena.tournament_service import TournamentService
-
-        tournament = Tournament(
-            id="tournament-1",
-            name="Test",
-            user_id="test-user",
-            status=TournamentStatus.DRAFT,
-            max_rounds=2,
-            min_rounds=1,
-        )
-        session.add(tournament)
-
-        for i in range(4):
-            entrant = Entrant(
-                id=f"entrant-{i}",
-                user_id="test-user",
-                package_sha256=f"hash-{i}",
-                package_size_bytes=100,
-                package_filename=f"test{i}.asso",
-                status=EntrantStatus.ACTIVE,
+    async def test_stale_completion_is_rejected(self, config: ArenaConfig) -> None:
+        """A superseded attempt (new token) can never overwrite the new one."""
+        job_id = await _enqueue(config)
+        async with session_scope(config.database_url) as session:
+            old = await JobService(session, config).claim_next(worker_id="w1")
+        assert old is not None
+        # Lease expires and the job is requeued, then claimed by another worker.
+        async with session_scope(config.database_url) as session:
+            now = await db_clock(session)
+            await session.execute(
+                update(Job)
+                .where(Job.id == job_id)
+                .values(lease_expires_at=now - timedelta(seconds=1))
             )
-            session.add(entrant)
-
-        # Add entrants to tournament
-        for i in range(4):
-            te = TournamentEntrant(
-                tournament_id="tournament-1",
-                entrant_id=f"entrant-{i}",
+        async with session_scope(config.database_url) as session:
+            expired = await JobService(session, config).expire_stale()
+            assert [job.id for job in expired] == [job_id]
+        async with session_scope(config.database_url) as session:
+            new = await JobService(session, config).claim_next(worker_id="w2")
+        assert new is not None and new.lease_token != old.lease_token
+        async with session_scope(config.database_url) as session:
+            with pytest.raises(JobLeaseExpired):
+                await JobService(session, config).finalize(
+                    job_id=job_id,
+                    lease_token=old.lease_token,
+                    status=JobStatus.COMPLETED,
+                )
+        async with session_scope(config.database_url) as session:
+            await JobService(session, config).finalize(
+                job_id=job_id, lease_token=new.lease_token, status=JobStatus.COMPLETED
             )
-            session.add(te)
+        async with session_scope(config.database_url) as session:
+            job = await session.get(Job, job_id)
+            assert job is not None and job.status == JobStatus.COMPLETED
 
-        await session.flush()
+    async def test_double_finalize_is_rejected(self, config: ArenaConfig) -> None:
+        job_id = await _enqueue(config)
+        async with session_scope(config.database_url) as session:
+            claim = await JobService(session, config).claim_next(worker_id="w1")
+            assert claim is not None
+            await JobService(session, config).finalize(
+                job_id=job_id, lease_token=claim.lease_token, status=JobStatus.COMPLETED
+            )
+        async with session_scope(config.database_url) as session:
+            with pytest.raises(JobAlreadyFinalized):
+                await JobService(session, config).finalize(
+                    job_id=job_id, lease_token=claim.lease_token, status=JobStatus.COMPLETED
+                )
 
-        # Generate jobs
-        ts = TournamentService(session, test_config)
-        await ts._generate_jobs("tournament-1")
-        await session.commit()
+    async def test_heartbeat_extends_only_a_live_lease(self, config: ArenaConfig) -> None:
+        job_id = await _enqueue(config)
+        async with session_scope(config.database_url) as session:
+            claim = await JobService(session, config).claim_next(worker_id="w1")
+            assert claim is not None
+            assert await JobService(session, config).heartbeat(job_id, claim.lease_token)
+            assert not await JobService(session, config).heartbeat(job_id, "0" * 64)
 
-        # Get pending job
-        pending = await service.get_pending_job()
-        assert pending is not None
-        assert pending.status == JobStatus.PENDING
+    async def test_requeue_is_finite(self, config: ArenaConfig) -> None:
+        """After max_requeue_attempts the job stops being retried."""
+        job_id = await _enqueue(config)
+        for _ in range(config.max_requeue_attempts + 3):
+            async with session_scope(config.database_url) as session:
+                await JobService(session, config).claim_next(worker_id="w1")
+            async with session_scope(config.database_url) as session:
+                now = await db_clock(session)
+                await session.execute(
+                    update(Job)
+                    .where(Job.id == job_id)
+                    .values(lease_expires_at=now - timedelta(seconds=1))
+                )
+            async with session_scope(config.database_url) as session:
+                await JobService(session, config).expire_stale()
+        async with session_scope(config.database_url) as session:
+            job = await session.get(Job, job_id)
+            assert job is not None
+            assert job.status == JobStatus.INTERRUPTED
+            assert job.attempts == config.max_requeue_attempts + 1
 
-    @pytest.mark.asyncio
-    async def test_claim_job(self, session: AsyncSession, test_config: ArenaConfig) -> None:
-        """Job can be claimed by a worker."""
-        service = JobService(session, test_config)
+    async def test_rollback_keeps_the_job_claimed(self, config: ArenaConfig) -> None:
+        """A rolled-back finalize leaves the claim (and its lease) intact."""
+        job_id = await _enqueue(config)
+        async with session_scope(config.database_url) as session:
+            claim = await JobService(session, config).claim_next(worker_id="w1")
+            assert claim is not None
+        with pytest.raises(RuntimeError):
+            async with session_scope(config.database_url) as session:
+                service = JobService(session, config)
+                await service.finalize(
+                    job_id=job_id,
+                    lease_token=claim.lease_token,
+                    status=JobStatus.COMPLETED,
+                )
+                raise RuntimeError("crash before commit")
+        async with session_scope(config.database_url) as session:
+            job = await session.get(Job, job_id)
+            assert job is not None
+            assert job.status == JobStatus.CLAIMED
+            assert job.completed_at is None
+            assert job.lease_token == claim.lease_token
 
-        # Create a job
-        from src.asso.arena.models import Job
-        job = Job(
-            id="job-1",
-            tournament_id="tournament-1",
-            entrant_id="entrant-1",
-            opponent_entrant_id="entrant-2",
-            status=JobStatus.PENDING,
-            round_number=1,
-            seed=42,
-            finalizer_token="token-1",
+    async def test_no_lease_token_is_exposed_by_the_api(
+        self, client: AsyncClient, principals: dict[str, str]
+    ) -> None:
+        response = await client.get(
+            "/api/v1/jobs", headers={"Authorization": f"Bearer {principals['admin']}"}
         )
-        session.add(job)
-        await session.flush()
+        assert response.status_code == 200
+        assert "lease_token" not in response.text
+        assert "finalizer_token" not in response.text
 
-        # Claim the job
-        claim = await service.claim_job("job-1", "worker-1")
 
-        assert claim.id == "job-1"
-        assert claim.worker_id == "worker-1"
-        assert claim.finalizer_token == "token-1"
-        assert claim.claimed_at is not None
-
-    @pytest.mark.asyncio
-    async def test_claim_job_already_claimed(self, session: AsyncSession, test_config: ArenaConfig) -> None:
-        """Claiming an already-claimed job raises JobAlreadyClaimed."""
-        service = JobService(session, test_config)
-
-        from src.asso.arena.models import Job
-        job = Job(
-            id="job-2",
-            tournament_id="tournament-1",
-            entrant_id="entrant-1",
-            status=JobStatus.CLAIMED,
-            finalizer_token="token-2",
-        )
-        session.add(job)
-        await session.flush()
-
-        with pytest.raises(JobAlreadyClaimed):
-            await service.claim_job("job-2", "worker-2")
-
-    @pytest.mark.asyncio
-    async def test_claim_job_not_found(self, service: JobService) -> None:
-        """Claiming a non-existent job raises JobNotFound."""
-        with pytest.raises(JobNotFound):
-            await service.claim_job("non-existent-job", "worker-1")
-
-    @pytest.mark.asyncio
-    async def test_finalize_job(self, session: AsyncSession, test_config: ArenaConfig) -> None:
-        """Job can be finalized with results."""
-        service = JobService(session, test_config)
-
-        from src.asso.arena.models import Job
-
-        # Create and claim a job
-        job = Job(
-            id="job-3",
-            tournament_id="tournament-1",
-            entrant_id="entrant-1",
-            opponent_entrant_id="entrant-2",
-            status=JobStatus.CLAIMED,
-            finalizer_token="token-3",
-        )
-        session.add(job)
-        await session.flush()
-
-        finalize_request = JobFinalizeRequest(
-            score_entrant=0.7,
-            score_opponent=0.3,
-            decision_time_ms=150.0,
-            memory_used_mib=128,
-        )
-
-        finalized = await service.finalize_job("job-3", finalize_request, "token-3")
-
-        assert finalized.status == JobStatus.COMPLETED
-        assert finalized.score_entrant == 0.7
-        assert finalized.score_opponent == 0.3
-        assert finalized.decision_time_ms == 150.0
-        assert finalized.memory_used_mib == 128
-
-    @pytest.mark.asyncio
-    async def test_finalize_job_failed(self, session: AsyncSession, test_config: ArenaConfig) -> None:
-        """Job finalized with error is marked as FAILED."""
-        service = JobService(session, test_config)
-
-        from src.asso.arena.models import Job
-
-        job = Job(
-            id="job-4",
-            tournament_id="tournament-1",
-            entrant_id="entrant-1",
-            status=JobStatus.CLAIMED,
-            finalizer_token="token-4",
-        )
-        session.add(job)
-        await session.flush()
-
-        finalize_request = JobFinalizeRequest(
-            score_entrant=0.0,
-            score_opponent=0.0,
-            error_message="Inference failed",
-        )
-
-        finalized = await service.finalize_job("job-4", finalize_request, "token-4")
-
-        assert finalized.status == JobStatus.FAILED
-        assert finalized.error_message == "Inference failed"
-
-    @pytest.mark.asyncio
-    async def test_finalize_job_wrong_token(self, session: AsyncSession, test_config: ArenaConfig) -> None:
-        """Finalizing with wrong token raises JobInvalidFinalizer."""
-        service = JobService(session, test_config)
-
-        from src.asso.arena.models import Job
-
-        job = Job(
-            id="job-5",
-            tournament_id="tournament-1",
-            entrant_id="entrant-1",
-            status=JobStatus.CLAIMED,
-            finalizer_token="token-5",
-        )
-        session.add(job)
-        await session.flush()
-
-        finalize_request = JobFinalizeRequest(
-            score_entrant=0.5,
-            score_opponent=0.5,
-        )
-
-        with pytest.raises(JobInvalidFinalizer):
-            await service.finalize_job("job-5", finalize_request, "wrong-token")
-
-    @pytest.mark.asyncio
-    async def test_finalize_job_not_found(self, service: JobService) -> None:
-        """Finalizing a non-existent job raises JobNotFound."""
-        finalize_request = JobFinalizeRequest(
-            score_entrant=0.5,
-            score_opponent=0.5,
-        )
-        with pytest.raises(JobNotFound):
-            await service.finalize_job("non-existent-job", finalize_request, "token")
-
-    @pytest.mark.asyncio
-    async def test_finalize_job_lease_expired(self, session: AsyncSession, test_config: ArenaConfig) -> None:
-        """Finalizing an expired job raises JobLeaseExpired."""
-        service = JobService(session, test_config)
-
-        from src.asso.arena.models import Job
-
-        job = Job(
-            id="job-6",
-            tournament_id="tournament-1",
-            entrant_id="entrant-1",
-            status=JobStatus.CLAIMED,
-            finalizer_token="token-6",
-            lease_expires_at=datetime.now(timezone.utc) - timedelta(seconds=10),
-        )
-        session.add(job)
-        await session.flush()
-
-        finalize_request = JobFinalizeRequest(
-            score_entrant=0.5,
-            score_opponent=0.5,
-        )
-
-        with pytest.raises(JobLeaseExpired):
-            await service.finalize_job("job-6", finalize_request, "token-6")
-
-    @pytest.mark.asyncio
-    async def test_expire_stale_jobs(self, session: AsyncSession, test_config: ArenaConfig) -> None:
-        """Stale jobs are expired and returned."""
-        service = JobService(session, test_config)
-
-        from src.asso.arena.models import Job
-
-        # Create a stale job
-        job1 = Job(
-            id="job-stale-1",
-            tournament_id="tournament-1",
-            entrant_id="entrant-1",
-            status=JobStatus.CLAIMED,
-            finalizer_token="token-stale-1",
-            lease_expires_at=datetime.now(timezone.utc) - timedelta(seconds=10),
-        )
-        session.add(job1)
-
-        # Create a fresh job
-        job2 = Job(
-            id="job-fresh-1",
-            tournament_id="tournament-1",
-            entrant_id="entrant-2",
-            status=JobStatus.CLAIMED,
-            finalizer_token="token-fresh-1",
-            lease_expires_at=datetime.now(timezone.utc) + timedelta(seconds=300),
-        )
-        session.add(job2)
-
-        await session.flush()
-
-        expired = await service.expire_stale_jobs()
-        assert "job-stale-1" in expired
-        assert "job-fresh-1" not in expired
-
-        # Verify the stale job is now TIMEOUT
-        from sqlalchemy import select
-        result = await session.execute(select(Job).where(Job.id == "job-stale-1"))
-        stale_job = result.scalar_one()
-        assert stale_job.status == JobStatus.TIMEOUT
-
-    @pytest.mark.asyncio
-    async def test_list_jobs(self, session: AsyncSession, test_config: ArenaConfig) -> None:
-        """List jobs works."""
-        service = JobService(session, test_config)
-
-        jobs = await service.list_jobs()
-        assert isinstance(jobs, list)
-
-    @pytest.mark.asyncio
-    async def test_list_jobs_with_filter(self, session: AsyncSession, test_config: ArenaConfig) -> None:
-        """List jobs respects status filter."""
-        service = JobService(session, test_config)
-
-        jobs = await service.list_jobs(status=JobStatus.PENDING)
-        assert isinstance(jobs, list)
-
-    @pytest.mark.asyncio
-    async def test_get_pending_count(self, service: JobService) -> None:
-        """Pending job count works."""
-        count = await service.get_pending_count()
-        assert count == 0
-
-    @pytest.mark.asyncio
-    async def test_get_pending_count_with_tournament(self, service: JobService) -> None:
-        """Pending job count with tournament filter works."""
-        count = await service.get_pending_count(tournament_id="tournament-1")
-        assert count == 0
+class TestQueueOrdering:
+    async def test_oldest_pending_first(self, config: ArenaConfig) -> None:
+        first = await _enqueue(config, digest="1" * 64, entity="e1")
+        second = await _enqueue(config, digest="2" * 64, entity="e2")
+        async with session_scope(config.database_url) as session:
+            claim = await JobService(session, config).claim_next(worker_id="w1")
+            assert claim is not None
+            assert claim.job_id == first
+        async with session_scope(config.database_url) as session:
+            claim = await JobService(session, config).claim_next(worker_id="w1")
+            assert claim is not None
+            assert claim.job_id == second
+        async with session_scope(config.database_url) as session:
+            jobs = (await session.execute(select(Job))).scalars().all()
+        assert len(jobs) == 2

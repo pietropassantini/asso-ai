@@ -25,8 +25,38 @@ runtime = [
     "packaging==26.4",
     "typing_extensions==4.16.0",
 ]
+# P11 arena (ADR-0013): FastAPI + PostgreSQL + queue runner; exact pins with
+# the transitive closure included, verified on the CI Python versions.
+# asyncpg is the async driver; psycopg2-binary serves the sync Alembic engine.
+arena = [
+    "fastapi==0.165.0",
+    "starlette==1.10.0",
+    "pydantic==2.14.4",
+    "pydantic-core==2.50.5",
+    "annotated-doc==0.0.7",
+    "typing-inspection==0.4.5",
+    "anyio==4.16.0",
+    "typing_extensions==4.16.0",
+    "idna==3.20",
+    "uvicorn==0.55.0",
+    "click==8.5.1",
+    "h11==0.16.0",
+    "SQLAlchemy==2.1.9",
+    "greenlet==3.5.6",
+    "alembic==1.20.1",
+    "Mako==1.4.3",
+    "MarkupSafe==3.0.4",
+    "asyncpg==0.32.0",
+    "psycopg2-binary==2.9.13",
+    "aiosqlite==0.22.1",
+    "python-multipart==0.0.34",
+    "certifi==2026.11.20",
+    "httpcore==1.0.9",
+    "httpx==0.29.0",
+]
 dev = [
     "pytest==9.0.2",
+    "pytest-asyncio==1.5.0",
     "ruff==0.15.15",
     "mypy==2.4.1",
     "numpy==2.5.5",
@@ -37,6 +67,29 @@ dev = [
     "flatbuffers==25.12.19",
     "packaging==26.4",
     "typing_extensions==4.16.0",
+    "fastapi==0.165.0",
+    "starlette==1.10.0",
+    "pydantic==2.14.4",
+    "pydantic-core==2.50.5",
+    "annotated-doc==0.0.7",
+    "typing-inspection==0.4.5",
+    "anyio==4.16.0",
+    "idna==3.20",
+    "uvicorn==0.55.0",
+    "click==8.5.1",
+    "h11==0.16.0",
+    "SQLAlchemy==2.1.9",
+    "greenlet==3.5.6",
+    "alembic==1.20.1",
+    "Mako==1.4.3",
+    "MarkupSafe==3.0.4",
+    "asyncpg==0.32.0",
+    "psycopg2-binary==2.9.13",
+    "aiosqlite==0.22.1",
+    "python-multipart==0.0.34",
+    "certifi==2026.11.20",
+    "httpcore==1.0.9",
+    "httpx==0.29.0",
 ]
 # P07 lab (ADR-0009): PyTorch trainer, CPU-only. The `torch==2.15.0+cpu`
 # wheel lives on the official PyTorch CPU index, so installing this extra
@@ -78,7 +131,12 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q -m 'not arena_demo and not arena_postgres'"
+asyncio_mode = "auto"
+markers = [
+    "arena_postgres: requires a PostgreSQL database (ARENA_TEST_POSTGRES_URL)",
+    "arena_demo: CP11 demo end-to-end with real plays (Linux, slow)",
+]
 
 [tool.ruff]
 target-version = "py312"

@@ -1,54 +1,74 @@
-"""FastAPI routes for the Arena backend (Increment 4: API & CP11 Closure).
+"""FastAPI routes for the arena backend (P11 step §4 contract).
 
-Endpoints:
-- Entrant management: upload, list, get, status
-- Tournament management: create, list, get, start, cancel
-- Job management: claim, finalize, list
-- Health and status
+Every route requires a provisioned bearer credential (fail closed, ADR-0013)
+with role and edition checks in the service layer. Worker claim and
+finalization are internal to the runner: no public job-mutation endpoints,
+and responses never expose lease tokens, package bytes, seeds or raw logs.
+
+Uploads are limited **before multipart parsing** (Content-Length check plus
+parser part caps) and the archive bytes are counted in streaming while
+hashing, so no-Content-Length requests cannot exceed the canonical limits.
 """
 
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
-from io import BytesIO
-from typing import Annotated
+from collections.abc import AsyncIterator
+from typing import Annotated, Any
 
-from fastapi import (
-    APIRouter,
-    Depends,
-    File,
-    HTTPException,
-    Query,
-    Request,
-    UploadFile,
-    status,
-)
+from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.datastructures import UploadFile
+from starlette.formparsers import MultiPartException
 
-from fastapi import Request
-
-from .auth import AuthManager, security
+from .audit import AuditService
+from .auth import Actor, AuthService
 from .config import ArenaConfig
-from .database import get_session_factory
 from .entrant_service import EntrantService
-from .errors import ArenaError, status_for_error
+from .errors import (
+    ArchiveTooLarge,
+    ArenaError,
+    AuthenticationRequired,
+    BodyTooLarge,
+    EditionNotFound,
+    EntrantNotFound,
+    ResultsUnavailable,
+    TournamentNotFound,
+    ValidationFailed,
+    arena_error_body,
+    status_for_error,
+)
 from .job_service import JobService
-from .models import EntrantStatus, JobStatus, TournamentStatus
+from .models import (
+    Edition,
+    EntrantStatus,
+    ExecutionClass,
+    JobStatus,
+    JobType,
+    Role,
+    TournamentMode,
+    TournamentStatus,
+)
+from .quota import RateLimiter
 from .schemas import (
-    EntrantCreate,
+    AuditEventResponse,
+    AuditPage,
     EntrantResponse,
-    ErrorResponse,
-    JobClaimResponse,
-    JobFinalizeRequest,
+    EntrantsPage,
+    HealthResponse,
     JobResponse,
-    PaginatedResponse,
+    JobsPage,
+    LeaderboardEntryOut,
+    LeaderboardResponse,
+    ResultsResponse,
+    RosterEntryOut,
     TournamentCreate,
-    TournamentDetailResponse,
+    TournamentEnroll,
     TournamentResponse,
-    TournamentEntrantAdd,
-    TournamentEntrantResponse,
+    TournamentsPage,
+    TournamentStartResponse,
 )
 from .tournament_service import TournamentService
 
@@ -57,543 +77,601 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1", tags=["arena"])
 
 
-def _get_config(request: Request) -> ArenaConfig:
-    """Get ArenaConfig from FastAPI app state."""
-    return request.app.state.config
+# --- Dependencies -----------------------------------------------------------
 
 
-def _get_auth(config: ArenaConfig) -> AuthManager:
-    """Create an AuthManager from config."""
-    return AuthManager(config)
+def get_config(request: Request) -> ArenaConfig:
+    config: ArenaConfig = request.app.state.config
+    return config
 
 
-def _get_user_id(
-    credentials = Depends(security),
-    config: ArenaConfig = Depends(_get_config),
-) -> str:
-    """Extract user_id from bearer token."""
-    manager = AuthManager(config)
-    # For sync FastAPI, we need to handle async auth differently
-    import asyncio
-    loop = asyncio.new_event_loop()
+async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
+    """Transaction-scoped session: commit on success, rollback on error."""
+    factory = request.app.state.session_factory
+    async with factory() as session:
+        try:
+            yield session
+            await session.commit()
+        except ArenaError:
+            await session.rollback()
+            raise
+        except Exception:
+            await session.rollback()
+            raise
+
+
+async def get_actor(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    config: Annotated[ArenaConfig, Depends(get_config)],
+) -> Actor:
+    """Authenticate the bearer credential (fail closed) and rate-limit."""
+    auth = AuthService(session)
+    header = request.headers.get("authorization", "")
+    if not header.lower().startswith("bearer "):
+        logger.info("auth refusal: missing bearer header (%s %s)", request.method, request.url.path)
+        raise AuthenticationRequired()
+    token = header[7:].strip()
+    actor = await auth.authenticate(token)
+    limiter: RateLimiter | None = getattr(request.app.state, "rate_limiter", None)
+    if limiter is not None:
+        await limiter.check(actor.id)
+    return actor
+
+
+def require(*roles: Role) -> Any:
+    """Role gate applied before the endpoint body runs."""
+
+    async def _dependency(actor: Annotated[Actor, Depends(get_actor)]) -> Actor:
+        AuthService.require_role(actor, *roles)
+        return actor
+
+    return Depends(_dependency)
+
+
+AdminActor = Annotated[Actor, require(Role.ADMIN)]
+CoachActor = Annotated[Actor, require(Role.ADMIN, Role.COACH)]
+AnyActor = Annotated[Actor, require(Role.ADMIN, Role.COACH, Role.STUDENT)]
+SessionDep = Annotated[AsyncSession, Depends(get_session)]
+ConfigDep = Annotated[ArenaConfig, Depends(get_config)]
+
+
+def _correlation_id(request: Request) -> str | None:
+    return request.headers.get("x-request-id") or getattr(request.state, "correlation_id", None)
+
+
+def _visible_tournament_or_404(actor: Actor, tournament: object) -> None:
+    """Edition separation reads as 404: another edition's resource is absent."""
+    from .errors import AuthorizationDenied
+
     try:
-        return loop.run_until_complete(
-            manager.authenticate(credentials)
-        )
-    finally:
-        loop.close()
+        AuthService.check_edition_access(actor, getattr(tournament, "edition_id", None))
+    except AuthorizationDenied as exc:
+        raise TournamentNotFound(getattr(tournament, "id", "?")) from exc
 
 
-def _get_session(session: AsyncSession = Depends(get_session_factory)) -> AsyncSession:
-    """Get a database session."""
-    return session
+def _visible_entrant_or_404(actor: Actor, entrant: object) -> None:
+    from .errors import AuthorizationDenied
+
+    try:
+        AuthService.check_edition_access(actor, getattr(entrant, "edition_id", None))
+    except AuthorizationDenied as exc:
+        raise EntrantNotFound(getattr(entrant, "id", "?")) from exc
 
 
-# --- Helper functions ---
-
-
-def _error_response(error: ArenaError) -> JSONResponse:
-    """Create an error response."""
-    return JSONResponse(
-        status_code=status_for_error(error),
-        content={"error": {"code": error.code, "message": error.message}},
-    )
-
-
-def _paginated(items: list, total: int, page: int, page_size: int) -> dict:
-    """Create a paginated response."""
-    total_pages = max(1, (total + page_size - 1) // page_size)
-    return {
-        "items": items,
-        "total": total,
-        "page": page,
-        "page_size": page_size,
-        "total_pages": total_pages,
-    }
-
-
-# --- Entrant endpoints ---
+# --- Entrant endpoints ------------------------------------------------------
 
 
 @router.post(
     "/entrants",
     response_model=EntrantResponse,
-    status_code=status.HTTP_201_CREATED,
-    responses={
-        400: {"model": ErrorResponse},
-        401: {"model": ErrorResponse},
-        409: {"model": ErrorResponse},
-        413: {"model": ErrorResponse},
-        429: {"model": ErrorResponse},
-    },
-    summary="Upload a new entrant (model package)",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Upload one .asso package (admin/coach)",
 )
 async def upload_entrant(
-    file: UploadFile = File(..., description="The .asso package file"),
-    session: AsyncSession = Depends(_get_session),
-    config: ArenaConfig = Depends(_get_config),
-    user_id: str = Depends(_get_user_id),
-    request: Request = Depends(),
+    request: Request,
+    actor: CoachActor,
+    session: SessionDep,
+    config: ConfigDep,
 ) -> EntrantResponse:
-    """Upload a new entrant model package.
-
-    The package is validated asynchronously. Check the entrant status
-    via GET /entrants/{id} to see when validation completes.
-    """
-    if not file.filename:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No filename provided",
-        )
-
-    if not file.filename.endswith(".asso"):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="File must be a .asso package",
-        )
-
-    # Read file content
-    content = await file.read()
-
-    if len(content) > config.max_archive_bytes:
-        raise HTTPException(
-            status_code=status.HTTP_413_PAYLOAD_TOO_LARGE,
-            detail=f"File too large: {len(content)} bytes (max {config.max_archive_bytes})",
-        )
-
+    """Ingest one archive: bytes, record, validation job and audit atomically."""
+    # Body limit before parsing: Content-Length first, then parser caps.
+    content_length = request.headers.get("content-length")
+    if content_length is not None and int(content_length) > config.max_body_bytes:
+        raise BodyTooLarge(int(content_length), config.max_body_bytes)
+    content_type = request.headers.get("content-type", "")
+    if not content_type.lower().startswith("multipart/form-data"):
+        raise ValidationFailed("Content-Type must be multipart/form-data")
     try:
-        service = EntrantService(session, config)
-        entrant = await service.create_entrant(user_id, file.filename, content)
-        return _entrant_to_response(entrant)
-    except ArenaError as e:
-        raise _http_exception_from_arena_error(e)
+        form = await request.form(max_files=1, max_fields=8, max_part_size=config.max_archive_bytes)
+    except MultiPartException as exc:
+        raise ArchiveTooLarge(config.max_archive_bytes, config.max_archive_bytes) from exc
+    if "file" not in form:
+        raise ValidationFailed("multipart field 'file' is required")
+    upload = form["file"]
+    if not isinstance(upload, UploadFile):
+        raise ValidationFailed("multipart field 'file' must be a file")
+    label = str(form.get("label") or upload.filename or "").strip()
+    edition_id = str(form.get("edition_id") or "").strip()
+    if not edition_id:
+        raise ValidationFailed("multipart field 'edition_id' is required")
 
+    edition = await session.get(Edition, edition_id)
+    if edition is None:
+        raise EditionNotFound(edition_id)
+    AuthService.check_edition_access(actor, edition_id)
 
-@router.get(
-    "/entrants/{entrant_id}",
-    response_model=EntrantResponse,
-    responses={404: {"model": ErrorResponse}},
-    summary="Get an entrant by ID",
-)
-async def get_entrant(
-    entrant_id: str,
-    session: AsyncSession = Depends(_get_session),
-    config: ArenaConfig = Depends(_get_config),
-    request: Request = Depends(),
-) -> EntrantResponse:
-    """Get entrant details by ID."""
+    # Stream the archive bytes: counted and hashed without Content-Length.
+    async def part_stream() -> AsyncIterator[bytes]:
+        while True:
+            chunk = await upload.read(64 * 1024)
+            if not chunk:
+                break
+            yield chunk
+
     service = EntrantService(session, config)
-    try:
-        entrant = await service.get_entrant(entrant_id)
-        return _entrant_to_response(entrant)
-    except ArenaError as e:
-        raise _http_exception_from_arena_error(e)
+    entrant, _created = await service.ingest(
+        actor=actor,
+        edition_id=edition_id,
+        label=label,
+        stream=part_stream(),
+        correlation_id=_correlation_id(request),
+    )
+    await upload.close()
+    return _entrant_response(entrant)
 
 
-@router.get(
-    "/entrants",
-    response_model=dict,
-    summary="List entrants",
-)
+@router.get("/entrants", response_model=EntrantsPage, summary="List entrants")
 async def list_entrants(
-    session: AsyncSession = Depends(_get_session),
-    config: ArenaConfig = Depends(_get_config),
-    user_id: str = Depends(_get_user_id),
-    status_filter: str | None = Query(None, alias="status"),
-    limit: int = Query(50, ge=1, le=200),
-    offset: int = Query(0, ge=0),
-    request: Request = Depends(),
-) -> dict:
-    """List entrants with optional filters."""
+    actor: CoachActor,
+    session: SessionDep,
+    config: ConfigDep,
+    edition_id: Annotated[str, Query()],
+    status_filter: Annotated[EntrantStatus | None, Query(alias="status")] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> EntrantsPage:
+    edition = await session.get(Edition, edition_id)
+    if edition is None:
+        raise EditionNotFound(edition_id)
+    AuthService.check_edition_access(actor, edition_id)
     service = EntrantService(session, config)
-
-    status_enum = None
-    if status_filter:
-        try:
-            status_enum = EntrantStatus(status_filter)
-        except ValueError:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Invalid status: {status_filter}",
-            )
-
     entrants = await service.list_entrants(
-        user_id=user_id,
-        status=status_enum,
+        edition_id=edition_id,
+        status=status_filter,
+        limit=limit,
+        offset=offset,
+    )
+    return EntrantsPage(
+        items=[_entrant_response(e) for e in entrants],
+        total=len(entrants),
         limit=limit,
         offset=offset,
     )
 
-    total = len(entrants)
-    items = [_entrant_to_response(e) for e in entrants]
 
-    return _paginated(items, total, offset, limit)
+@router.get("/entrants/{entrant_id}", response_model=EntrantResponse, summary="Get an entrant")
+async def get_entrant(
+    entrant_id: str,
+    actor: CoachActor,
+    session: SessionDep,
+    config: ConfigDep,
+) -> EntrantResponse:
+    service = EntrantService(session, config)
+    entrant = await service.get_entrant(entrant_id)  # 404 when missing
+    _visible_entrant_or_404(actor, entrant)
+    return _entrant_response(entrant)
 
 
-# --- Tournament endpoints ---
+@router.delete(
+    "/entrants/{entrant_id}",
+    response_model=EntrantResponse,
+    summary="Logically archive an entrant (admin)",
+)
+async def archive_entrant(
+    entrant_id: str,
+    actor: AdminActor,
+    session: SessionDep,
+    config: ConfigDep,
+) -> EntrantResponse:
+    service = EntrantService(session, config)
+    entrant = await service.archive(actor=actor, entrant_id=entrant_id)
+    return _entrant_response(entrant)
+
+
+# --- Tournament endpoints ----------------------------------------------------
 
 
 @router.post(
     "/tournaments",
     response_model=TournamentResponse,
     status_code=status.HTTP_201_CREATED,
-    responses={
-        400: {"model": ErrorResponse},
-        401: {"model": ErrorResponse},
-        409: {"model": ErrorResponse},
-    },
-    summary="Create a new tournament",
+    summary="Create a tournament (admin)",
 )
 async def create_tournament(
     body: TournamentCreate,
-    session: AsyncSession = Depends(_get_session),
-    config: ArenaConfig = Depends(_get_config),
-    user_id: str = Depends(_get_user_id),
-    request: Request = Depends(),
+    actor: AdminActor,
+    session: SessionDep,
+    config: ConfigDep,
 ) -> TournamentResponse:
-    """Create a new tournament in DRAFT status."""
-    try:
-        service = TournamentService(session, config)
-        tournament = await service.create_tournament(
-            name=body.name,
-            user_id=user_id,
-            description=body.description,
-            max_rounds=body.max_rounds,
-            min_rounds=body.min_rounds,
-            max_candidates_per_round=body.max_candidates_per_round,
-            use_holdout=body.use_holdout,
-            strict_isolation=body.strict_isolation,
-        )
-        return _tournament_to_response(tournament)
-    except ArenaError as e:
-        raise _http_exception_from_arena_error(e)
-
-
-@router.get(
-    "/tournaments/{tournament_id}",
-    response_model=TournamentDetailResponse,
-    responses={404: {"model": ErrorResponse}},
-    summary="Get tournament details",
-)
-async def get_tournament(
-    tournament_id: str,
-    session: AsyncSession = Depends(_get_session),
-    config: ArenaConfig = Depends(_get_config),
-    request: Request = Depends(),
-) -> TournamentDetailResponse:
-    """Get tournament details including entrants."""
+    edition = await session.get(Edition, body.edition_id)
+    if edition is None:
+        raise EditionNotFound(body.edition_id)
     service = TournamentService(session, config)
-    try:
-        tournament = await service.get_tournament(tournament_id)
-        entrants = await service.get_tournament_entrants(tournament_id)
-
-        entrant_responses = []
-        for te in entrants:
-            entrant_responses.append(
-                TournamentEntrantResponse(
-                    entrant_id=te.entrant_id,
-                    wins=te.wins,
-                    losses=te.losses,
-                    draws=te.draws,
-                    total_score=te.total_score,
-                    rank=te.rank,
-                )
-            )
-
-        return TournamentDetailResponse(
-            **{k: getattr(tournament, k) for k in TournamentResponse.model_fields},
-            entrants=entrant_responses,
-        )
-    except ArenaError as e:
-        raise _http_exception_from_arena_error(e)
-
-
-@router.post(
-    "/tournaments/{tournament_id}/start",
-    response_model=TournamentResponse,
-    responses={
-        404: {"model": ErrorResponse},
-        409: {"model": ErrorResponse},
-    },
-    summary="Start a tournament",
-)
-async def start_tournament(
-    tournament_id: str,
-    session: AsyncSession = Depends(_get_session),
-    config: ArenaConfig = Depends(_get_config),
-    request: Request = Depends(),
-) -> TournamentResponse:
-    """Start a tournament (transitions from DRAFT to RUNNING)."""
-    service = TournamentService(session, config)
-    try:
-        tournament = await service.start_tournament(tournament_id)
-        return _tournament_to_response(tournament)
-    except ArenaError as e:
-        raise _http_exception_from_arena_error(e)
-
-
-@router.post(
-    "/tournaments/{tournament_id}/cancel",
-    response_model=TournamentResponse,
-    responses={
-        404: {"model": ErrorResponse},
-        409: {"model": ErrorResponse},
-    },
-    summary="Cancel a tournament",
-)
-async def cancel_tournament(
-    tournament_id: str,
-    session: AsyncSession = Depends(_get_session),
-    config: ArenaConfig = Depends(_get_config),
-    request: Request = Depends(),
-) -> TournamentResponse:
-    """Cancel a tournament."""
-    service = TournamentService(session, config)
-    try:
-        tournament = await service.cancel_tournament(tournament_id)
-        return _tournament_to_response(tournament)
-    except ArenaError as e:
-        raise _http_exception_from_arena_error(e)
+    tournament = await service.create(
+        actor=actor,
+        edition_id=body.edition_id,
+        name=body.name,
+        mode=TournamentMode(body.mode),
+        distributions=body.distributions,
+        execution_class=ExecutionClass(body.execution_class),
+        description=body.description,
+        sizing_reference=body.sizing_reference,
+    )
+    return _tournament_response(tournament)
 
 
 @router.post(
     "/tournaments/{tournament_id}/entrants",
-    response_model=TournamentEntrantResponse,
-    responses={
-        400: {"model": ErrorResponse},
-        404: {"model": ErrorResponse},
-        409: {"model": ErrorResponse},
-    },
-    summary="Add an entrant to a tournament",
+    response_model=TournamentResponse,
+    summary="Enroll an entrant (admin/coach of the edition)",
 )
-async def add_tournament_entrant(
+async def enroll_entrant(
     tournament_id: str,
-    body: TournamentEntrantAdd,
-    session: AsyncSession = Depends(_get_session),
-    config: ArenaConfig = Depends(_get_config),
-    request: Request = Depends(),
-) -> TournamentEntrantResponse:
-    """Add an entrant to a tournament."""
+    body: TournamentEnroll,
+    actor: CoachActor,
+    session: SessionDep,
+    config: ConfigDep,
+) -> TournamentResponse:
     service = TournamentService(session, config)
-    try:
-        te = await service.add_entrant(tournament_id, body.entrant_id)
-        return TournamentEntrantResponse(
-            entrant_id=te.entrant_id,
-            wins=te.wins,
-            losses=te.losses,
-            draws=te.draws,
-            total_score=te.total_score,
-            rank=te.rank,
-        )
-    except ArenaError as e:
-        raise _http_exception_from_arena_error(e)
-
-
-# --- Job endpoints ---
-
-
-@router.post(
-    "/jobs/{job_id}/claim",
-    response_model=JobClaimResponse,
-    responses={
-        404: {"model": ErrorResponse},
-        409: {"model": ErrorResponse},
-    },
-    summary="Claim a pending job",
-)
-async def claim_job(
-    job_id: str,
-    session: AsyncSession = Depends(_get_session),
-    config: ArenaConfig = Depends(_get_config),
-    worker_id: str = Query(..., description="Worker identifier"),
-    request: Request = Depends(),
-) -> JobClaimResponse:
-    """Claim a pending job for execution by a worker."""
-    service = JobService(session, config)
-    try:
-        claim = await service.claim_job(job_id, worker_id)
-        return claim
-    except ArenaError as e:
-        raise _http_exception_from_arena_error(e)
+    tournament = await service.get_tournament(tournament_id)
+    _visible_tournament_or_404(actor, tournament)
+    if not actor.is_admin():
+        entrants = EntrantService(session, config)
+        entrant = await entrants.get_entrant(body.entrant_id)
+        if entrant.owner_principal_id != actor.id:
+            raise EntrantNotFound(body.entrant_id)  # 404: not yours
+    tournament = await service.add_entrant(
+        actor=actor,
+        tournament_id=tournament_id,
+        entrant_id=body.entrant_id,
+    )
+    return _tournament_response(tournament)
 
 
 @router.post(
-    "/jobs/{job_id}/finalize",
-    response_model=JobResponse,
-    responses={
-        400: {"model": ErrorResponse},
-        404: {"model": ErrorResponse},
-        409: {"model": ErrorResponse},
-    },
-    summary="Finalize a job with results",
+    "/tournaments/{tournament_id}/start",
+    response_model=TournamentStartResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Freeze the snapshot and start (idempotent; admin)",
 )
-async def finalize_job(
-    job_id: str,
-    body: JobFinalizeRequest,
-    session: AsyncSession = Depends(_get_session),
-    config: ArenaConfig = Depends(_get_config),
-    finalizer_token: str = Query(..., description="Finalizer token from claim"),
-    request: Request = Depends(),
-) -> JobResponse:
-    """Finalize a job with match results."""
-    service = JobService(session, config)
-    try:
-        job = await service.finalize_job(job_id, body, finalizer_token)
-        return _job_to_response(job)
-    except ArenaError as e:
-        raise _http_exception_from_arena_error(e)
+async def start_tournament(
+    tournament_id: str,
+    request: Request,
+    actor: AdminActor,
+    session: SessionDep,
+    config: ConfigDep,
+) -> TournamentStartResponse:
+    service = TournamentService(session, config)
+    tournament, job = await service.start(
+        actor=actor,
+        tournament_id=tournament_id,
+        correlation_id=_correlation_id(request),
+    )
+    return TournamentStartResponse(
+        tournament=_tournament_response(tournament),
+        job_id=job.id,
+        job_status=job.status.value,
+    )
+
+
+@router.get("/tournaments", response_model=TournamentsPage, summary="List tournaments")
+async def list_tournaments(
+    actor: AnyActor,
+    session: SessionDep,
+    config: ConfigDep,
+    status_filter: Annotated[TournamentStatus | None, Query(alias="status")] = None,
+    edition_id: Annotated[str | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> TournamentsPage:
+    service = TournamentService(session, config)
+    effective_edition = edition_id if actor.is_admin() else actor.edition_id
+    tournaments, total = await service.list_tournaments(
+        edition_id=effective_edition,
+        status=status_filter,
+        limit=limit,
+        offset=offset,
+    )
+    return TournamentsPage(
+        items=[_tournament_response(t) for t in tournaments],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get(
-    "/jobs/{job_id}",
-    response_model=JobResponse,
-    responses={404: {"model": ErrorResponse}},
-    summary="Get a job by ID",
+    "/tournaments/{tournament_id}", response_model=TournamentResponse, summary="Get a tournament"
 )
+async def get_tournament(
+    tournament_id: str,
+    actor: AnyActor,
+    session: SessionDep,
+    config: ConfigDep,
+) -> TournamentResponse:
+    service = TournamentService(session, config)
+    tournament = await service.get_tournament(tournament_id)
+    _visible_tournament_or_404(actor, tournament)
+    return _tournament_response(tournament)
+
+
+@router.get(
+    "/tournaments/{tournament_id}/results",
+    response_model=ResultsResponse,
+    summary="Published results for authorized users",
+)
+async def get_results(
+    tournament_id: str,
+    actor: AnyActor,
+    session: SessionDep,
+    config: ConfigDep,
+) -> ResultsResponse:
+    service = TournamentService(session, config)
+    tournament = await service.get_tournament(tournament_id)
+    _visible_tournament_or_404(actor, tournament)
+    if tournament.status != TournamentStatus.COMPLETED:
+        raise ResultsUnavailable(tournament_id)
+    report = await service.require_report(tournament_id)
+    payload: dict[str, object] = dict(report.payload)
+    results = payload.get("results")
+    if not isinstance(results, dict):  # pragma: no cover - P10 contract
+        raise ResultsUnavailable(tournament_id)
+    return ResultsResponse(
+        tournament_id=tournament_id,
+        status=tournament.status.value,
+        mode=report.mode,
+        certified=report.certified,
+        results_digest=report.results_digest,
+        results=results,
+        verification=dict(report.verification),
+    )
+
+
+@router.get(
+    "/tournaments/{tournament_id}/leaderboard",
+    response_model=LeaderboardResponse,
+    summary="Leaderboard of the tournament's mode",
+)
+async def get_leaderboard(
+    tournament_id: str,
+    actor: AnyActor,
+    session: SessionDep,
+    config: ConfigDep,
+) -> LeaderboardResponse:
+    service = TournamentService(session, config)
+    tournament = await service.get_tournament(tournament_id)
+    _visible_tournament_or_404(actor, tournament)
+    if tournament.status != TournamentStatus.COMPLETED:
+        raise ResultsUnavailable(tournament_id)
+    report = await service.require_report(tournament_id)
+    payload: dict[str, object] = dict(report.payload)
+    results = payload.get("results")
+    if not isinstance(results, dict):  # pragma: no cover - P10 contract
+        raise ResultsUnavailable(tournament_id)
+    raw_board = results.get("leaderboard")
+    if not isinstance(raw_board, list):  # pragma: no cover - P10 contract
+        raise ResultsUnavailable(tournament_id)
+    label_to_id = {entry["label"]: entry["entrant_id"] for entry in (tournament.roster or [])}
+    entries = [
+        LeaderboardEntryOut(
+            rank=int(item["rank"]),
+            entrant=str(item["entrant"]),
+            entrant_id=label_to_id.get(str(item["entrant"])),
+            rating=float(item["rating"]),
+            rating_ci=[float(v) for v in item["rating_ci"]],
+            mean_diff_per_hand=(
+                None
+                if item.get("mean_diff_per_hand") is None
+                else float(item["mean_diff_per_hand"])
+            ),
+        )
+        for item in raw_board
+    ]
+    return LeaderboardResponse(
+        tournament_id=tournament_id,
+        mode=report.mode,
+        certified=report.certified,
+        leaderboard=entries,
+    )
+
+
+# --- Job endpoints (read-only, admin; claim/finalize stay private) ------------
+
+
+@router.get("/jobs", response_model=JobsPage, summary="List jobs (admin)")
+async def list_jobs(
+    actor: AdminActor,
+    session: SessionDep,
+    config: ConfigDep,
+    status_filter: Annotated[JobStatus | None, Query(alias="status")] = None,
+    job_type: Annotated[JobType | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> JobsPage:
+    service = JobService(session, config)
+    jobs, total = await service.list_jobs(
+        status=status_filter,
+        job_type=job_type,
+        limit=limit,
+        offset=offset,
+    )
+    return JobsPage(
+        items=[_job_response(j) for j in jobs],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get("/jobs/{job_id}", response_model=JobResponse, summary="Get a job (admin)")
 async def get_job(
     job_id: str,
-    session: AsyncSession = Depends(_get_session),
-    config: ArenaConfig = Depends(_get_config),
-    request: Request = Depends(),
+    actor: AdminActor,
+    session: SessionDep,
+    config: ConfigDep,
 ) -> JobResponse:
-    """Get job details."""
     service = JobService(session, config)
-    try:
-        job = await service.get_job(job_id)
-        return _job_to_response(job)
-    except ArenaError as e:
-        raise _http_exception_from_arena_error(e)
+    job = await service.get_job(job_id)
+    return _job_response(job)
 
 
-@router.get(
-    "/jobs",
-    response_model=dict,
-    summary="List jobs",
-)
-async def list_jobs(
-    session: AsyncSession = Depends(_get_session),
-    config: ArenaConfig = Depends(_get_config),
-    tournament_id: str | None = Query(None),
-    status_filter: str | None = Query(None, alias="status"),
-    limit: int = Query(100, ge=1, le=500),
-    request: Request = Depends(),
-) -> dict:
-    """List jobs with optional filters."""
-    service = JobService(session, config)
+# --- Audit endpoint (admin, read-only) ---------------------------------------
 
-    status_enum = None
-    if status_filter:
-        try:
-            status_enum = JobStatus(status_filter)
-        except ValueError:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Invalid status: {status_filter}",
-            )
 
-    jobs = await service.list_jobs(
-        tournament_id=tournament_id,
-        status=status_enum,
+@router.get("/audit", response_model=AuditPage, summary="Audit events (admin)")
+async def list_audit(
+    actor: AdminActor,
+    session: SessionDep,
+    edition_id: Annotated[str | None, Query()] = None,
+    action: Annotated[str | None, Query()] = None,
+    resource_type: Annotated[str | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> AuditPage:
+    service = AuditService(session)
+    events, total = await service.list_events(
+        edition_id=edition_id,
+        action=action,
+        resource_type=resource_type,
         limit=limit,
+        offset=offset,
+    )
+    return AuditPage(
+        items=[
+            AuditEventResponse(
+                id=e.id,
+                at=e.at,
+                actor=e.actor,
+                action=e.action,
+                resource_type=e.resource_type,
+                resource_id=e.resource_id,
+                edition_id=e.edition_id,
+                outcome=e.outcome,
+                correlation_id=e.correlation_id,
+                detail=None if e.detail is None else dict(e.detail),
+            )
+            for e in events
+        ],
+        total=total,
+        limit=limit,
+        offset=offset,
     )
 
-    items = [_job_to_response(j) for j in jobs]
-    return {
-        "items": items,
-        "total": len(items),
-        "page": 1,
-        "page_size": limit,
-        "total_pages": 1,
-    }
+
+# --- Health -------------------------------------------------------------------
 
 
-# --- Health endpoint ---
+@router.get("/health", response_model=HealthResponse, summary="Service health (no internals)")
+async def health(session: SessionDep) -> HealthResponse:
+    from sqlalchemy import text
+
+    try:
+        await session.execute(text("SELECT 1"))
+    except Exception:
+        return HealthResponse(status="degraded", version="0.1.0")
+    return HealthResponse(status="ok", version="0.1.0")
 
 
-@router.get("/health", summary="Health check")
-async def health_check() -> dict:
-    """Health check endpoint."""
-    return {
-        "status": "ok",
-        "version": "0.1.0",
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-    }
+# --- Helpers -------------------------------------------------------------------
 
 
-# --- Helper functions ---
-
-
-def _entrant_to_response(entrant: "Entrant") -> EntrantResponse:
-    """Convert an Entrant model to response schema."""
+def _entrant_response(entrant: object) -> EntrantResponse:
     return EntrantResponse(
-        id=entrant.id,
-        user_id=entrant.user_id,
-        package_sha256=entrant.package_sha256,
-        package_size_bytes=entrant.package_size_bytes,
-        package_filename=entrant.package_filename,
-        status=entrant.status.value,
-        package_name=entrant.package_name,
-        input_dim=entrant.input_dim,
-        output_rank=entrant.output_rank,
-        opset=entrant.opset,
-        decision_ms=entrant.decision_ms,
-        memory_mib=entrant.memory_mib,
-        rejection_reason=entrant.rejection_reason,
-        created_at=entrant.created_at,
-        updated_at=entrant.updated_at,
-        validated_at=entrant.validated_at,
+        id=entrant.id,  # type: ignore[attr-defined]
+        edition_id=entrant.edition_id,  # type: ignore[attr-defined]
+        label=entrant.label,  # type: ignore[attr-defined]
+        status=entrant.status.value,  # type: ignore[attr-defined]
+        package_sha256=entrant.package_sha256,  # type: ignore[attr-defined]
+        package_size_bytes=entrant.package_size_bytes,  # type: ignore[attr-defined]
+        manifest_name=entrant.manifest_name,  # type: ignore[attr-defined]
+        input_dim=entrant.input_dim,  # type: ignore[attr-defined]
+        output_rank=entrant.output_rank,  # type: ignore[attr-defined]
+        opset=entrant.opset,  # type: ignore[attr-defined]
+        rejection_reason=entrant.rejection_reason,  # type: ignore[attr-defined]
+        created_at=entrant.created_at,  # type: ignore[attr-defined]
+        updated_at=entrant.updated_at,  # type: ignore[attr-defined]
+        validated_at=entrant.validated_at,  # type: ignore[attr-defined]
     )
 
 
-def _tournament_to_response(tournament: "Tournament") -> TournamentResponse:
-    """Convert a Tournament model to response schema."""
+def _tournament_response(tournament: object) -> TournamentResponse:
+    roster = getattr(tournament, "roster", None) or []
     return TournamentResponse(
-        id=tournament.id,
-        name=tournament.name,
-        description=tournament.description,
-        user_id=tournament.user_id,
-        status=tournament.status.value,
-        max_rounds=tournament.max_rounds,
-        min_rounds=tournament.min_rounds,
-        max_candidates_per_round=tournament.max_candidates_per_round,
-        use_holdout=tournament.use_holdout,
-        strict_isolation=tournament.strict_isolation,
-        winner_entrant_id=tournament.winner_entrant_id,
-        total_rounds_played=tournament.total_rounds_played,
-        total_jobs=tournament.total_jobs,
-        created_at=tournament.created_at,
-        updated_at=tournament.updated_at,
-        started_at=tournament.started_at,
-        completed_at=tournament.completed_at,
+        id=tournament.id,  # type: ignore[attr-defined]
+        edition_id=tournament.edition_id,  # type: ignore[attr-defined]
+        name=tournament.name,  # type: ignore[attr-defined]
+        description=tournament.description,  # type: ignore[attr-defined]
+        status=tournament.status.value,  # type: ignore[attr-defined]
+        mode=tournament.mode.value,  # type: ignore[attr-defined]
+        distributions=tournament.distributions,  # type: ignore[attr-defined]
+        execution_class=tournament.execution_class.value,  # type: ignore[attr-defined]
+        sizing_reference=tournament.sizing_reference,  # type: ignore[attr-defined]
+        snapshot_digest=tournament.snapshot_digest,  # type: ignore[attr-defined]
+        roster=[RosterEntryOut(**entry) for entry in roster],
+        created_at=tournament.created_at,  # type: ignore[attr-defined]
+        started_at=tournament.started_at,  # type: ignore[attr-defined]
+        completed_at=tournament.completed_at,  # type: ignore[attr-defined]
+        failure_reason=tournament.failure_reason,  # type: ignore[attr-defined]
     )
 
 
-def _job_to_response(job: "Job") -> JobResponse:
-    """Convert a Job model to response schema."""
+def _job_response(job: object) -> JobResponse:
     return JobResponse(
-        id=job.id,
-        tournament_id=job.tournament_id,
-        entrant_id=job.entrant_id,
-        opponent_entrant_id=job.opponent_entrant_id,
-        status=job.status.value,
-        round_number=job.round_number,
-        seed=job.seed,
-        worker_id=job.worker_id,
-        claimed_at=job.claimed_at,
-        score_entrant=job.score_entrant,
-        score_opponent=job.score_opponent,
-        decision_time_ms=job.decision_time_ms,
-        memory_used_mib=job.memory_used_mib,
-        error_message=job.error_message,
-        finalizer_token=job.finalizer_token,
-        created_at=job.created_at,
+        id=job.id,  # type: ignore[attr-defined]
+        job_type=job.job_type.value,  # type: ignore[attr-defined]
+        entity_id=job.entity_id,  # type: ignore[attr-defined]
+        snapshot_digest=job.snapshot_digest,  # type: ignore[attr-defined]
+        status=job.status.value,  # type: ignore[attr-defined]
+        tournament_id=job.tournament_id,  # type: ignore[attr-defined]
+        worker_id=job.worker_id,  # type: ignore[attr-defined]
+        attempts=job.attempts,  # type: ignore[attr-defined]
+        last_error=job.last_error,  # type: ignore[attr-defined]
+        created_at=job.created_at,  # type: ignore[attr-defined]
+        completed_at=job.completed_at,  # type: ignore[attr-defined]
     )
 
 
-def _http_exception_from_arena_error(error: ArenaError) -> HTTPException:
-    """Convert an ArenaError to an HTTPException."""
-    status_code = status_for_error(error)
-    return HTTPException(
-        status_code=status_code,
-        detail={"code": error.code, "message": error.message},
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    detail = "; ".join(
+        f"{'.'.join(str(p) for p in e.get('loc', []))}: {e.get('msg', 'invalid')}"
+        for e in exc.errors()
     )
+    logger.info("validation refusal: %s %s %s", request.method, request.url.path, detail)
+    return JSONResponse(
+        status_code=422,
+        content={"error": {"code": "validation_error", "message": detail}},
+    )
+
+
+async def arena_error_handler(request: Request, exc: ArenaError) -> JSONResponse:
+    logger.info("arena refusal: %s %s -> %s", request.method, request.url.path, exc.code)
+    return JSONResponse(status_code=status_for_error(exc), content=arena_error_body(exc))
+
+
+async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    logger.exception("unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=500,
+        content={"error": {"code": "internal_error", "message": "internal server error"}},
+    )
+
+
+__all__ = [
+    "arena_error_handler",
+    "get_actor",
+    "get_session",
+    "router",
+    "unhandled_error_handler",
+    "validation_error_handler",
+]

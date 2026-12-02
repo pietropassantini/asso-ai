@@ -1,308 +1,392 @@
-"""Tournament service: CRUD, entrant management, and execution lifecycle (Increment 2).
+"""Tournament lifecycle: enrollment, frozen snapshots, idempotent start.
 
-Manages the tournament lifecycle:
-  DRAFT → OPEN → RUNNING → COMPLETED
-  (any state → CANCELLED)
+A start freezes the **ordered roster** (entrant id, label, archive hash),
+mode, distributions, protocol digest and execution class into a snapshot
+digest and enqueues exactly one job per tournament (unique constraint on
+``(tournament, snapshot)``). Starting again with the same snapshot returns
+the existing job (idempotent); a different snapshot of a started
+tournament is a 409. Results and leaderboards come from the stored P10
+report only.
 """
 
 from __future__ import annotations
 
-import logging
-from datetime import datetime, timezone
+import uuid
 from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from asso.bench.protocol import OFFICIAL_PROTOCOL_DIGEST, sha256_json
+
+from .audit import AuditService
+from .auth import Actor
 from .config import ArenaConfig
+from .database import db_clock
+from .entrant_service import EntrantService, validate_label
 from .errors import (
-    EntrantNotFound,
-    TournamentAlreadyStarted,
+    EntrantNotRegistrable,
+    ResultsUnavailable,
+    SnapshotConflict,
     TournamentConflict,
     TournamentNotFound,
 )
+from .job_service import JobService
 from .models import (
+    Enrollment,
     Entrant,
-    EntrantStatus,
+    ExecutionClass,
     Job,
-    JobStatus,
+    JobType,
+    Report,
     Tournament,
-    TournamentEntrant,
+    TournamentMode,
     TournamentStatus,
 )
-from .schemas import TournamentCreate
+from .quota import QuotaService
 
-logger = logging.getLogger(__name__)
+_MIN_ENTRANTS = {"clone": 2, "mixed": 4}
+
+
+def roster_snapshot(
+    mode: TournamentMode,
+    distributions: int,
+    execution_class: ExecutionClass,
+    roster: list[dict[str, str]],
+) -> dict[str, Any]:
+    """The frozen tournament snapshot (canonical JSON, hashed by SHA-256)."""
+    return {
+        "mode": mode.value,
+        "distributions": distributions,
+        "execution_class": execution_class.value,
+        "protocol_digest": OFFICIAL_PROTOCOL_DIGEST,
+        "roster": [
+            {
+                "entrant_id": entry["entrant_id"],
+                "label": entry["label"],
+                "package_sha256": entry["package_sha256"],
+            }
+            for entry in roster
+        ],
+    }
 
 
 class TournamentService:
-    """Manages tournament creation, entrant assignment, and execution."""
-
     def __init__(self, session: AsyncSession, config: ArenaConfig) -> None:
         self._session = session
         self._config = config
+        self._audit = AuditService(session)
+        self._quotas = QuotaService(session, config)
+        self._jobs = JobService(session, config)
+        self._entrants = EntrantService(session, config)
 
-    async def create_tournament(
+    async def create(
         self,
+        *,
+        actor: Actor,
+        edition_id: str,
         name: str,
-        user_id: str,
+        mode: TournamentMode,
+        distributions: int,
+        execution_class: ExecutionClass = ExecutionClass.DEVELOPMENT,
         description: str | None = None,
-        max_rounds: int = 10,
-        min_rounds: int = 3,
-        max_candidates_per_round: int = 100,
-        use_holdout: bool = True,
-        strict_isolation: bool = True,
+        sizing_reference: str | None = None,
     ) -> Tournament:
-        """Create a new tournament in DRAFT status."""
-        # Validate name
-        if not name or not name.strip():
-            raise ValueError("name is required")
-
-        # Check user quota
-        count_result = await self._session.execute(
-            select(Tournament).where(Tournament.user_id == user_id)
-        )
-        count = len(count_result.scalars().all())
-        if count >= self._config.max_tournaments_per_user:
+        name = validate_label(name)
+        await self._quotas.check_tournament_creation(edition_id)
+        if mode.value not in _MIN_ENTRANTS:
+            raise TournamentConflict(f"unknown mode {mode.value}")
+        if execution_class == ExecutionClass.OFFICIAL and not sizing_reference:
             raise TournamentConflict(
-                f"quota exceeded: {count} >= {self._config.max_tournaments_per_user}"
+                "an official tournament needs the approved pilot sizing reference"
             )
-
         tournament = Tournament(
+            id=str(uuid.uuid4()),
+            edition_id=edition_id,
+            created_by=actor.id,
             name=name,
             description=description,
-            user_id=user_id,
-            max_rounds=max_rounds,
-            min_rounds=min_rounds,
-            max_candidates_per_round=max_candidates_per_round,
-            use_holdout=use_holdout,
-            strict_isolation=strict_isolation,
+            mode=mode,
+            distributions=distributions,
+            execution_class=execution_class,
+            sizing_reference=sizing_reference,
+            status=TournamentStatus.DRAFT,
         )
         self._session.add(tournament)
         await self._session.flush()
+        await self._audit.record(
+            actor=actor,
+            action="tournament.create",
+            resource_type="tournament",
+            resource_id=tournament.id,
+            edition_id=edition_id,
+            detail={"mode": mode.value, "distributions": distributions},
+        )
+        return tournament
+
+    async def add_entrant(
+        self,
+        *,
+        actor: Actor,
+        tournament_id: str,
+        entrant_id: str,
+    ) -> Tournament:
+        """Enroll one entrant (draft only; active, same edition, unique label)."""
+        tournament = await self.get_tournament(tournament_id)
+        if tournament.status != TournamentStatus.DRAFT:
+            raise TournamentConflict(
+                f"tournament {tournament_id} is already {tournament.status.value}"
+            )
+        entrant = await self._entrants.get_entrant(entrant_id)
+        if entrant.edition_id != tournament.edition_id:
+            raise EntrantNotRegistrable(entrant_id, "entrant belongs to another edition")
+        await self._entrants.ensure_registrable(entrant)
+        current = await self.roster_entries(tournament_id)
+        labels = {entry["label"] for entry in current}
+        if entrant.label in labels:
+            raise TournamentConflict(f"label {entrant.label!r} already enrolled")
+        enrollment = Enrollment(
+            tournament_id=tournament_id,
+            entrant_id=entrant_id,
+            position=len(current),
+        )
+        self._session.add(enrollment)
+        await self._session.flush()
+        await self._audit.record(
+            actor=actor,
+            action="tournament.enroll",
+            resource_type="tournament",
+            resource_id=tournament_id,
+            edition_id=tournament.edition_id,
+            detail={"entrant_id": entrant_id, "label": entrant.label},
+        )
+        return tournament
+
+    async def start(
+        self,
+        *,
+        actor: Actor,
+        tournament_id: str,
+        correlation_id: str | None = None,
+    ) -> tuple[Tournament, Job]:
+        """Freeze the snapshot and start, idempotently.
+
+        Same snapshot → the existing job is returned; a different snapshot of
+        a started tournament raises :class:`SnapshotConflict` (409).
+        """
+        # Row lock serializes concurrent starts (PostgreSQL; SQLite is a
+        # single-writer and covered by the unique constraint).
+        tournament = await self._lock_tournament(tournament_id)
+        entries = await self.roster_entries(tournament_id)
+        minimum = _MIN_ENTRANTS[tournament.mode.value]
+        if len(entries) < minimum:
+            raise TournamentConflict(
+                f"{tournament.mode.value} needs at least {minimum} entrants, got {len(entries)}"
+            )
+        roster = [
+            {
+                "entrant_id": entry["entrant_id"],
+                "label": entry["label"],
+                "package_sha256": entry["package_sha256"],
+            }
+            for entry in entries
+        ]
+        snapshot = roster_snapshot(
+            tournament.mode, tournament.distributions, tournament.execution_class, roster
+        )
+        digest = sha256_json(snapshot)
+        existing = await self._jobs.find_job(JobType.TOURNAMENT, tournament_id, digest)
+        if existing is not None:
+            if tournament.status == TournamentStatus.DRAFT:
+                await self._mark_running(tournament, actor, correlation_id)
+            return tournament, existing
+        if tournament.status in (TournamentStatus.RUNNING, TournamentStatus.COMPLETED):
+            # A job exists for a different snapshot of a started tournament.
+            raise SnapshotConflict(tournament_id)
+        self._quotas.check_tournament_cost(
+            tournament.mode.value, len(roster), tournament.distributions
+        )
+        await self._quotas.check_queued_jobs()
+        job = await self._jobs.enqueue(
+            actor=actor,
+            job_type=JobType.TOURNAMENT,
+            entity_id=tournament_id,
+            snapshot_digest=digest,
+            edition_id=tournament.edition_id,
+            tournament_id=tournament_id,
+        )
+        tournament.snapshot_digest = digest
+        tournament.roster = roster
+        tournament.protocol_digest = OFFICIAL_PROTOCOL_DIGEST
+        await self._mark_running(tournament, actor, correlation_id)
+        return tournament, job
+
+    async def complete(
+        self,
+        *,
+        actor: Actor,
+        tournament: Tournament,
+        job: Job,
+        report_payload: dict[str, Any],
+        verification: dict[str, Any],
+    ) -> Report:
+        """Persist the verified report and complete the tournament atomically."""
+        existing = await self.get_report(tournament.id)
+        if existing is not None:
+            return existing
+        report = Report(
+            id=str(uuid.uuid4()),
+            tournament_id=tournament.id,
+            job_id=job.id,
+            mode=report_payload["mode"],
+            results_digest=report_payload["results_digest"],
+            certified=bool(verification.get("certified", False)),
+            payload=report_payload,
+            verification=verification,
+        )
+        self._session.add(report)
+        tournament.status = TournamentStatus.COMPLETED
+        tournament.completed_at = await db_clock(self._session)
+        tournament.failure_reason = None
+        await self._session.flush()
+        await self._audit.record(
+            actor=actor,
+            action="tournament.report_persisted",
+            resource_type="tournament",
+            resource_id=tournament.id,
+            edition_id=tournament.edition_id,
+            detail={
+                "results_digest": report.results_digest,
+                "certified": report.certified,
+                "job_id": job.id,
+            },
+        )
+        return report
+
+    async def fail(
+        self,
+        *,
+        actor: Actor,
+        tournament: Tournament,
+        reason: str,
+    ) -> Tournament:
+        tournament.status = TournamentStatus.FAILED
+        tournament.failure_reason = reason
+        await self._session.flush()
+        await self._audit.record(
+            actor=actor,
+            action="tournament.failed",
+            resource_type="tournament",
+            resource_id=tournament.id,
+            edition_id=tournament.edition_id,
+            outcome="failure",
+            detail={"reason": reason},
+        )
+        return tournament
+
+    async def cancel(self, *, actor: Actor, tournament_id: str) -> Tournament:
+        tournament = await self.get_tournament(tournament_id)
+        if tournament.status == TournamentStatus.COMPLETED:
+            raise TournamentConflict("a completed tournament cannot be cancelled")
+        tournament.status = TournamentStatus.CANCELLED
+        tournament.completed_at = await db_clock(self._session)
+        await self._session.flush()
+        await self._audit.record(
+            actor=actor,
+            action="tournament.cancel",
+            resource_type="tournament",
+            resource_id=tournament_id,
+            edition_id=tournament.edition_id,
+        )
         return tournament
 
     async def get_tournament(self, tournament_id: str) -> Tournament:
-        """Get a tournament by ID."""
         result = await self._session.execute(
             select(Tournament).where(Tournament.id == tournament_id)
         )
         tournament = result.scalar_one_or_none()
-        if not tournament:
+        if tournament is None:
             raise TournamentNotFound(tournament_id)
         return tournament
 
     async def list_tournaments(
         self,
-        user_id: str | None = None,
+        *,
+        edition_id: str | None = None,
         status: TournamentStatus | None = None,
         limit: int = 50,
         offset: int = 0,
-    ) -> list[Tournament]:
-        """List tournaments with optional filters."""
-        query = select(Tournament).order_by(Tournament.created_at.desc())
-
-        if user_id:
-            query = query.where(Tournament.user_id == user_id)
-        if status:
+    ) -> tuple[list[Tournament], int]:
+        query = select(Tournament).order_by(Tournament.created_at, Tournament.id)
+        count_query = select(func.count(Tournament.id))
+        if edition_id is not None:
+            query = query.where(Tournament.edition_id == edition_id)
+            count_query = count_query.where(Tournament.edition_id == edition_id)
+        if status is not None:
             query = query.where(Tournament.status == status)
+            count_query = count_query.where(Tournament.status == status)
+        items = list((await self._session.execute(query.limit(limit).offset(offset))).scalars())
+        total = int((await self._session.execute(count_query)).scalar_one())
+        return items, total
 
-        query = query.limit(limit).offset(offset)
-        result = await self._session.execute(query)
-        return list(result.scalars().all())
-
-    async def add_entrant(
-        self, tournament_id: str, entrant_id: str
-    ) -> TournamentEntrant:
-        """Add an entrant to a tournament.
-
-        The entrant must be ACTIVE. The tournament must be in DRAFT or OPEN status.
-        """
-        tournament = await self.get_tournament(tournament_id)
-
-        if tournament.status in (TournamentStatus.RUNNING, TournamentStatus.COMPLETED):
-            raise TournamentAlreadyStarted(tournament_id)
-
-        # Get and validate entrant
-        entrant_result = await self._session.execute(
-            select(Entrant).where(Entrant.id == entrant_id)
+    async def roster_entries(self, tournament_id: str) -> list[dict[str, str]]:
+        """The ordered roster (enrollment position), with label and hash."""
+        result = await self._session.execute(
+            select(Entrant.id, Entrant.label, Entrant.package_sha256)
+            .join(Enrollment, Enrollment.entrant_id == Entrant.id)
+            .where(Enrollment.tournament_id == tournament_id)
+            .order_by(Enrollment.position, Enrollment.entrant_id)
         )
-        entrant = entrant_result.scalar_one_or_none()
-        if not entrant:
-            raise EntrantNotFound(entrant_id)
-        if entrant.status != EntrantStatus.ACTIVE:
-            raise TournamentConflict(
-                f"entrant {entrant_id} is not active (status={entrant.status.value})"
-            )
+        return [
+            {
+                "entrant_id": row.id,
+                "label": row.label,
+                "package_sha256": row.package_sha256,
+            }
+            for row in result
+        ]
 
-        # Check for duplicate entrant in tournament
-        existing = await self._session.execute(
-            select(TournamentEntrant).where(
-                TournamentEntrant.tournament_id == tournament_id,
-                TournamentEntrant.entrant_id == entrant_id,
-            )
+    async def get_report(self, tournament_id: str) -> Report | None:
+        result = await self._session.execute(
+            select(Report).where(Report.tournament_id == tournament_id)
         )
-        if existing.scalar_one_or_none():
-            raise TournamentConflict(
-                f"entrant {entrant_id} already added to tournament {tournament_id}"
+        return result.scalar_one_or_none()
+
+    async def require_report(self, tournament_id: str) -> Report:
+        report = await self.get_report(tournament_id)
+        if report is None:
+            raise ResultsUnavailable(tournament_id)
+        return report
+
+    async def _mark_running(
+        self, tournament: Tournament, actor: Actor, correlation_id: str | None
+    ) -> None:
+        if tournament.status == TournamentStatus.DRAFT:
+            tournament.status = TournamentStatus.RUNNING
+            tournament.started_at = await db_clock(self._session)
+            await self._session.flush()
+            await self._audit.record(
+                actor=actor,
+                action="tournament.start",
+                resource_type="tournament",
+                resource_id=tournament.id,
+                edition_id=tournament.edition_id,
+                correlation_id=correlation_id,
+                detail={
+                    "snapshot_digest": tournament.snapshot_digest,
+                    "mode": tournament.mode.value,
+                    "distributions": tournament.distributions,
+                },
             )
 
-        # Check that entrant is not already in another running tournament
-        running_result = await self._session.execute(
-            select(TournamentEntrant)
-            .join(Tournament)
-            .where(
-                TournamentEntrant.entrant_id == entrant_id,
-                Tournament.status == TournamentStatus.RUNNING,
-            )
+    async def _lock_tournament(self, tournament_id: str) -> Tournament:
+        result = await self._session.execute(
+            select(Tournament).where(Tournament.id == tournament_id).with_for_update()
         )
-        if running_result.scalar_one_or_none():
-            raise TournamentConflict(
-                f"entrant {entrant_id} is already in a running tournament"
-            )
-
-        te = TournamentEntrant(
-            tournament_id=tournament_id,
-            entrant_id=entrant_id,
-        )
-        self._session.add(te)
-        await self._session.flush()
-        return te
-
-    async def start_tournament(self, tournament_id: str) -> Tournament:
-        """Start a tournament: set status to RUNNING and generate jobs."""
-        tournament = await self.get_tournament(tournament_id)
-
-        if tournament.status != TournamentStatus.DRAFT:
-            raise TournamentAlreadyStarted(tournament_id)
-
-        tournament.status = TournamentStatus.RUNNING
-        tournament.started_at = datetime.now(timezone.utc)
-        await self._session.flush()
-
-        # Generate initial jobs (matches between pairs of entrants)
-        await self._generate_jobs(tournament_id)
-
+        tournament = result.scalar_one_or_none()
+        if tournament is None:
+            raise TournamentNotFound(tournament_id)
         return tournament
 
-    async def cancel_tournament(self, tournament_id: str) -> Tournament:
-        """Cancel a tournament (only if not yet started)."""
-        tournament = await self.get_tournament(tournament_id)
 
-        if tournament.status == TournamentStatus.RUNNING:
-            # Mark running jobs as cancelled
-            await self._session.execute(
-                Job.update()
-                .where(
-                    Job.tournament_id == tournament_id,
-                    Job.status.in_([JobStatus.PENDING, JobStatus.CLAIMED]),
-                )
-                .values(status=JobStatus.CANCELLED)
-            )
-
-        tournament.status = TournamentStatus.CANCELLED
-        tournament.completed_at = datetime.now(timezone.utc)
-        await self._session.flush()
-        return tournament
-
-    async def complete_tournament(self, tournament_id: str) -> Tournament:
-        """Mark a tournament as completed and determine the winner."""
-        tournament = await self.get_tournament(tournament_id)
-
-        # Calculate winner (highest total score)
-        result = await self._session.execute(
-            select(TournamentEntrant)
-            .where(TournamentEntrant.tournament_id == tournament_id)
-            .order_by(TournamentEntrant.total_score.desc())
-        )
-        entrants = result.scalars().all()
-
-        if entrants:
-            tournament.winner_entrant_id = entrants[0].entrant_id
-            # Assign ranks
-            for i, te in enumerate(entrants):
-                te.rank = i + 1
-
-        tournament.status = TournamentStatus.COMPLETED
-        tournament.completed_at = datetime.now(timezone.utc)
-        await self._session.flush()
-        return tournament
-
-    async def _generate_jobs(self, tournament_id: str) -> None:
-        """Generate match jobs between pairs of entrants."""
-        result = await self._session.execute(
-            select(TournamentEntrant)
-            .where(TournamentEntrant.tournament_id == tournament_id)
-        )
-        entrants = result.scalars().all()
-
-        if len(entrants) < 2:
-            return
-
-        # Generate round-robin matches (first min_rounds rounds)
-        min_rounds = 0
-        tournament = await self.get_tournament(tournament_id)
-        min_rounds = tournament.min_rounds
-
-        match_count = 0
-        for round_num in range(1, min_rounds + 1):
-            for i, te1 in enumerate(entrants):
-                for j, te2 in enumerate(entrants):
-                    if i >= j:
-                        continue
-
-                    # Create two jobs (A vs B and B vs A)
-                    for entrant, opponent in [
-                        (te1.entrant_id, te2.entrant_id),
-                        (te2.entrant_id, te1.entrant_id),
-                    ]:
-                        job = Job(
-                            tournament_id=tournament_id,
-                            entrant_id=entrant,
-                            opponent_entrant_id=opponent,
-                            round_number=round_num,
-                            seed=match_count,
-                            status=JobStatus.PENDING,
-                        )
-                        self._session.add(job)
-                        match_count += 1
-
-        await self._session.flush()
-        tournament.total_jobs = match_count
-        await self._session.flush()
-
-    async def get_tournament_entrants(self, tournament_id: str) -> list[TournamentEntrant]:
-        """Get all entrants in a tournament."""
-        result = await self._session.execute(
-            select(TournamentEntrant)
-            .where(TournamentEntrant.tournament_id == tournament_id)
-            .order_by(TournamentEntrant.rank)
-        )
-        return list(result.scalars().all())
-
-    async def get_tournament_stats(self, tournament_id: str) -> dict[str, Any]:
-        """Get tournament statistics."""
-        tournament = await self.get_tournament(tournament_id)
-
-        result = await self._session.execute(
-            select(func.count(Job.id))
-            .where(Job.tournament_id == tournament_id)
-        )
-        total_jobs = result.scalar() or 0
-
-        result = await self._session.execute(
-            select(func.count(Job.id))
-            .where(
-                Job.tournament_id == tournament_id,
-                Job.status == JobStatus.COMPLETED,
-            )
-        )
-        completed_jobs = result.scalar() or 0
-
-        return {
-            "tournament_id": tournament_id,
-            "status": tournament.status.value,
-            "total_jobs": total_jobs,
-            "completed_jobs": completed_jobs,
-            "total_rounds_played": tournament.total_rounds_played,
-        }
+__all__ = ["TournamentService", "roster_snapshot"]

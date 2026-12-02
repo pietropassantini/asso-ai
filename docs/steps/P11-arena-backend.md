@@ -10,9 +10,9 @@
 Implementa il registry privato, l’upload, il backend dei tornei clone e
 mixed, la coda persistente, le quote e l’audit. Leggi `AGENTS.md` e la
 proposta ADR-0013 prima di iniziare. Per le scelte che il PRD lascia
-aperte, implementa sulla base della proposta e segnala eventuali cambi
-di contratto al coordinatore. L’accettazione dell’ADR è una decisione
-umana. Mantieni separati il server didattico P06, la UI P12 e il
+aperte, implementa sulla base della proposta e segnala eventuali
+cambi di contratto al coordinatore. L’accettazione dell’ADR è una
+decisione umana. Mantieni separati il server didattico P06, la UI P12 e il
 deployment P13.
 
 ## 1. Registry e upload
@@ -150,12 +150,16 @@ implementa le due route esplicite.
   commit, hash, budget e limiti in `reports/P11-arena-backend.md`.
   Aggiorna il backlog e fermati in `WAITING_INDEPENDENT_REVIEW`.
 
-## Completamento
+## Remediation of the FAIL review (R1–R7)
 
-- ✅ 4 commit implementati (Increment 1-4)
-- ✅ 102 test passati (pytest 9.0.2, 29.16s)
-- ✅ SQLite fallback per unit test (PostgreSQL bloccato localmente)
-- ✅ ADR-0013 (Proposed) e ADR-0012 (Accepted) allineati
-- ✅ Report completo in `reports/P11-arena-backend.md`
-- ✅ Status aggiornato a `WAITING_INDEPENDENT_REVIEW`
-- ✅ Blocchi documentati: PostgreSQL integration, strict isolation (Windows)
+See `reports/P11-arena-backend.md` for the evidence table. Summary:
+
+| Finding | Remediation |
+|---|---|
+| R1 | Dedicated runner process (`asso.arena.runner`), one job per tournament, P10 scheduling via `run_bench`/`run_holdout`, `open_package_entrant(isolation="strict")` + `ExitStack`, real ONNX plays, `verify_report` on every report, fail closed when strict isolation is unavailable. Clone **and** mixed implemented; CP11 demo runnable from `experiments/p11/reference_run.py` and CI job `arena`. |
+| R2 | Official lifecycle: `BenchPlan` → per-edition `HoldoutLedger` on local persistent storage → `run_holdout` → `verify_report(key, ledger)`; DB anchor (`ledger_anchors`) compared to the ledger head; consumed claims never re-run; `certified` comes from the verifier. |
+| R3 | Provisioned opaque bearer credentials (only SHA-256 verifiers stored), expiry/revocation, role + edition policy in the service layer, job claim/finalize private to the runner, no tokens in responses, sanitized append-only audit written in the same transaction. |
+| R4 | Original bytes in a BYTEA column, streaming hash/size counting, atomic record+job+audit, strict P05 validation as a persisted runner job, hash recheck before every race, transactional quotas. |
+| R5 | Atomic claim with lease token, commit before execution, DB-clock leases, conditional heartbeat/finalize, report+state+anchor+audit in one transaction, idempotent start by snapshot, 409 on a different snapshot. |
+| R6 | Explicit async driver (`postgresql+asyncpg`), sync `psycopg2` only for Alembic, committed migrations runnable via `python -m asso.arena.migrate`, transaction-scoped sessions, `/health` at root, results/leaderboard/audit endpoints, streamed-body upload, HTTP success paths tested with committed data. |
+| R7 | Pinned `arena`/`dev` dependency closure in `pyproject.toml`, `pytest-asyncio` declared, consistent `asso.arena` imports, Ruff/format/mypy green, PostgreSQL + migration + demo jobs in CI. |

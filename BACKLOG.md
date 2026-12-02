@@ -17,7 +17,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P08 | Reinforcement learning | CP08 | 07 | DONE |
 | P09 | Self-play e cooperazione | CP09 | 08 | DONE |
 | P10 | Bench ufficiale | CP10 | 04, 05, 09 | DONE |
-| P11 | Arena backend | CP11 | 10 | TODO |
+| P11 | Arena backend | CP11 | 10 | WAITING_INDEPENDENT_REVIEW |
 | P12 | Arena UI | CP12 | 11 | TODO |
 | P13 | Infrastruttura e laboratori | CP13 | 07, 11 | TODO |
 | P14 | Academy: giornate 1–5 | CP14 | 07, 13 | TODO |
@@ -582,3 +582,39 @@ Publication of the P10 follow-up (2026-12-01): `main` pushed to `044d30b`
 (merge of `p10-forfeit-count`, branch head `46ab855`); CI run **#111** on the
 merge reported **green** by the operator. Follow-up closed; P10 stays
 **DONE**.
+
+Note P11 remediation (2026-12-02, branch `p11-arena-backend`): the
+independent review of `5d215d1`/`64ee964` was **FAIL** with blocking
+findings R1–R7 (simulated scores, no official holdout flow, unverified
+credentials, metadata-only registry, flush-only queue, broken HTTP/PostgreSQL
+entry points, failing quality gates). The remediation replaces the arena
+backend end to end:
+
+- **R1** dedicated runner (`python -m asso.arena.runner`), one job per
+  tournament, P10 scheduling/reporting, `open_package_entrant(isolation=
+  "strict")` + `ExitStack`, real ONNX plays, `verify_report` on every report,
+  fail closed when strict isolation is unavailable; clone and mixed.
+- **R2** official lifecycle `BenchPlan` → per-edition `HoldoutLedger` →
+  `run_holdout` → `verify_report(key, ledger)` with a PostgreSQL ledger
+  anchor; a consumed claim is never re-run.
+- **R3** provisioned opaque credentials (verifier-only storage) with expiry
+  and revocation, role + edition policy in the service layer, private worker
+  claim/finalize, sanitized audit in the same transaction.
+- **R4** original bytes in BYTEA, streaming size/hash counting, atomic
+  record+job+audit, strict P05 validation as a persisted job, hash recheck
+  before every race, transactional quotas.
+- **R5** atomic claim with lease token, commit before execution, DB-clock
+  leases, conditional heartbeat/finalize, report+state+anchor+audit in one
+  transaction, idempotent start, 409 on a different snapshot.
+- **R6** explicit async driver, sync driver only for Alembic, committed
+  migrations (`python -m asso.arena.migrate`), transaction-scoped sessions,
+  `/health`, results/leaderboard/audit endpoints, streamed uploads.
+- **R7** pinned `arena`/`dev` closure, `pytest-asyncio`, consistent
+  `asso.arena` imports, Ruff/format/mypy green, PostgreSQL + migration + demo
+  CI jobs.
+
+Evidence in `reports/P11-arena-backend.md`. Status stays
+**WAITING_INDEPENDENT_REVIEW**; ADR-0013 remains **Proposed** (human gate).
+open: certified CP11 evidence requires the Linux strict-isolation CI job
+(`arena`), because the developer machine (Windows) cannot enforce strict
+isolation and therefore produces diagnostic, uncertified artifacts.

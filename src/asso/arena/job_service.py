@@ -1,208 +1,294 @@
-"""Job service: queue management, atomic claim, and finalization (Increment 2).
+"""Persistent job queue: atomic claim, DB-clock leases, conditional finalize.
 
-Implements the job lifecycle:
-  PENDING → CLAIMED → (COMPLETED | FAILED | TIMEOUT)
+Contract (ADR-0013 / P11 step §3):
 
-Uses atomic UPDATE ... WHERE status='PENDING' for lock-free claim
-to avoid race conditions in distributed worker scenarios.
+- One job per validation or whole tournament, unique on
+  ``(job_type, entity_id, snapshot_digest)``.
+- Claim is an atomic conditional UPDATE with a one-time lease token; the
+  caller **commits before any computation** (the runner does).
+- Heartbeat and finalization are conditional on the lease token and on the
+  lease not having expired (DB clock).
+- Expired leases requeue the whole job a finite number of times for
+  validation/development work; official jobs never re-run automatically
+  (the holdout claim is consumed) and land in ``interrupted``.
 """
 
 from __future__ import annotations
 
-import logging
+import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
-from typing import Any
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .audit import AuditService
+from .auth import Actor
 from .config import ArenaConfig
-from .errors import (
-    JobAlreadyClaimed,
-    JobInvalidFinalizer,
-    JobLeaseExpired,
-    JobNotFound,
-)
-from .models import Job, JobStatus
-from .schemas import JobClaimResponse, JobFinalizeRequest
+from .database import db_clock
+from .errors import JobAlreadyFinalized, JobLeaseExpired, JobNotFound
+from .models import ExecutionClass, Job, JobStatus, JobType, Tournament
 
-logger = logging.getLogger(__name__)
+_FINALIZED = (JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.INTERRUPTED, JobStatus.CANCELLED)
+
+
+@dataclass(frozen=True)
+class ClaimedJob:
+    """A job claim handed to the runner after commit."""
+
+    job_id: str
+    job_type: JobType
+    entity_id: str
+    snapshot_digest: str
+    lease_token: str
+    lease_expires_at: datetime
+    attempts: int
 
 
 class JobService:
-    """Manages job queue operations."""
-
     def __init__(self, session: AsyncSession, config: ArenaConfig) -> None:
         self._session = session
         self._config = config
+        self._audit = AuditService(session)
 
-    async def get_pending_job(
-        self, tournament_id: str | None = None
-    ) -> Job | None:
-        """Get the oldest pending job, optionally filtered by tournament."""
-        query = (
-            select(Job)
+    async def enqueue(
+        self,
+        *,
+        actor: Actor,
+        job_type: JobType,
+        entity_id: str,
+        snapshot_digest: str,
+        edition_id: str | None = None,
+        tournament_id: str | None = None,
+    ) -> Job:
+        """Idempotently enqueue a job (the unique constraint decides)."""
+        existing = await self._find(job_type, entity_id, snapshot_digest)
+        if existing is not None:
+            return existing
+        job = Job(
+            id=str(uuid.uuid4()),
+            job_type=job_type,
+            entity_id=entity_id,
+            snapshot_digest=snapshot_digest,
+            status=JobStatus.PENDING,
+            tournament_id=tournament_id,
+        )
+        self._session.add(job)
+        await self._session.flush()
+        await self._audit.record(
+            actor=actor,
+            action="job.enqueue",
+            resource_type="job",
+            resource_id=job.id,
+            edition_id=edition_id,
+            detail={"job_type": job_type.value, "entity_id": entity_id},
+        )
+        return job
+
+    async def claim_next(
+        self, *, worker_id: str, job_type: JobType | None = None
+    ) -> ClaimedJob | None:
+        """Atomically claim the oldest pending job (lease token, DB clock).
+
+        The conditional UPDATE guarantees exactly one claimant even with
+        concurrent runners (row lock on PostgreSQL; single writer on SQLite).
+        """
+        now = await db_clock(self._session)
+        expires = now + timedelta(seconds=self._config.job_lease_seconds)
+        sub = (
+            select(Job.id)
             .where(Job.status == JobStatus.PENDING)
-            .order_by(Job.created_at)
+            .order_by(Job.created_at, Job.id)
+            .limit(1)
+        )
+        if job_type is not None:
+            sub = sub.where(Job.job_type == job_type)
+        result = await self._session.execute(
+            update(Job)
+            .where(Job.id.in_(sub))
+            .values(
+                status=JobStatus.CLAIMED,
+                worker_id=worker_id,
+                lease_token=secrets.token_hex(32),
+                lease_expires_at=expires,
+                attempts=Job.attempts + 1,
+            )
+            .returning(
+                Job.id,
+                Job.job_type,
+                Job.entity_id,
+                Job.snapshot_digest,
+                Job.lease_token,
+                Job.lease_expires_at,
+                Job.attempts,
+            )
+        )
+        row = result.one_or_none()
+        if row is None:
+            return None
+        return ClaimedJob(
+            job_id=row.id,
+            job_type=row.job_type,
+            entity_id=row.entity_id,
+            snapshot_digest=row.snapshot_digest,
+            lease_token=row.lease_token,
+            lease_expires_at=row.lease_expires_at,
+            attempts=row.attempts,
         )
 
-        if tournament_id:
-            query = query.where(Job.tournament_id == tournament_id)
-
-        query = query.limit(1)
-        result = await self._session.execute(query)
-        return result.scalar_one_or_none()
-
-    async def claim_job(
-        self, job_id: str, worker_id: str
-    ) -> JobClaimResponse:
-        """Atomically claim a pending job for a worker.
-
-        Returns the job with lease information. Raises if the job is
-        not in PENDING status or has already been claimed.
-        """
-        # Atomic claim: UPDATE status only if still PENDING
-        now = datetime.now(timezone.utc)
-        lease_expires = now + timedelta(seconds=self._config.job_lease_seconds)
-
+    async def heartbeat(self, job_id: str, lease_token: str) -> bool:
+        """Extend the lease of a live claim; false when the claim is stale."""
+        now = await db_clock(self._session)
+        expires = now + timedelta(seconds=self._config.job_lease_seconds)
         result = await self._session.execute(
             update(Job)
             .where(
                 Job.id == job_id,
-                Job.status == JobStatus.PENDING,
+                Job.lease_token == lease_token,
+                Job.status == JobStatus.CLAIMED,
+                Job.lease_expires_at >= now,
             )
-            .values(
-                status=JobStatus.CLAIMED,
-                worker_id=worker_id,
-                claimed_at=now,
-                lease_expires_at=lease_expires,
-            )
-            .returning(Job)
+            .values(lease_expires_at=expires)
+            .execution_options(synchronize_session=False)
+            .returning(Job.id)
         )
-        job = result.scalar_one_or_none()
+        return result.first() is not None
 
-        if not job:
-            # Job was already claimed or doesn't exist
-            existing = await self._session.execute(
-                select(Job).where(Job.id == job_id)
-            )
-            existing_job = existing.scalar_one_or_none()
-            if not existing_job:
-                raise JobNotFound(job_id)
-            if existing_job.status == JobStatus.CLAIMED:
-                raise JobAlreadyClaimed(job_id)
-            raise JobNotFound(job_id)
-
-        await self._session.flush()
-
-        return JobClaimResponse(
-            id=job.id,
-            tournament_id=job.tournament_id,
-            entrant_id=job.entrant_id,
-            opponent_entrant_id=job.opponent_entrant_id,
-            round_number=job.round_number,
-            seed=job.seed,
-            worker_id=worker_id,
-            finalizer_token=job.finalizer_token,
-            claimed_at=job.claimed_at or now,
-        )
-
-    async def finalize_job(
+    async def finalize(
         self,
+        *,
         job_id: str,
-        request: JobFinalizeRequest,
-        finalizer_token: str,
+        lease_token: str,
+        status: JobStatus,
+        error: str | None = None,
+        audit: dict[str, object] | None = None,
+        actor: Actor | None = None,
     ) -> Job:
-        """Finalize a job with results.
+        """Conditionally finalize a claimed job (lease token + validity).
 
-        Uses the finalizer token to prevent race conditions: only the
-        worker that claimed the job can finalize it.
+        The caller commits — report rows, state changes and audit written on
+        this session become durable in the same transaction.
         """
-        job = await self._get_job(job_id)
-
-        # Check lease expiration
-        if job.lease_expires_at and job.lease_expires_at < datetime.now(timezone.utc):
+        now = await db_clock(self._session)
+        job = await self.get_job(job_id)
+        if job.status in _FINALIZED:
+            raise JobAlreadyFinalized(job_id)
+        if job.lease_token != lease_token or job.status != JobStatus.CLAIMED:
             raise JobLeaseExpired(job_id)
-
-        # Check finalizer token (prevents race conditions)
-        if job.finalizer_token != finalizer_token:
-            raise JobInvalidFinalizer(job_id)
-
-        # Update job results
-        job.status = JobStatus.COMPLETED if request.error_message is None else JobStatus.FAILED
-        job.score_entrant = request.score_entrant
-        job.score_opponent = request.score_opponent
-        job.decision_time_ms = request.decision_time_ms
-        job.memory_used_mib = request.memory_used_mib
-        job.error_message = request.error_message
-
+        expires = job.lease_expires_at
+        if expires is not None and expires.tzinfo is None:
+            expires = expires.replace(tzinfo=now.tzinfo)
+        if expires is None or expires < now:
+            raise JobLeaseExpired(job_id)
+        job.status = status
+        job.last_error = error
+        job.completed_at = now
+        job.lease_token = None
         await self._session.flush()
+        edition: str | None = None
+        if audit is not None:
+            raw_edition = audit.get("edition_id")
+            if isinstance(raw_edition, str):
+                edition = raw_edition
+        await self._audit.record(
+            actor=actor or Actor.system_runner(job.worker_id or "runner"),
+            action=f"job.finalize.{status.value}",
+            resource_type="job",
+            resource_id=job_id,
+            edition_id=edition,
+            outcome="success" if status == JobStatus.COMPLETED else "failure",
+            detail=dict(audit or {}),
+        )
         return job
 
-    async def expire_stale_jobs(self) -> list[str]:
-        """Expire jobs whose lease has expired but haven't been finalized.
+    async def expire_stale(self) -> list[Job]:
+        """Handle claims whose lease expired: requeue or interrupt.
 
-        Returns list of expired job IDs.
+        Non-official jobs requeue whole (attempts are capped); an official
+        job whose claim may be consumed never re-runs automatically — it
+        becomes ``interrupted`` and needs operator reconciliation
+        (ADR-0013: the holdout claim is permanent).
         """
-        now = datetime.now(timezone.utc)
-
-        result = await self._session.execute(
-            select(Job.id)
-            .where(
-                Job.status == JobStatus.CLAIMED,
-                Job.lease_expires_at < now,
+        now = await db_clock(self._session)
+        result = await self._session.execute(select(Job).where(Job.status == JobStatus.CLAIMED))
+        stale: list[Job] = []
+        for job in result.scalars():
+            expires = job.lease_expires_at
+            if expires is None:
+                continue
+            if expires.tzinfo is None:
+                expires = expires.replace(tzinfo=now.tzinfo)
+            if expires >= now:
+                continue
+            stale.append(job)
+        changed: list[Job] = []
+        for job in stale:
+            await self._audit.record(
+                actor=Actor.system_runner("reaper"),
+                action="job.lease_expired",
+                resource_type="job",
+                resource_id=job.id,
+                outcome="failure",
+                detail={"attempts": job.attempts, "worker_id": job.worker_id},
             )
-        )
-        expired_ids = [row[0] for row in result.all()]
-
-        if expired_ids:
-            await self._session.execute(
-                update(Job)
-                .where(Job.id.in_(expired_ids))
-                .values(status=JobStatus.TIMEOUT, worker_id=None, claimed_at=None)
-            )
+            job.lease_token = None
+            job.worker_id = None
+            job.lease_expires_at = None
+            if await self._is_official(job) or job.attempts > self._config.max_requeue_attempts:
+                job.status = JobStatus.INTERRUPTED
+            else:
+                job.status = JobStatus.PENDING
+            changed.append(job)
+        if changed:
             await self._session.flush()
+        return changed
 
-        return expired_ids
+    async def _is_official(self, job: Job) -> bool:
+        if job.job_type != JobType.TOURNAMENT or job.tournament_id is None:
+            return False
+        tournament = await self._session.get(Tournament, job.tournament_id)
+        return tournament is not None and tournament.execution_class == ExecutionClass.OFFICIAL
 
     async def get_job(self, job_id: str) -> Job:
-        """Get a job by ID."""
-        return await self._get_job(job_id)
+        result = await self._session.execute(select(Job).where(Job.id == job_id))
+        job = result.scalar_one_or_none()
+        if job is None:
+            raise JobNotFound(job_id)
+        return job
+
+    async def find_job(self, job_type: JobType, entity_id: str, snapshot_digest: str) -> Job | None:
+        return await self._find(job_type, entity_id, snapshot_digest)
 
     async def list_jobs(
         self,
-        tournament_id: str | None = None,
+        *,
         status: JobStatus | None = None,
-        limit: int = 100,
-    ) -> list[Job]:
-        """List jobs with optional filters."""
-        query = select(Job).order_by(Job.created_at.desc())
-
-        if tournament_id:
-            query = query.where(Job.tournament_id == tournament_id)
-        if status:
+        job_type: JobType | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[Job], int]:
+        query = select(Job).order_by(Job.created_at, Job.id)
+        count_query = select(func.count(Job.id))
+        if status is not None:
             query = query.where(Job.status == status)
+            count_query = count_query.where(Job.status == status)
+        if job_type is not None:
+            query = query.where(Job.job_type == job_type)
+            count_query = count_query.where(Job.job_type == job_type)
+        jobs = list((await self._session.execute(query.limit(limit).offset(offset))).scalars())
+        total = int((await self._session.execute(count_query)).scalar_one())
+        return jobs, total
 
-        query = query.limit(limit)
-        result = await self._session.execute(query)
-        return list(result.scalars().all())
-
-    async def _get_job(self, job_id: str) -> Job:
-        """Get a job by ID, raising JobNotFound if missing."""
+    async def _find(self, job_type: JobType, entity_id: str, snapshot_digest: str) -> Job | None:
         result = await self._session.execute(
-            select(Job).where(Job.id == job_id)
+            select(Job).where(
+                Job.job_type == job_type,
+                Job.entity_id == entity_id,
+                Job.snapshot_digest == snapshot_digest,
+            )
         )
-        job = result.scalar_one_or_none()
-        if not job:
-            raise JobNotFound(job_id)
-        return job
+        return result.scalar_one_or_none()
 
-    async def get_pending_count(self, tournament_id: str | None = None) -> int:
-        """Get count of pending jobs."""
-        query = select(Job.id).where(Job.status == JobStatus.PENDING)
-        if tournament_id:
-            query = query.where(Job.tournament_id == tournament_id)
 
-        result = await self._session.execute(query)
-        return len(result.all())
+__all__ = ["ClaimedJob", "JobService"]

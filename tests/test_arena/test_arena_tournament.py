@@ -1,233 +1,437 @@
-"""Tests for the TournamentService (Increment 2: Queue & Tournament).
-
-Tests cover:
-- Positive: valid tournament creation, start, completion
-- Negative: invalid transitions, insufficient entrants
-- Regression: job generation, round-robin matching
-"""
+"""Tournaments: frozen ordered snapshots, idempotent start, edition separation."""
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, patch
+from collections.abc import AsyncIterator
 
 import pytest
-from sqlalchemy.ext.asyncio import AsyncSession
+from httpx import AsyncClient
+from sqlalchemy import select
 
-from src.asso.arena.config import ArenaConfig
-from src.asso.arena.errors import TournamentNotFound, TournamentAlreadyStarted
-from src.asso.arena.models import EntrantStatus, JobStatus, TournamentStatus
-from src.asso.arena.tournament_service import TournamentService
+from asso.arena.auth import Actor
+from asso.arena.config import ArenaConfig
+from asso.arena.database import session_scope
+from asso.arena.entrant_service import EntrantService
+from asso.arena.errors import (
+    EntrantNotRegistrable,
+    SnapshotConflict,
+    TournamentConflict,
+)
+from asso.arena.models import (
+    ExecutionClass,
+    Job,
+    JobType,
+    Role,
+    TournamentMode,
+    TournamentStatus,
+)
+from asso.arena.tournament_service import TournamentService
+from tests.runtime_support import demo_package
+
+pytestmark = pytest.mark.asyncio
 
 
-class TestTournamentService:
-    """Tests for TournamentService."""
+def _admin() -> Actor:
+    return Actor(id="admin-1", label="admin", role=Role.ADMIN, edition_id=None)
 
-    @pytest.fixture()
-    def test_config(self) -> ArenaConfig:
-        return ArenaConfig(
-            max_archive_bytes=21 * 1024 * 1024,
+
+async def _aiter(data: bytes) -> AsyncIterator[bytes]:
+    yield data
+
+
+async def _active_entrant(
+    config: ArenaConfig, database_url: str, edition_id: str, seed: int, label: str
+) -> str:
+    async with session_scope(database_url) as session:
+        service = EntrantService(session, config)
+        entrant, _ = await service.ingest(
+            actor=_admin(),
+            edition_id=edition_id,
+            label=label,
+            stream=_aiter(demo_package(seed)),
+        )
+        await service.apply_validation_result(
+            actor=_admin(), entrant_id=entrant.id, valid=True, manifest={"name": label}
+        )
+        return entrant.id
+
+
+async def _tournament(
+    config: ArenaConfig,
+    edition_id: str,
+    mode: TournamentMode = TournamentMode.CLONE,
+    distributions: int = 2,
+) -> str:
+    async with session_scope(config.database_url) as session:
+        tournament = await TournamentService(session, config).create(
+            actor=_admin(),
+            edition_id=edition_id,
+            name="round-robin",
+            mode=mode,
+            distributions=distributions,
+        )
+        return tournament.id
+
+
+async def _enroll(config: ArenaConfig, tournament_id: str, entrant_id: str) -> None:
+    async with session_scope(config.database_url) as session:
+        await TournamentService(session, config).add_entrant(
+            actor=_admin(), tournament_id=tournament_id, entrant_id=entrant_id
         )
 
-    @pytest.fixture()
-    def service(self, session: AsyncSession, test_config: ArenaConfig) -> TournamentService:
-        return TournamentService(session, test_config)
 
-    @pytest.mark.asyncio
-    async def test_create_tournament(self, service: TournamentService) -> None:
-        """Valid tournament creation succeeds."""
-        tournament = await service.create_tournament(
-            name="Test Tournament",
-            user_id="test-user",
-            description="A test tournament",
-            max_rounds=5,
-            min_rounds=2,
-        )
+class TestCreate:
+    async def test_create_draft(self, config: ArenaConfig, edition_id: str) -> None:
+        tournament_id = await _tournament(config, edition_id)
+        async with session_scope(config.database_url) as session:
+            tournament = await TournamentService(session, config).get_tournament(tournament_id)
+        assert tournament.status == TournamentStatus.DRAFT
+        assert tournament.snapshot_digest is None
+        assert tournament.roster is None
 
-        assert tournament.name == "Test Tournament"
-        assert tournament.user_id == "test-user"
-        assert tournament.status.value == "draft"
-        assert tournament.max_rounds == 5
-        assert tournament.min_rounds == 2
+    async def test_official_needs_a_sizing_reference(
+        self, config: ArenaConfig, edition_id: str
+    ) -> None:
+        async with session_scope(config.database_url) as session:
+            with pytest.raises(TournamentConflict):
+                await TournamentService(session, config).create(
+                    actor=_admin(),
+                    edition_id=edition_id,
+                    name="official",
+                    mode=TournamentMode.CLONE,
+                    distributions=10,
+                    execution_class=ExecutionClass.OFFICIAL,
+                )
 
-    @pytest.mark.asyncio
-    async def test_create_tournament_defaults(self, service: TournamentService) -> None:
-        """Tournament uses default values when not specified."""
-        tournament = await service.create_tournament(
-            name="Default Tournament",
-            user_id="test-user",
-        )
 
-        assert tournament.max_rounds == 10
-        assert tournament.min_rounds == 3
-        assert tournament.max_candidates_per_round == 100
-        assert tournament.use_holdout is True
-
-    @pytest.mark.asyncio
-    async def test_create_tournament_name_required(self, service: TournamentService) -> None:
-        """Tournament name is required."""
-        with pytest.raises(ValueError, match="name is required"):
-            await service.create_tournament(
-                name="  ",  # whitespace-only name
-                user_id="test-user",
+class TestEnrollment:
+    async def test_only_active_entrants_can_enroll(
+        self, config: ArenaConfig, database_url: str, edition_id: str
+    ) -> None:
+        async with session_scope(database_url) as session:
+            service = EntrantService(session, config)
+            entrant, _ = await service.ingest(
+                actor=_admin(),
+                edition_id=edition_id,
+                label="pending",
+                stream=_aiter(demo_package(20)),
             )
+            entrant_id = entrant.id
+        tournament_id = await _tournament(config, edition_id)
+        async with session_scope(database_url) as session:
+            with pytest.raises(EntrantNotRegistrable):
+                await TournamentService(session, config).add_entrant(
+                    actor=_admin(), tournament_id=tournament_id, entrant_id=entrant_id
+                )
 
-    @pytest.mark.asyncio
-    async def test_get_tournament_not_found(self, service: TournamentService) -> None:
-        """Getting a non-existent tournament raises TournamentNotFound."""
-        with pytest.raises(TournamentNotFound, match="non-existent-id"):
-            await service.get_tournament("non-existent-id")
+    async def test_duplicate_label_is_refused(
+        self, config: ArenaConfig, database_url: str, edition_id: str
+    ) -> None:
+        first = await _active_entrant(config, database_url, edition_id, 21, "same")
+        tournament_id = await _tournament(config, edition_id)
+        await _enroll(config, tournament_id, first)
+        second = await _active_entrant(config, database_url, edition_id, 22, "same")
+        async with session_scope(database_url) as session:
+            with pytest.raises(TournamentConflict):
+                await TournamentService(session, config).add_entrant(
+                    actor=_admin(), tournament_id=tournament_id, entrant_id=second
+                )
 
-    @pytest.mark.asyncio
-    async def test_list_tournaments_empty(self, service: TournamentService) -> None:
-        """List returns empty when no tournaments exist."""
-        tournaments = await service.list_tournaments()
-        assert tournaments == []
-
-    @pytest.mark.asyncio
-    async def test_start_tournament_not_found(self, service: TournamentService) -> None:
-        """Starting a non-existent tournament raises TournamentNotFound."""
-        with pytest.raises(TournamentNotFound, match="non-existent-id"):
-            await service.start_tournament("non-existent-id")
-
-    @pytest.mark.asyncio
-    async def test_start_tournament_wrong_status(self, session: AsyncSession, service: TournamentService) -> None:
-        """Starting a tournament not in DRAFT status fails."""
-        from src.asso.arena.models import Tournament
-
-        tournament = Tournament(
-            id="test-id",
-            name="Test",
-            user_id="test-user",
-            status=TournamentStatus.RUNNING,
-        )
-        session.add(tournament)
-        await session.flush()
-
-        with pytest.raises(TournamentAlreadyStarted, match="test-id"):
-            await service.start_tournament("test-id")
-
-    @pytest.mark.asyncio
-    async def test_cancel_tournament(self, service: TournamentService) -> None:
-        """Tournament in any status can be cancelled."""
-        tournament = await service.create_tournament(
-            name="Test",
-            user_id="test-user",
-        )
-
-        cancelled = await service.cancel_tournament(tournament.id)
-        assert cancelled.status.value == "cancelled"
-
-    @pytest.mark.asyncio
-    async def test_cancel_tournament_not_found(self, service: TournamentService) -> None:
-        """Cancelling a non-existent tournament raises TournamentNotFound."""
-        with pytest.raises(TournamentNotFound, match="non-existent-id"):
-            await service.cancel_tournament("non-existent-id")
-
-    @pytest.mark.asyncio
-    async def test_add_entrant_to_tournament(self, session: AsyncSession, test_config: ArenaConfig) -> None:
-        """Adding an entrant to a tournament works."""
-        service = TournamentService(session, test_config)
-
-        tournament = await service.create_tournament(
-            name="Test",
-            user_id="test-user",
-        )
-
-        # Create an entrant
-        from src.asso.arena.models import Entrant
-        entrant = Entrant(
-            id="entrant-1",
-            user_id="test-user",
-            package_sha256="abc",
-            package_size_bytes=100,
-            package_filename="test.asso",
-            status=EntrantStatus.ACTIVE,
-        )
-        session.add(entrant)
-        await session.flush()
-
-        # Add entrant to tournament
-        te = await service.add_entrant(tournament.id, "entrant-1")
-        assert te.entrant_id == "entrant-1"
-        assert te.wins == 0
-        assert te.losses == 0
-
-    @pytest.mark.asyncio
-    async def test_add_entrant_not_found(self, service: TournamentService) -> None:
-        """Adding a non-existent entrant raises TournamentNotFound."""
-        with pytest.raises(TournamentNotFound, match="non-existent-tournament"):
-            await service.add_entrant("non-existent-tournament", "non-existent-entrant")
-
-    @pytest.mark.asyncio
-    async def test_list_tournament_entrants(self, service: TournamentService) -> None:
-        """List tournament entrants works."""
-        entrants = await service.get_tournament_entrants("non-existent-tournament")
-        assert entrants == []
-
-    @pytest.mark.asyncio
-    async def test_get_tournament_entrants(self, service: TournamentService) -> None:
-        """Get tournament entrants works."""
-        entrants = await service.get_tournament_entrants("non-existent-tournament")
-        assert entrants == []
+    async def test_entrant_from_another_edition_is_refused(
+        self, config: ArenaConfig, database_url: str, edition_id: str, other_edition_id: str
+    ) -> None:
+        outside = await _active_entrant(config, database_url, other_edition_id, 23, "outside")
+        tournament_id = await _tournament(config, edition_id)
+        async with session_scope(database_url) as session:
+            with pytest.raises(EntrantNotRegistrable):
+                await TournamentService(session, config).add_entrant(
+                    actor=_admin(), tournament_id=tournament_id, entrant_id=outside
+                )
 
 
-class TestTournamentServiceJobGeneration:
-    """Tests for job generation during tournament start."""
-
-    @pytest.mark.asyncio
-    async def test_job_generation_creates_jobs(self, session: AsyncSession, test_config: ArenaConfig) -> None:
-        """Starting a tournament with entrants generates jobs."""
-        from src.asso.arena.models import Entrant, Job, Tournament, TournamentEntrant
-
-        service = TournamentService(session, test_config)
-
-        # Create tournament
-        tournament = Tournament(
-            id="tournament-1",
-            name="Test",
-            user_id="test-user",
-            status=TournamentStatus.DRAFT,
-            max_rounds=2,
-            min_rounds=1,
-        )
-        session.add(tournament)
-
-        # Create entrants
-        for i in range(4):
-            entrant = Entrant(
-                id=f"entrant-{i}",
-                user_id="test-user",
-                package_sha256=f"hash-{i}",
-                package_size_bytes=100,
-                package_filename=f"test{i}.asso",
-                status=EntrantStatus.ACTIVE,
+class TestStart:
+    async def test_start_freezes_an_ordered_roster(
+        self, config: ArenaConfig, database_url: str, edition_id: str
+    ) -> None:
+        a = await _active_entrant(config, database_url, edition_id, 30, "alpha")
+        b = await _active_entrant(config, database_url, edition_id, 31, "beta")
+        tournament_id = await _tournament(config, edition_id)
+        await _enroll(config, tournament_id, b)
+        await _enroll(config, tournament_id, a)
+        async with session_scope(database_url) as session:
+            tournament, job = await TournamentService(session, config).start(
+                actor=_admin(), tournament_id=tournament_id
             )
-            session.add(entrant)
+            assert tournament.status == TournamentStatus.RUNNING
+            assert tournament.snapshot_digest is not None
+            assert [entry["label"] for entry in tournament.roster or []] == ["beta", "alpha"]
+            assert job.job_type == JobType.TOURNAMENT
+            assert job.snapshot_digest == tournament.snapshot_digest
+            assert job.entity_id == tournament_id
 
-        # Add entrants to tournament
-        for i in range(4):
-            te = TournamentEntrant(
-                tournament_id="tournament-1",
-                entrant_id=f"entrant-{i}",
+    async def test_start_is_idempotent(
+        self, config: ArenaConfig, database_url: str, edition_id: str
+    ) -> None:
+        a = await _active_entrant(config, database_url, edition_id, 32, "a")
+        b = await _active_entrant(config, database_url, edition_id, 33, "b")
+        tournament_id = await _tournament(config, edition_id)
+        await _enroll(config, tournament_id, a)
+        await _enroll(config, tournament_id, b)
+        async with session_scope(database_url) as session:
+            _, first = await TournamentService(session, config).start(
+                actor=_admin(), tournament_id=tournament_id
             )
-            session.add(te)
+            first_id = first.id
+        async with session_scope(database_url) as session:
+            _, second = await TournamentService(session, config).start(
+                actor=_admin(), tournament_id=tournament_id
+            )
+            assert second.id == first_id
+        async with session_scope(database_url) as session:
+            jobs = (
+                (await session.execute(select(Job).where(Job.entity_id == tournament_id)))
+                .scalars()
+                .all()
+            )
+        assert len(jobs) == 1
 
-        await session.flush()
+    async def test_concurrent_start_creates_one_job(
+        self, config: ArenaConfig, database_url: str, edition_id: str
+    ) -> None:
+        import asyncio
 
-        # Start tournament (this should generate jobs)
-        # Note: In the current implementation, jobs are generated
-        # when the tournament transitions to RUNNING
-        await service.start_tournament("tournament-1")
-        await session.commit()
+        a = await _active_entrant(config, database_url, edition_id, 34, "a")
+        b = await _active_entrant(config, database_url, edition_id, 35, "b")
+        tournament_id = await _tournament(config, edition_id)
+        await _enroll(config, tournament_id, a)
+        await _enroll(config, tournament_id, b)
+        job_ids: list[str] = []
 
-        # Verify jobs were created
-        from sqlalchemy import select
-        result = await session.execute(select(Job).where(Job.tournament_id == "tournament-1"))
-        jobs = list(result.scalars().all())
+        async def start() -> None:
+            async with session_scope(database_url) as session:
+                try:
+                    _, job = await TournamentService(session, config).start(
+                        actor=_admin(), tournament_id=tournament_id
+                    )
+                    job_ids.append(job.id)
+                except (SnapshotConflict, TournamentConflict):
+                    pass
 
-        # Should have generated jobs
-        assert len(jobs) > 0
+        await asyncio.gather(start(), start(), start())
+        async with session_scope(database_url) as session:
+            jobs = (
+                (await session.execute(select(Job).where(Job.entity_id == tournament_id)))
+                .scalars()
+                .all()
+            )
+        assert len(jobs) == 1
 
-        # All jobs should be PENDING
-        for job in jobs:
-            assert job.status == JobStatus.PENDING
+    async def test_different_snapshot_after_start_is_409(
+        self, config: ArenaConfig, database_url: str, edition_id: str
+    ) -> None:
+        a = await _active_entrant(config, database_url, edition_id, 36, "a")
+        b = await _active_entrant(config, database_url, edition_id, 37, "b")
+        c = await _active_entrant(config, database_url, edition_id, 38, "c")
+        tournament_id = await _tournament(config, edition_id)
+        await _enroll(config, tournament_id, a)
+        await _enroll(config, tournament_id, b)
+        async with session_scope(database_url) as session:
+            await TournamentService(session, config).start(
+                actor=_admin(), tournament_id=tournament_id
+            )
+        # A third entrant would change the snapshot of the started tournament.
+        async with session_scope(database_url) as session:
+            with pytest.raises(TournamentConflict):
+                await TournamentService(session, config).add_entrant(
+                    actor=_admin(), tournament_id=tournament_id, entrant_id=c
+                )
+
+    async def test_too_few_entrants(
+        self, config: ArenaConfig, database_url: str, edition_id: str
+    ) -> None:
+        a = await _active_entrant(config, database_url, edition_id, 39, "a")
+        tournament_id = await _tournament(config, edition_id)
+        await _enroll(config, tournament_id, a)
+        async with session_scope(database_url) as session:
+            with pytest.raises(TournamentConflict):
+                await TournamentService(session, config).start(
+                    actor=_admin(), tournament_id=tournament_id
+                )
+
+    async def test_mixed_needs_four(
+        self, config: ArenaConfig, database_url: str, edition_id: str
+    ) -> None:
+        a = await _active_entrant(config, database_url, edition_id, 40, "a")
+        b = await _active_entrant(config, database_url, edition_id, 41, "b")
+        c = await _active_entrant(config, database_url, edition_id, 42, "c")
+        tournament_id = await _tournament(config, edition_id, mode=TournamentMode.MIXED)
+        for entrant in (a, b, c):
+            await _enroll(config, tournament_id, entrant)
+        async with session_scope(database_url) as session:
+            with pytest.raises(TournamentConflict):
+                await TournamentService(session, config).start(
+                    actor=_admin(), tournament_id=tournament_id
+                )
+
+
+class TestCalendarQuota:
+    async def test_clone_plays_are_counted_before_queueing(
+        self, config: ArenaConfig, database_url: str, edition_id: str
+    ) -> None:
+        from dataclasses import replace
+
+        eight = [
+            await _active_entrant(config, database_url, edition_id, 50 + index, f"m{index}")
+            for index in range(8)
+        ]
+        tight = replace(config, max_plays_per_tournament=100)
+        tournament_id = await _tournament(tight, edition_id, distributions=4)
+        for entrant in eight:
+            await _enroll(tight, tournament_id, entrant)
+        from asso.arena.errors import QuotaExceeded
+
+        async with session_scope(database_url) as session:
+            with pytest.raises(QuotaExceeded):
+                await TournamentService(session, tight).start(
+                    actor=_admin(), tournament_id=tournament_id
+                )
+        async with session_scope(database_url) as session:
+            jobs = (
+                (await session.execute(select(Job).where(Job.entity_id == tournament_id)))
+                .scalars()
+                .all()
+            )
+        assert jobs == []  # nothing was queued
+
+
+class TestApi:
+    async def _setup(
+        self, config: ArenaConfig, database_url: str, edition_id: str, count: int
+    ) -> str:
+        tournament_id = await _tournament(config, edition_id)
+        for index in range(count):
+            entrant_id = await _active_entrant(
+                config, database_url, edition_id, 60 + index, f"api{index}"
+            )
+            await _enroll(config, tournament_id, entrant_id)
+        return tournament_id
+
+    async def test_start_returns_202_with_job(
+        self,
+        client: AsyncClient,
+        config: ArenaConfig,
+        database_url: str,
+        edition_id: str,
+        principals: dict[str, str],
+    ) -> None:
+        tournament_id = await self._setup(config, database_url, edition_id, 2)
+        response = await client.post(
+            f"/api/v1/tournaments/{tournament_id}/start",
+            headers={"Authorization": f"Bearer {principals['admin']}"},
+        )
+        assert response.status_code == 202
+        body = response.json()
+        assert body["job_status"] == "pending"
+        assert body["tournament"]["status"] == "running"
+        assert body["tournament"]["snapshot_digest"]
+
+    async def test_results_before_completion_are_409(
+        self,
+        client: AsyncClient,
+        config: ArenaConfig,
+        database_url: str,
+        edition_id: str,
+        principals: dict[str, str],
+    ) -> None:
+        tournament_id = await self._setup(config, database_url, edition_id, 2)
+        response = await client.get(
+            f"/api/v1/tournaments/{tournament_id}/results",
+            headers={"Authorization": f"Bearer {principals['admin']}"},
+        )
+        assert response.status_code == 409
+        assert response.json()["error"]["code"] == "results_unavailable"
+
+    async def test_leaderboard_without_report_is_409(
+        self,
+        client: AsyncClient,
+        config: ArenaConfig,
+        database_url: str,
+        edition_id: str,
+        principals: dict[str, str],
+    ) -> None:
+        tournament_id = await self._setup(config, database_url, edition_id, 2)
+        response = await client.get(
+            f"/api/v1/tournaments/{tournament_id}/leaderboard",
+            headers={"Authorization": f"Bearer {principals['admin']}"},
+        )
+        assert response.status_code == 409
+
+    async def test_create_requires_known_edition(
+        self, client: AsyncClient, principals: dict[str, str]
+    ) -> None:
+        response = await client.post(
+            "/api/v1/tournaments",
+            json={
+                "name": "x",
+                "mode": "clone",
+                "distributions": 2,
+                "edition_id": "missing-edition",
+            },
+            headers={"Authorization": f"Bearer {principals['admin']}"},
+        )
+        assert response.status_code == 404
+        assert response.json()["error"]["code"] == "edition_not_found"
+
+    async def test_create_validates_mode_and_distributions(
+        self, client: AsyncClient, principals: dict[str, str], edition_id: str
+    ) -> None:
+        response = await client.post(
+            "/api/v1/tournaments",
+            json={"name": "x", "mode": "nope", "distributions": 0, "edition_id": edition_id},
+            headers={"Authorization": f"Bearer {principals['admin']}"},
+        )
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "validation_error"
+
+    async def test_coach_enrolls_only_own_entrants(
+        self,
+        client: AsyncClient,
+        config: ArenaConfig,
+        database_url: str,
+        edition_id: str,
+        principals: dict[str, str],
+    ) -> None:
+        tournament_id = await self._setup(config, database_url, edition_id, 1)
+        # The admin-created entrant is not owned by the coach.
+        entrants = (
+            await client.get(
+                "/api/v1/entrants",
+                params={"edition_id": edition_id},
+                headers={"Authorization": f"Bearer {principals['coach']}"},
+            )
+        ).json()["items"]
+        assert entrants
+        other = await client.get(
+            f"/api/v1/entrants/{entrants[0]['id']}",
+            headers={"Authorization": f"Bearer {principals['coach']}"},
+        )
+        assert other.status_code == 200
+        created = await client.post(
+            "/api/v1/tournaments",
+            json={
+                "name": "coach-owned",
+                "mode": "clone",
+                "distributions": 2,
+                "edition_id": edition_id,
+            },
+            headers={"Authorization": f"Bearer {principals['admin']}"},
+        )
+        coach_tournament = created.json()["id"]
+        response = await client.post(
+            f"/api/v1/tournaments/{coach_tournament}/entrants",
+            json={"entrant_id": entrants[0]["id"]},
+            headers={"Authorization": f"Bearer {principals['coach']}"},
+        )
+        assert response.status_code == 404
+        assert response.json()["error"]["code"] == "entrant_not_found"
+        del tournament_id
