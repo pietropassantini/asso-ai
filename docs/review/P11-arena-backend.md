@@ -20,3 +20,10 @@
 - PostgreSQL integration and the CP11 eight-model demo were not executed in this review. The branch report acknowledges SQLite substitutes and the submitted execution path produces simulated scores. There is no eight-model artifact to verify.
 
 Correct the end-to-end vertical slice first. Require a real two-model clone through upload, validation, PostgreSQL, job and verified P10 report. Then complete official recovery, mixed play and the eight-model CP11 demo before re-review. ADR-0013 remains Proposed.
+
+
+## Independent recheck of 64ee964 on 2026-12-02 — FAIL
+
+The only changed path since the first independent review is the added `reports/P11-arena-backend-review.md`. The diff from the previously reviewed implementation `5d215d1` is empty for source code, tests, migrations, dependency declarations and workflows. The added report explicitly leaves R1–R7 open. [CI for 64ee964](https://github.com/pietropassantini/asso-ai/actions/runs/46856720921) again stopped at Ruff on Python 3.12 and 3.14. Secret scan and dependency inventory passed. The previous independent local test result (101 passed, one failed) applies to the unchanged code and was not repeated for this document-only commit.
+
+For remediation use the implementation plan and ADR-0013: one dedicated runner, P05/P10 strict execution with refusal if unavailable, fail-closed provisioned credentials and package imports through `asso.arena`. The added report's references to in-process fallback, a JWT import fallback and `src.asso.arena` imports should not supersede those requirements. The next reviewable milestone is evidence of a two-model clone from upload through PostgreSQL to a verified P10 report. The full eight-model CP11 checkpoint remains open.
