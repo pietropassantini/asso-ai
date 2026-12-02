@@ -176,7 +176,6 @@ class TestLeases:
         async with session_scope(pg_config.database_url) as session:
             old = await JobService(session, pg_config).claim_next(worker_id="w1")
             assert old is not None and old.job_id == job_id
-            assert old is not None
         async with session_scope(pg_config.database_url) as session:
             now = await db_clock(session)
             await session.execute(
@@ -190,7 +189,6 @@ class TestLeases:
         async with session_scope(pg_config.database_url) as session:
             new = await JobService(session, pg_config).claim_next(worker_id="w2")
             assert new is not None and new.job_id == job_id
-            assert new is not None
         async with session_scope(pg_config.database_url) as session:
             with pytest.raises(JobLeaseExpired):
                 await JobService(session, pg_config).finalize(
