@@ -99,3 +99,20 @@ This establishes the local execution, metadata and replay fixes. End-to-end Post
 - **Full development report retention is implemented in the demo code, but this CI run did not exercise it.** It skips the demo and uploads no files. The locally repeated strict queued demo on SQLite completed the clone with 224/224 replayed and the official holdout with 224/224 replayed and certification true (official digest `6126e379813eec573dca145b392e65101a70bfa177deef560d3c2a370a03dd31`). The mixed run finished with 1,419/1,680 replayed. A measured 100 ms timeout terminated one worker and caused 260 subsequent worker-unavailable forfeits. The zero-forfeit assertion correctly failed before emitting the full development reports. This is separate from the Git regression. Keep the P10 worker budget and fail-closed behavior, and obtain a clean strict demo plus both full development reports on the corrected commit.
 
 Local default Arena suite with the workspace Git identity: **115 passed, 2 skipped, 16 deselected**. Ruff, format (174 files), mypy (164 source files) and whitespace checks passed. Secret scan and dependency inventory are green on the reviewed commit. PostgreSQL was verified from the CI job, not from a local service. CP11 and ADR-0013 remain pending.
+
+
+## Independent recheck of 39f43fd on 2026-12-02 — PASS
+
+CP11 passes independent technical review. The previous Git fixture blocker is closed. Every Git command in the temporary repo gets explicit author and committer identity and ignores the host global and system configuration. I removed inherited Git identity variables and configuration and repeated the freeze module (9 passed) and the standard Arena suite (115 passed, 2 skipped, 16 deselected). The diff whitespace check passed.
+
+[Exact-commit CI 46956424246](https://github.com/pietropassantini/asso-ai/actions/runs/46956424246) completed successfully. Both full Python 3.12 and 3.14 jobs reported 1,174 passed, 7 skipped and 16 deselected. The PostgreSQL migration and integration steps, the Arena suite and the strict demo all passed. Secret scan and dependency inventory passed.
+
+I downloaded [artifact 15646827299](https://github.com/pietropassantini/asso-ai/actions/runs/46956424246/artifacts/15646827299), checked the ZIP SHA-256 against GitHub metadata (`726dacc6f3f1dcece400dddecaada81858c9cef010eef47bcb939bd601901cb7`), and ran P10 verification directly on both full archived development reports. Each contained eight distinct strict-isolation entrants, action logs, full replay and zero forfeits. The CI holdout summary also records full replay, ledger verification and certification. I checked the holdout from its CI evidence because the private key and complete holdout report are kept outside the public artifact.
+
+| Demo | Replay | Certification | Results digest |
+|---|---:|---|---|
+| Development clone | 224/224, independent replay | Inapplicable to development | `bb5da3133c38f50bcc917e03d2f5f49121213d84dd3433562e06ce1c4fa2d5e1` |
+| Development mixed | 1680/1680, independent replay | Inapplicable to development | `72acb00d747863024b4ba70a6a09855de1b3627e73e3aa47411decdb429a8d4e` |
+| Test official holdout | 224/224, CI evidence | true | `3a53a4db0ef74b8dad25743946d35c66f161e602d1f1497a1edfc5d8c3119b7d` |
+
+PostgreSQL integration and the strict queued demo are separate CI proofs. The demo uses its SQLite fixture. The previously observed local timeout and ensuing forfeits did not recur in the reviewed strict CI demo; the P10 worker budget and fail-closed behavior are preserved. ADR-0013 remains Proposed and awaits human sign-off before merge.
