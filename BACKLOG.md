@@ -18,7 +18,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P09 | Self-play e cooperazione | CP09 | 08 | DONE |
 | P10 | Bench ufficiale | CP10 | 04, 05, 09 | DONE |
 | P11 | Arena backend | CP11 | 10 | DONE |
-| P12 | Arena UI | CP12 | 11 | TODO |
+| P12 | Arena UI | CP12 | 11 | WAITING_INDEPENDENT_REVIEW |
 | P13 | Infrastruttura e laboratori | CP13 | 07, 11 | TODO |
 | P14 | Academy: giornate 1–5 | CP14 | 07, 13 | TODO |
 | P15 | Academy: giornate 6–10 | CP15 | 09, 10, 13, 14 | TODO |
@@ -737,3 +737,12 @@ Publication 2026-12-02: `main` pushed to `351896b` (merge of
 (`46959454845`) **green**: Secret scan, Quality 3.12/3.14, Arena PostgreSQL
 integration (P11), dependency inventory. P11 **APPROVED/DONE**; ADR-0013
 **Accepted**.
+
+Note P12 (2026-12-03): Arena UI implemented on branch `p12-arena-ui`
+(commit `527b570`): Angular 22 app in `web/` (responsive, original SVG
+cards, Italian locale) plus three read-only API endpoints (`/me`, plays,
+replay) served only for completed development tournaments. Evidence in
+`reports/P12-arena-ui.md`: Python 1182 passed / 10 skipped, ruff/format/mypy
+green, web 29 Vitest tests, prod build OK, manual E2E learner/teacher.
+ADR-0014 **Proposed**: the API contract additions need human sign-off.
+Status **WAITING_INDEPENDENT_REVIEW**.
