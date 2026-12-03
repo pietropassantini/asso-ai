@@ -268,3 +268,68 @@ def test_ui_fixture_matches_the_api_contract() -> None:
         mode="json"
     )
     assert json.loads(fixture.read_text(encoding="utf-8")) == expected
+
+
+# -- review P12: result integrity of non-forfeited plays -------------------------
+
+
+def _rehash(play: dict[str, Any], actions: list[str]) -> None:
+    import hashlib
+
+    play["actions"] = " ".join(actions)
+    play["log_sha256"] = hashlib.sha256(play["actions"].encode("ascii")).hexdigest()
+
+
+def test_truncated_non_forfeit_log_is_refused() -> None:
+    """A hash-consistent but incomplete log must not be served with published points."""
+    report = copy.deepcopy(REPORT)
+    play = report["plays"][0]
+    _rehash(play, play["actions"].split(" ")[:1])
+    with pytest.raises(ReplayUnavailable, match="does not complete the hand"):
+        build_replay("t", report, 0)
+
+
+def test_non_forfeit_final_digest_and_points_must_match() -> None:
+    report = copy.deepcopy(REPORT)
+    report["plays"][0]["final_digest"] = "0" * 64
+    with pytest.raises(ReplayUnavailable, match="final digest"):
+        build_replay("t", report, 0)
+    report = copy.deepcopy(REPORT)
+    report["plays"][0]["points"] = [0, 0]
+    with pytest.raises(ReplayUnavailable, match="score mismatch"):
+        build_replay("t", report, 0)
+    report = copy.deepcopy(REPORT)
+    report["plays"][0]["points"] = None
+    with pytest.raises(ReplayUnavailable, match="no recorded points"):
+        build_replay("t", report, 0)
+
+
+class BreaksAfterTwo(Agent):
+    """Plays two legal moves, then answers an illegal action (technical forfeit)."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def act(self, observation: Observation) -> str:
+        self.calls += 1
+        return observation.legal_action_ids[0] if self.calls <= 2 else "not-an-action"
+
+
+def test_legitimate_forfeit_is_still_replayed_without_score() -> None:
+    run = run_bench(
+        [
+            custom_entrant("alpha", _first, identity="test:alpha"),
+            custom_entrant("broken", lambda _c: BreaksAfterTwo(), identity="test:broken"),
+        ],
+        mode="clone",
+        namespace="development",
+        distributions=1,
+        protocol=FAST,
+    )
+    report = build_report(run, logs=True)
+    forfeited = [i for i, p in enumerate(report["plays"]) if p["forfeit"] is not None]
+    assert forfeited, "the broken agent must forfeit at least one play"
+    replay = build_replay("t", report, forfeited[0])
+    assert replay["score"] is None
+    assert replay["play"]["forfeit"]["entrant"] == "broken"
+    assert 1 <= len(replay["frames"]) < 41

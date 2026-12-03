@@ -11,8 +11,10 @@ play is in progress:
   against its ``log_sha256`` before it is replayed.
 
 Frames are rebuilt with the engine itself (``rotated_deal`` + ``replay``) so
-the UI never re-implements the rules. A forfeited play is replayed up to the
-recorded moves and flagged; it has no final score.
+the UI never re-implements the rules. A non-forfeited play must complete the
+hand with the recorded final digest and points (as ``verify_report`` does);
+a forfeited play is replayed up to the recorded moves and flagged, without a
+final score.
 """
 
 from __future__ import annotations
@@ -23,7 +25,7 @@ from typing import Any, Final
 
 from asso.bench.schedule import base_deal, rotated_deal
 from asso.bench.seeds import deal_seed
-from asso.engine import EngineError, GameState, finish_hand, replay
+from asso.engine import EngineError, GameState, finish_hand, replay, state_digest
 from asso.engine.state import POSITIONS, TEAMS
 from asso.protocol import ProtocolError, parse_action_id
 
@@ -78,6 +80,27 @@ def _scope(state: GameState) -> dict[str, int]:
     return {team: state.hand.scope_points(team) for team in TEAMS}
 
 
+def _check_completed(
+    tournament_id: str, index: int, play: Mapping[str, Any], final: GameState
+) -> dict[str, Any]:
+    """A non-forfeited play must be a whole hand matching its record (as P10 checks).
+
+    Review P12: a hash-consistent but truncated log of a non-forfeit must not
+    be served with the published points and no computed score.
+    """
+    if not final.hand.hand_over:
+        raise ReplayUnavailable(tournament_id, f"play #{index} log does not complete the hand")
+    if state_digest(final) != play.get("final_digest"):
+        raise ReplayUnavailable(tournament_id, f"play #{index} final digest mismatch")
+    score: dict[str, Any] = finish_hand(final).score.to_dict()
+    points = play.get("points")
+    if not isinstance(points, list) or len(points) != 2:
+        raise ReplayUnavailable(tournament_id, f"play #{index} has no recorded points")
+    if score["hand_points"] != {"team_a": points[0], "team_b": points[1]}:
+        raise ReplayUnavailable(tournament_id, f"play #{index} score mismatch")
+    return score
+
+
 def build_replay(tournament_id: str, payload: Mapping[str, Any], index: int) -> dict[str, Any]:
     """Every frame of play ``index``: initial deal, then one frame per move."""
     plays = _plays(tournament_id, payload)
@@ -126,10 +149,8 @@ def build_replay(tournament_id: str, payload: Mapping[str, Any], index: int) -> 
         )
 
     score: dict[str, Any] | None = None
-    if play.get("forfeit") is None and result.final_state.hand.hand_over:
-        score = finish_hand(result.final_state).score.to_dict()
-        if score["hand_points"] != {"team_a": play["points"][0], "team_b": play["points"][1]}:
-            raise ReplayUnavailable(tournament_id, f"play #{index} score mismatch")
+    if play.get("forfeit") is None:
+        score = _check_completed(tournament_id, index, play, result.final_state)
 
     return {
         "replay_version": REPLAY_VERSION,

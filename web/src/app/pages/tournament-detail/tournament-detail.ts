@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -15,6 +16,7 @@ import { RouterLink } from '@angular/router';
 import { Entrant, Leaderboard, PlaySummary, Results, Tournament } from '../../core/api.models';
 import { ArenaApi, ArenaApiError, describeError } from '../../core/arena-api.service';
 import { AuthService } from '../../core/auth.service';
+import { RequestScope } from '../../core/request-scope';
 import { StatusChip } from '../../shared/status-chip';
 
 type Tab = 'classifica' | 'risultati' | 'partite' | 'iscrizione';
@@ -73,10 +75,19 @@ export class TournamentDetailPage {
     Math.min(this.playsOffset() + PLAYS_PAGE, this.playsTotal()),
   );
 
+  /** Reads and actions of the current tournament (review P12 B1). */
+  private readonly requests = new RequestScope();
+  /** Plays paging: a newer page cancels the previous one. */
+  private readonly playsRequests = new RequestScope();
+
   constructor() {
     effect(() => {
       const id = this.id();
       untracked(() => this.load(id));
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.requests.dispose();
+      this.playsRequests.dispose();
     });
   }
 
@@ -88,8 +99,22 @@ export class TournamentDetailPage {
   }
 
   protected load(id: string): void {
+    // Everything shown belongs to one tournament: drop it all together.
+    this.requests.reset();
+    this.playsRequests.reset();
+    this.tournament.set(null);
+    this.leaderboard.set(null);
+    this.results.set(null);
+    this.plays.set([]);
+    this.playsTotal.set(0);
+    this.playsOffset.set(0);
+    this.playsNote.set(null);
+    this.entrants.set([]);
     this.error.set(null);
-    this.api.getTournament(id).subscribe({
+    this.notice.set(null);
+    this.busy.set(false);
+    this.selectedEntrant = '';
+    this.requests.run(this.api.getTournament(id), {
       next: (t) => {
         this.tournament.set(t);
         if (t.status === 'completed') {
@@ -106,11 +131,11 @@ export class TournamentDetailPage {
   }
 
   private loadPublished(id: string): void {
-    this.api.leaderboard(id).subscribe({
+    this.requests.run(this.api.leaderboard(id), {
       next: (board) => this.leaderboard.set(board),
       error: (err: unknown) => this.error.set(describeError(err)),
     });
-    this.api.results(id).subscribe({
+    this.requests.run(this.api.results(id), {
       next: (res) => this.results.set(res),
       error: (err: unknown) => this.error.set(describeError(err)),
     });
@@ -118,7 +143,8 @@ export class TournamentDetailPage {
   }
 
   protected loadPlays(offset: number): void {
-    this.api.plays(this.id(), PLAYS_PAGE, offset).subscribe({
+    this.playsRequests.reset();
+    this.playsRequests.run(this.api.plays(this.id(), PLAYS_PAGE, offset), {
       next: (page) => {
         this.plays.set(page.items);
         this.playsTotal.set(page.total);
@@ -141,7 +167,7 @@ export class TournamentDetailPage {
     if (!edition) {
       return;
     }
-    this.api.listEntrants(edition, 'active', 200).subscribe({
+    this.requests.run(this.api.listEntrants(edition, 'active', 200), {
       next: (page) => this.entrants.set(page.items),
       error: (err: unknown) => this.error.set(describeError(err)),
     });
@@ -155,40 +181,48 @@ export class TournamentDetailPage {
     this.busy.set(true);
     this.notice.set(null);
     this.error.set(null);
-    this.api.enroll(this.id(), entrant).subscribe({
-      next: (t) => {
-        this.tournament.set(t);
-        const label = this.entrants().find((e) => e.id === entrant)?.label ?? entrant;
-        this.notice.set(`${label} iscritta al torneo.`);
-        this.selectedEntrant = '';
-        this.busy.set(false);
+    this.requests.run(
+      this.api.enroll(this.id(), entrant),
+      {
+        next: (t) => {
+          this.tournament.set(t);
+          const label = this.entrants().find((e) => e.id === entrant)?.label ?? entrant;
+          this.notice.set(`${label} iscritta al torneo.`);
+          this.selectedEntrant = '';
+          this.busy.set(false);
+        },
+        error: (err: unknown) => {
+          this.error.set(
+            err instanceof ArenaApiError && err.status === 404
+              ? 'Puoi iscrivere solo modelli caricati da te e ancora attivi in questa edizione.'
+              : describeError(err),
+          );
+          this.busy.set(false);
+        },
       },
-      error: (err: unknown) => {
-        this.error.set(
-          err instanceof ArenaApiError && err.status === 404
-            ? 'Puoi iscrivere solo modelli caricati da te e ancora attivi in questa edizione.'
-            : describeError(err),
-        );
-        this.busy.set(false);
-      },
-    });
+      { cancel: false },
+    );
   }
 
   protected start(): void {
     this.busy.set(true);
     this.notice.set(null);
     this.error.set(null);
-    this.api.start(this.id()).subscribe({
-      next: (res) => {
-        this.tournament.set(res.tournament);
-        this.notice.set(`Torneo avviato: job ${res.job_id} (${res.job_status}).`);
-        this.busy.set(false);
+    this.requests.run(
+      this.api.start(this.id()),
+      {
+        next: (res) => {
+          this.tournament.set(res.tournament);
+          this.notice.set(`Torneo avviato: job ${res.job_id} (${res.job_status}).`);
+          this.busy.set(false);
+        },
+        error: (err: unknown) => {
+          this.error.set(describeError(err));
+          this.busy.set(false);
+        },
       },
-      error: (err: unknown) => {
-        this.error.set(describeError(err));
-        this.busy.set(false);
-      },
-    });
+      { cancel: false },
+    );
   }
 
   protected teamLabel(seats: string[], team: 0 | 1): string {

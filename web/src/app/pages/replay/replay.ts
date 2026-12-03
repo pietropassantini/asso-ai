@@ -15,6 +15,7 @@ import { Replay, Tournament } from '../../core/api.models';
 import { ArenaApi, ArenaApiError, describeError } from '../../core/arena-api.service';
 import { parseCard, teamOf } from '../../core/cards';
 import { CategoryOutcome, ReplayView } from '../../core/replay-view';
+import { RequestScope } from '../../core/request-scope';
 import { CardComponent } from '../../shared/card/card';
 
 const SPEEDS = [
@@ -120,27 +121,36 @@ export class ReplayPage {
       }, SPEEDS[this.speed()].ms);
       onCleanup(() => clearInterval(timer));
     });
-    inject(DestroyRef).onDestroy(() => this.playing.set(false));
+    inject(DestroyRef).onDestroy(() => {
+      this.playing.set(false);
+      this.requests.dispose();
+    });
   }
 
+  /** Reads of the current (tournament, play) only: older ones are cancelled. */
+  private readonly requests = new RequestScope();
+
   private load(id: string, index: number): void {
+    this.requests.reset();
     this.error.set(null);
     this.view.set(null);
+    this.tournament.set(null);
+    this.totalPlays.set(null);
     this.step.set(0);
     this.playing.set(false);
     if (!Number.isInteger(index) || index < 0) {
       this.error.set('Smazzata non valida.');
       return;
     }
-    this.api.getTournament(id).subscribe({
+    this.requests.run(this.api.getTournament(id), {
       next: (t) => this.tournament.set(t),
       error: () => undefined,
     });
-    this.api.plays(id, 1, 0).subscribe({
+    this.requests.run(this.api.plays(id, 1, 0), {
       next: (page) => this.totalPlays.set(page.total),
       error: () => this.totalPlays.set(null),
     });
-    this.api.replay(id, index).subscribe({
+    this.requests.run(this.api.replay(id, index), {
       next: (replay: Replay) => {
         this.view.set(new ReplayView(replay));
       },

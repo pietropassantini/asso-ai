@@ -83,4 +83,53 @@ describe('TournamentDetailPage', () => {
     http.expectNone((r) => r.url.includes('/plays'));
     http.verify();
   });
+
+  it("drops a previous tournament's published data when the route changes (review P12 B1)", async () => {
+    const { fixture, http } = await setup('student', { ...T, status: 'completed' });
+    const board = http.expectOne('/api/v1/tournaments/t1/leaderboard');
+    const results = http.expectOne('/api/v1/tournaments/t1/results');
+    const plays = http.expectOne((r) => r.url === '/api/v1/tournaments/t1/plays');
+
+    fixture.componentRef.setInput('id', 't2');
+    fixture.detectChanges();
+    expect([board.cancelled, results.cancelled, plays.cancelled]).toEqual([true, true, true]);
+    http
+      .expectOne('/api/v1/tournaments/t2')
+      .flush({ ...T, id: 't2', name: 'Grand', status: 'running' });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('h1')?.textContent).toContain('Grand');
+    expect(el.querySelectorAll('table').length).toBe(0);
+    expect(el.textContent).toContain('pubblicata alla fine');
+    http.verify();
+  });
+
+  it('a stale plays page never replaces the newest page', async () => {
+    const { fixture, http } = await setup('student', { ...T, status: 'completed' });
+    http
+      .expectOne('/api/v1/tournaments/t1/leaderboard')
+      .flush({ tournament_id: 't1', mode: 'clone', certified: false, leaderboard: [] });
+    http.expectOne('/api/v1/tournaments/t1/results').flush({
+      tournament_id: 't1',
+      status: 'completed',
+      mode: 'clone',
+      certified: false,
+      results_digest: 'd',
+      results: {},
+      verification: {},
+    });
+    http
+      .expectOne((r) => r.url === '/api/v1/tournaments/t1/plays' && r.params.get('offset') === '0')
+      .flush({ tournament_id: 't1', items: [], total: 60, limit: 20, offset: 0 });
+    const page = fixture.componentInstance as unknown as { loadPlays(o: number): void };
+    page.loadPlays(20);
+    const stale = http.expectOne((r) => r.params.get('offset') === '20');
+    page.loadPlays(40);
+    expect(stale.cancelled).toBe(true);
+    http
+      .expectOne((r) => r.params.get('offset') === '40')
+      .flush({ tournament_id: 't1', items: [], total: 60, limit: 20, offset: 40 });
+    http.verify();
+  });
 });
