@@ -1,6 +1,8 @@
 # P11 — Arena backend · implementation report (remediation of the FAIL review)
 
-Branch `p11-arena-backend`. Status **APPROVED**.
+Branch `p11-arena-backend`. Status **DONE** — merged into `main` as
+`351896b`; exact-merge CI run 131 (`46959454845`) green (Secret scan, Quality
+3.12/3.14, Arena PostgreSQL integration, dependency inventory).
 
 - Independent recheck **PASS** on `39f43fd` (review record `2293583`).
   CI run `46956424246` passed: Quality 3.12/3.14 (1,174 passed, 7 skipped,

@@ -2,7 +2,7 @@
 
 | Campo | Valore |
 |---|---|
-| Stato | **APPROVED** (recheck PASS su `39f43fd`, review `2293583`; sign-off umano 2026-12-02; ADR-0013 Accepted) |
+| Stato | **DONE** (merge in `main` come `351896b`, CI 131 `46959454845` verde; recheck PASS su `39f43fd`, review `2293583`; sign-off umano 2026-12-02; ADR-0013 Accepted) |
 | Dipendenza | P10 DONE, ADR-0012 Accepted |
 | Riferimenti | PRD §2, §4 P11 e §5, ADR-0007, ADR-0012, ADR-0013 (Accepted) |
 | Branch | `p11-arena-backend` |

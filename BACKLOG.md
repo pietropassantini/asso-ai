@@ -17,7 +17,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P08 | Reinforcement learning | CP08 | 07 | DONE |
 | P09 | Self-play e cooperazione | CP09 | 08 | DONE |
 | P10 | Bench ufficiale | CP10 | 04, 05, 09 | DONE |
-| P11 | Arena backend | CP11 | 10 | APPROVED |
+| P11 | Arena backend | CP11 | 10 | DONE |
 | P12 | Arena UI | CP12 | 11 | TODO |
 | P13 | Infrastruttura e laboratori | CP13 | 07, 11 | TODO |
 | P14 | Academy: giornate 1–5 | CP14 | 07, 13 | TODO |
@@ -731,3 +731,9 @@ scan, dependency inventory; CP11 artifact `15646827299` P10-verified: clone
 **human sign-off** ("P11 pass e ADR-0013 approvato"). **ADR-0013
 Accepted**, P11 **APPROVED**. Merge `p11-arena-backend` → `main` follows
 this record.
+
+Publication 2026-12-02: `main` pushed to `351896b` (merge of
+`p11-arena-backend`, branch head `18af4b1`). Exact-merge CI run 131
+(`46959454845`) **green**: Secret scan, Quality 3.12/3.14, Arena PostgreSQL
+integration (P11), dependency inventory. P11 **APPROVED/DONE**; ADR-0013
+**Accepted**.
