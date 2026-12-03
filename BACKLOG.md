@@ -746,3 +746,12 @@ replay) served only for completed development tournaments. Evidence in
 green, web 29 Vitest tests, prod build OK, manual E2E learner/teacher.
 ADR-0014 **Proposed**: the API contract additions need human sign-off.
 Status **WAITING_INDEPENDENT_REVIEW**.
+
+Note P12 remediation (2026-12-03): independent review `2248c31` was **FAIL**
+(B1: late HTTP answers could render a previous replay under a running
+tournament; hardening: truncated non-forfeit logs). Fixed in `5dd44c7`:
+route-scoped, cancellable reads in replay and tournament detail, and
+non-forfeit replays must complete the hand with the recorded digest and
+points. Out-of-order regressions fail on the old code and pass now (web 38
+tests). Evidence in `reports/P12-arena-ui.md`. Status stays
+**WAITING_INDEPENDENT_REVIEW**; ADR-0014 still Proposed.

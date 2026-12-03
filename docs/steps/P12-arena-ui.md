@@ -2,7 +2,7 @@
 
 | Campo | Valore |
 |---|---|
-| Stato | **WAITING_INDEPENDENT_REVIEW** (implementazione `527b570`) |
+| Stato | **WAITING_INDEPENDENT_REVIEW** (implementazione `527b570`; review FAIL `2248c31`; rimedio `5dd44c7`) |
 | Dipendenza | P11 DONE, ADR-0013 Accepted |
 | Riferimenti | PRD §1, §4 P12, §7; ADR-0013; ADR-0014 (Proposed) |
 | Branch | `p12-arena-ui` |
@@ -35,3 +35,11 @@ tavolo è un visualizzatore di replay.
   verificati contro il report; fixture UI generata dall'API e confrontata
   da un test Python.
 - [ ] Review indipendente e sign-off umano su ADR-0014.
+
+## Rimedio review FAIL (`2248c31`)
+
+- B1: letture legate alla rotta attiva (`RequestScope`), annullate al cambio
+  di torneo/smazzata e alla distruzione; stato della vista azzerato in
+  blocco; test con risposte HTTP fuori ordine.
+- Integrità: una giocata senza forfait deve completare la mano con digest
+  finale e punti registrati; i forfait restano visibili senza punteggio.

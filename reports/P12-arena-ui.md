@@ -1,7 +1,8 @@
 # P12 — Arena UI · implementation report
 
-Branch `p12-arena-ui`, implementation commit `527b570` (base `main` @
-`224d01d`). Status **WAITING_INDEPENDENT_REVIEW**. PASS is **not** declared
+Branch `p12-arena-ui`, implementation commit `527b570`, remediation commit
+`5dd44c7` (base `main` @ `224d01d`). Status **WAITING_INDEPENDENT_REVIEW**
+(recheck of the FAIL review `2248c31`). PASS is **not** declared
 here: it needs an independent review and a human sign-off on ADR-0014.
 
 ## Scope delivered
@@ -82,3 +83,23 @@ queued locally.
   viewable by design.
 - No live view of running matches; no human play (P1).
 - Deployment/TLS/reverse proxy are P13.
+
+## Remediation of the FAIL review (`2248c31`, reviewed `72fd96f`)
+
+| Finding | Fix (`5dd44c7`) | Evidence |
+|---|---|---|
+| **B1** late responses render the wrong replay (and unguarded reads in tournament detail) | `web/src/app/core/request-scope.ts`: `reset()` cancels every in-flight read and opens a new generation, `run()` delivers only current-generation answers, `dispose()` on destroy. `ReplayPage.load` resets view, tournament metadata, play total and step together; `TournamentDetailPage.load` resets tournament, leaderboard, results, plays (items/total/offset/note), entrants, notices; plays paging has its own scope; enroll/start are not aborted (`cancel: false`) but stale answers are ignored. | New Vitest regressions with out-of-order `HttpTestingController` delivery: completed → running tournament (old requests cancelled, 0 cards, alert, current title), play 0 → play 1 (only play 1 shown), destroy cancels reads, detail route change drops published data, stale plays page cancelled; `RequestScope` unit tests. **All 5 component regressions fail on the previous code** (checked by stashing the fix: 5 failed / 33 passed) and pass now. |
+| Hardening: non-forfeit with truncated log | `asso.arena.replay._check_completed`: a non-forfeited play must end the hand, match the recorded `final_digest`, have recorded points and match them (as `verify_report`); forfeits keep frames and `score: null`. | `test_truncated_non_forfeit_log_is_refused`, `test_non_forfeit_final_digest_and_points_must_match` (both fail on the previous code), `test_legitimate_forfeit_is_still_replayed_without_score` (real P10 forfeit). |
+
+Remediation checks (Windows, Python 3.14.0, Node 24.19.0):
+
+| Command | Outcome |
+|---|---|
+| `pytest tests/test_arena/test_arena_replay.py` | 14 passed |
+| `ruff check .`, `ruff format --check .`, `mypy` | green (177 files formatted, 166 sources) |
+| `npm run format:check`, `npm run test:ci` | formatted; **7 files, 38 tests passed** |
+| `npm run build:prod` | OK, 310.71 kB raw / 85.09 kB transfer |
+| full `pytest` | **1185 passed, 10 skipped, 16 deselected** |
+
+The manual browser walkthrough was not repeated for this remediation (the
+fix changes request lifecycle only; covered by the component tests above).
