@@ -127,6 +127,61 @@ class TournamentsPage(BaseModel):
     offset: int
 
 
+# --- Replay (P12: completed development plays only) ---
+
+
+class PlaySummaryOut(BaseModel):
+    index: int
+    distribution: int
+    rotation: int
+    swap: int
+    seats: list[str]
+    points: list[int] | None = None
+    forfeit: dict[str, Any] | None = None
+
+
+class PlaysPage(BaseModel):
+    tournament_id: str
+    items: list[PlaySummaryOut]
+    total: int
+    limit: int
+    offset: int
+
+
+class ReplayFrameOut(BaseModel):
+    move: int
+    position: int | None = None
+    card: str | None = None
+    capture: list[str]
+    scopa: bool
+    table: list[str]
+    hands: dict[str, list[str]]
+    piles: dict[str, int]
+    scope: dict[str, int]
+    turn: int | None = None
+
+
+class ReplayResponse(BaseModel):
+    replay_version: str
+    tournament_id: str
+    play: PlaySummaryOut
+    dealer: int
+    frames: list[ReplayFrameOut]
+    score: dict[str, Any] | None = None
+
+
+# --- Principal ---
+
+
+class MeResponse(BaseModel):
+    """The authenticated principal as the UI needs it (never the token)."""
+
+    id: str
+    label: str
+    role: str
+    edition_id: str | None = None
+
+
 # --- Jobs ---
 
 
@@ -201,6 +256,11 @@ __all__ = [
     "JobsPage",
     "LeaderboardEntryOut",
     "LeaderboardResponse",
+    "MeResponse",
+    "PlaySummaryOut",
+    "PlaysPage",
+    "ReplayFrameOut",
+    "ReplayResponse",
     "ResultsResponse",
     "RosterEntryOut",
     "TournamentCreate",

@@ -1,0 +1,144 @@
+<div class="page">
+  <div class="grid-2 top">
+    <section class="panel" aria-labelledby="upload-title">
+      <h1 id="upload-title">Carica un modello</h1>
+      <p class="muted">
+        Un solo archivio <span class="mono">.asso</span> (manifest, model.onnx, checksum). Dopo il
+        caricamento l'Arena lo valida in modo stretto, isolato: solo i modelli «Attivi» si iscrivono
+        ai tornei.
+      </p>
+      <form (ngSubmit)="upload()" novalidate>
+        @if (auth.isAdmin()) {
+          <div class="field">
+            <label for="up-edition">Edizione</label>
+            <input
+              id="up-edition"
+              name="edition"
+              [ngModel]="edition.current()"
+              (ngModelChange)="setEdition($event)"
+            />
+          </div>
+        }
+        <div
+          class="drop"
+          [class.drop--over]="dragOver()"
+          (dragover)="$event.preventDefault(); dragOver.set(true)"
+          (dragleave)="dragOver.set(false)"
+          (drop)="drop($event)"
+        >
+          <input id="up-file" class="sr-only" type="file" accept=".asso" (change)="pick($event)" />
+          <label for="up-file" class="drop-label">
+            @if (file(); as f) {
+              <strong>{{ f.name }}</strong>
+              <span class="muted">{{ f.size / 1024 | number: '1.0-0' }} KiB</span>
+            } @else {
+              <strong>Trascina qui l'archivio</strong>
+              <span class="muted">oppure tocca per sceglierlo</span>
+            }
+          </label>
+        </div>
+        <div class="field">
+          <label for="up-label">Nome del modello</label>
+          <input id="up-label" name="label" maxlength="128" [(ngModel)]="label" />
+        </div>
+        @if (error(); as message) {
+          <p class="alert alert--error" role="alert">{{ message }}</p>
+        }
+        @if (notice(); as n) {
+          <p class="alert alert--ok" role="status">{{ n }}</p>
+        }
+        <button class="btn btn--gold" type="submit" [disabled]="uploading()">
+          {{ uploading() ? 'Caricamento…' : 'Carica' }}
+        </button>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="stats-title">
+      <h2 id="stats-title">Edizione</h2>
+      <p class="mono">{{ edition.current() || '—' }}</p>
+      <dl class="stats">
+        <div>
+          <dt>Modelli</dt>
+          <dd>{{ items().length }}</dd>
+        </div>
+        <div>
+          <dt>In validazione</dt>
+          <dd>{{ pending() }}</dd>
+        </div>
+      </dl>
+      <button type="button" class="btn" (click)="load()">Aggiorna stato</button>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="list-title">
+    <div class="row">
+      <h2 id="list-title">Le mie AI</h2>
+      <span class="spacer"></span>
+      <div class="field inline">
+        <label for="e-status">Stato</label>
+        <select id="e-status" [ngModel]="status()" (ngModelChange)="setStatus($event)">
+          <option value="">Tutti</option>
+          <option value="pending_validation">In validazione</option>
+          <option value="active">Attivi</option>
+          <option value="rejected">Rifiutati</option>
+          <option value="archived">Archiviati</option>
+        </select>
+      </div>
+    </div>
+    @if (loading()) {
+      <p class="muted" role="status">Caricamento…</p>
+    } @else if (!items().length) {
+      <p class="muted">Nessun modello in questa edizione.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="data data--stack">
+          <thead>
+            <tr>
+              <th scope="col">Nome</th>
+              <th scope="col">Stato</th>
+              <th scope="col">SHA-256</th>
+              <th scope="col" class="num">Dimensione</th>
+              <th scope="col">Input / opset</th>
+              <th scope="col">Caricato</th>
+              @if (auth.isAdmin()) {
+                <th scope="col"><span class="sr-only">Azioni</span></th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (e of items(); track e.id) {
+              <tr>
+                <td data-label="Nome">
+                  {{ e.label }}
+                  @if (e.rejection_reason) {
+                    <div class="reject">{{ e.rejection_reason }}</div>
+                  }
+                </td>
+                <td data-label="Stato"><app-status-chip [status]="e.status" /></td>
+                <td data-label="SHA-256">
+                  <span class="mono" [title]="e.package_sha256"
+                    >{{ e.package_sha256.slice(0, 16) }}…</span
+                  >
+                </td>
+                <td data-label="Dimensione" class="num">
+                  {{ e.package_size_bytes / 1024 | number: '1.0-0' }} KiB
+                </td>
+                <td data-label="Input / opset">{{ e.input_dim ?? '—' }} / {{ e.opset ?? '—' }}</td>
+                <td data-label="Caricato">{{ e.created_at | date: 'short' }}</td>
+                @if (auth.isAdmin()) {
+                  <td data-label="Azioni">
+                    @if (e.status !== 'archived') {
+                      <button type="button" class="btn btn--danger" (click)="archive(e)">
+                        Archivia
+                      </button>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>

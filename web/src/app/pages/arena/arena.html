@@ -1,0 +1,75 @@
+<div class="page">
+  <section class="hero panel">
+    <div class="hero-text">
+      <h1>Benvenuto nell'Arena, {{ auth.me()?.label }}</h1>
+      <p class="muted">
+        Qui le AI dei discenti si sfidano a Scopone scientifico. Riguarda le smazzate dei tornei
+        conclusi, studia le classifiche con la loro incertezza e confronta i modelli.
+      </p>
+      <div class="row">
+        <a class="btn btn--gold" routerLink="/tornei">Vai ai tornei</a>
+        @if (auth.isStaff()) {
+          <a class="btn" routerLink="/le-mie-ai">Carica un modello</a>
+        }
+      </div>
+    </div>
+    <div class="hero-cards" aria-hidden="true">
+      <app-card card="7D" size="large" />
+      <app-card card="10C" size="large" />
+      <app-card card="AS" size="large" />
+      <app-card card="5B" size="large" />
+    </div>
+  </section>
+
+  @if (error(); as message) {
+    <p class="alert alert--error" role="alert">{{ message }}</p>
+  }
+
+  @if (running().length) {
+    <section class="panel" aria-labelledby="running-title">
+      <h2 id="running-title">In corso</h2>
+      <p class="muted">
+        Le partite in corso non si possono guardare: le mani restano nascoste fino alla fine del
+        torneo.
+      </p>
+      <ul class="cards-list">
+        @for (t of running(); track t.id) {
+          <li>
+            <a [routerLink]="['/tornei', t.id]">{{ t.name }}</a>
+            <app-status-chip [status]="t.status" />
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <section class="panel" aria-labelledby="recent-title">
+    <h2 id="recent-title">Tornei conclusi</h2>
+    @if (loading()) {
+      <p class="muted" role="status">Caricamento…</p>
+    } @else if (!completed().length) {
+      <p class="muted">Nessun torneo concluso per ora.</p>
+    } @else {
+      <ul class="tiles">
+        @for (t of completed(); track t.id) {
+          <li class="tile">
+            <h3>
+              <a [routerLink]="['/tornei', t.id]">{{ t.name }}</a>
+            </h3>
+            <p class="muted small">
+              {{ t.mode === 'clone' ? 'Clone' : 'Mixed' }} · {{ t.roster.length }} AI ·
+              {{ t.distributions }} distribuzioni
+            </p>
+            <p class="muted small">Concluso {{ t.completed_at | date: 'short' }}</p>
+            <div class="row">
+              <a class="btn" [routerLink]="['/tornei', t.id]">Classifica</a>
+              @if (t.execution_class === 'development') {
+                <a class="btn btn--gold" [routerLink]="['/tornei', t.id, 'replay', 0]">Replay</a>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</div>

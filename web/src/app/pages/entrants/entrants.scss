@@ -1,0 +1,49 @@
+.top {
+  margin-bottom: 16px;
+  align-items: start;
+}
+.drop {
+  border: 2px dashed var(--line);
+  border-radius: 12px;
+  margin-bottom: 14px;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease;
+  &:focus-within {
+    border-color: var(--gold);
+  }
+}
+.drop--over {
+  border-color: var(--gold);
+  background: rgb(232 193 92 / 8%);
+}
+.drop-label {
+  display: grid;
+  gap: 4px;
+  place-items: center;
+  padding: 28px 12px;
+  cursor: pointer;
+  text-align: center;
+}
+.stats {
+  display: flex;
+  gap: 28px;
+  margin: 12px 0 16px;
+  dt {
+    color: var(--muted);
+    font-size: 0.82rem;
+  }
+  dd {
+    margin: 0;
+    font: 600 1.8rem var(--serif);
+  }
+}
+.inline {
+  margin: 0;
+  min-width: 180px;
+}
+.reject {
+  color: #ffb4b4;
+  font-size: 0.85rem;
+  margin-top: 4px;
+}

@@ -1,0 +1,40 @@
+<div class="login-wrap">
+  <section class="panel login" aria-labelledby="login-title">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M16 2 L29 28 H22 L16 15 L10 28 H3 Z" />
+    </svg>
+    <h1 id="login-title">Entra nell'Arena</h1>
+    <p class="muted">
+      Usa la credenziale personale fornita dal docente o dall'amministratore. Resta solo in questa
+      scheda e si cancella alla chiusura.
+    </p>
+
+    @if (scaduta()) {
+      <p class="alert alert--info" role="status">Sessione scaduta: accedi di nuovo.</p>
+    }
+
+    <form (ngSubmit)="submit()" novalidate>
+      <div class="field">
+        <label for="token">Credenziale</label>
+        <input
+          id="token"
+          name="token"
+          type="password"
+          autocomplete="off"
+          spellcheck="false"
+          [(ngModel)]="token"
+          [attr.aria-invalid]="error() ? true : null"
+          aria-describedby="token-hint"
+          required
+        />
+        <span id="token-hint" class="hint">Inizia con <span class="mono">asso_</span>.</span>
+      </div>
+      @if (error(); as message) {
+        <p class="alert alert--error" role="alert">{{ message }}</p>
+      }
+      <button class="btn btn--gold submit" type="submit" [disabled]="busy()">
+        {{ busy() ? 'Verifica…' : 'Accedi' }}
+      </button>
+    </form>
+  </section>
+</div>

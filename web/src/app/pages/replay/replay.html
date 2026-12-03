@@ -1,0 +1,278 @@
+<div class="page replay-page">
+  <p class="crumbs">
+    <a routerLink="/tornei">Tornei</a> ›
+    <a [routerLink]="['/tornei', id()]">{{ tournament()?.name ?? 'Torneo' }}</a> ›
+    <span>Smazzata {{ playIndex() + 1 }}</span>
+  </p>
+
+  @if (error(); as message) {
+    <p class="alert alert--error" role="alert">{{ message }}</p>
+  }
+
+  @if (view(); as v) {
+    <div class="layout">
+      <!-- Left: score panel -->
+      <aside class="side side--left panel" aria-labelledby="score-title">
+        <h2 id="score-title" class="table-title">Smazzata {{ playIndex() + 1 }}</h2>
+        <p class="subtitle">Scopone scientifico</p>
+        @if (board(); as b) {
+          <div class="score score--noi">
+            <span>NOI</span><strong>{{ b.noi }}</strong>
+          </div>
+          <div class="score score--loro">
+            <span>LORO</span><strong>{{ b.loro }}</strong>
+          </div>
+          <p class="muted tiny">{{ b.final ? 'Punti della smazzata' : 'Scope finora' }}</p>
+          <div class="divider" aria-hidden="true">◆</div>
+          <dl class="cats">
+            <div>
+              <dt><span class="ico" aria-hidden="true">▤</span>Carte</dt>
+              <dd>{{ b.carte[0] }} – {{ b.carte[1] }}</dd>
+            </div>
+            <div>
+              <dt><span class="ico ico--d" aria-hidden="true">●</span>Denari</dt>
+              <dd [class]="'o-' + b.denari">{{ outcome(b.denari) }}</dd>
+            </div>
+            <div>
+              <dt><span class="ico ico--g" aria-hidden="true">♛</span>Settebello</dt>
+              <dd [class]="'o-' + b.settebello">{{ outcome(b.settebello) }}</dd>
+            </div>
+            <div>
+              <dt><span class="ico ico--g" aria-hidden="true">❦</span>Primiera</dt>
+              <dd [class]="'o-' + b.primiera">{{ outcome(b.primiera) }}</dd>
+            </div>
+            <div>
+              <dt><span class="ico" aria-hidden="true">✦</span>Scope</dt>
+              <dd>{{ b.scope[0] }} – {{ b.scope[1] }}</dd>
+            </div>
+          </dl>
+          <div class="divider" aria-hidden="true">◆</div>
+        }
+        <p class="muted tiny foot">
+          {{ tournament()?.mode === 'mixed' ? 'Torneo mixed' : 'Torneo clone' }} · distribuzione
+          {{ v.replay.play.distribution }}
+        </p>
+      </aside>
+
+      <!-- Center: the table -->
+      <section class="table-area" aria-label="Tavolo da gioco">
+        <div class="felt">
+          @for (seat of seats(); track seat.position; let i = $index) {
+            <div
+              class="seat"
+              [class]="'seat seat--' + ['bottom', 'right', 'top', 'left'][i]"
+              [class.seat--turn]="seat.isTurn"
+            >
+              <div class="nameplate" [class.nameplate--mine]="seat.partner">
+                <span class="avatar" aria-hidden="true">{{ initial(seat.player) }}</span>
+                <span class="who">{{ seat.player }}</span>
+                <span class="chip chip--ai">Posto {{ seat.position }}</span>
+                <span class="count" aria-hidden="true">{{ seat.count }} carte</span>
+                @if (seat.isTurn) {
+                  <span class="sr-only">di turno</span>
+                }
+              </div>
+              @if (i !== 0) {
+                <div
+                  class="hand hand--small"
+                  [attr.aria-label]="seat.player + ': ' + seat.count + ' carte'"
+                  role="group"
+                >
+                  @if (seat.cards; as cards) {
+                    @for (c of cards; track c) {
+                      <app-card [card]="c" size="small" />
+                    }
+                  } @else {
+                    @for (n of range(seat.count); track n) {
+                      <app-card size="small" />
+                    }
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          <div class="center">
+            <div
+              class="table-cards"
+              role="group"
+              [attr.aria-label]="'Carte in tavola: ' + (frame()?.table?.length ?? 0)"
+            >
+              @for (c of frame()?.table ?? []; track c) {
+                <app-card [card]="c" [highlight]="c === frame()?.card" />
+              } @empty {
+                <span class="empty muted">Tavola vuota</span>
+              }
+            </div>
+            <div class="banner" aria-live="polite">{{ status() }}</div>
+            @if (lastMove(); as m) {
+              <div class="last-move" [class.last-move--scopa]="m.scopa">
+                <span>{{ m.player }}:</span>
+                <app-card [card]="m.card" size="small" [highlight]="true" />
+                @if (m.capture.length) {
+                  <span aria-hidden="true">→</span>
+                  @for (c of m.capture; track c) {
+                    <app-card [card]="c" size="small" />
+                  }
+                  @if (m.scopa) {
+                    <strong class="scopa">Scopa!</strong>
+                  }
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Bottom hand (viewpoint) -->
+        @if (seats()[0]; as me) {
+          <div class="my-hand" role="group" [attr.aria-label]="'Mano di ' + me.player">
+            @for (c of me.cards ?? []; track c) {
+              <app-card [card]="c" size="large" />
+            } @empty {
+              <span class="muted">Nessuna carta in mano</span>
+            }
+          </div>
+        }
+
+        <!-- Controls -->
+        <div class="controls panel" role="group" aria-label="Controlli del replay">
+          <div class="row transport">
+            <button
+              type="button"
+              class="btn btn--icon"
+              (click)="goto(0)"
+              [disabled]="step() === 0"
+              aria-label="Inizio"
+            >
+              ⏮
+            </button>
+            <button
+              type="button"
+              class="btn btn--icon"
+              (click)="goto(step() - 1)"
+              [disabled]="step() === 0"
+              aria-label="Mossa precedente"
+            >
+              ◀
+            </button>
+            <button
+              type="button"
+              class="btn btn--gold play"
+              (click)="toggle()"
+              [attr.aria-pressed]="playing()"
+            >
+              {{ playing() ? '⏸ Pausa' : '▶ Riproduci' }}
+            </button>
+            <button
+              type="button"
+              class="btn btn--icon"
+              (click)="goto(step() + 1)"
+              [disabled]="step() >= lastIndex()"
+              aria-label="Mossa successiva"
+            >
+              ▶
+            </button>
+            <button
+              type="button"
+              class="btn btn--icon"
+              (click)="goto(lastIndex())"
+              [disabled]="step() >= lastIndex()"
+              aria-label="Fine"
+            >
+              ⏭
+            </button>
+          </div>
+          <div class="slider">
+            <label for="step">Mossa {{ step() }} di {{ lastIndex() }}</label>
+            <input
+              id="step"
+              type="range"
+              min="0"
+              [max]="lastIndex()"
+              [value]="step()"
+              (input)="playing.set(false); goto(+$any($event.target).value)"
+            />
+          </div>
+          <div class="row options">
+            <div class="field">
+              <label for="viewpoint">Punto di vista</label>
+              <select
+                id="viewpoint"
+                [value]="viewpoint()"
+                (change)="setViewpoint($any($event.target).value)"
+              >
+                @for (p of [1, 2, 3, 4]; track p) {
+                  <option [value]="p" [selected]="p === viewpoint()">
+                    Posto {{ p }} · {{ v.player(p) }}
+                  </option>
+                }
+              </select>
+            </div>
+            <div class="field">
+              <label for="speed">Velocità</label>
+              <select id="speed" (change)="speed.set(+$any($event.target).value)">
+                @for (s of speeds; track s.ms; let i = $index) {
+                  <option [value]="i" [selected]="i === speed()">{{ s.label }}</option>
+                }
+              </select>
+            </div>
+            <label class="toggle">
+              <input
+                type="checkbox"
+                [checked]="revealAll()"
+                (change)="revealAll.set($any($event.target).checked)"
+              />
+              Mostra tutte le mani
+            </label>
+          </div>
+          <p class="muted tiny">Tastiera: ← → per le mosse, spazio per riprodurre, Home/Fine.</p>
+        </div>
+      </section>
+
+      <!-- Right: team + log -->
+      <aside class="side side--right panel">
+        <h2>La squadra</h2>
+        <ul class="team">
+          @for (m of team(); track m.position) {
+            <li>
+              <span class="avatar" aria-hidden="true">{{ initial(m.player) }}</span>
+              <span
+                ><strong>{{ m.player }}</strong
+                ><br /><span class="muted tiny">Posto {{ m.position }}</span></span
+              >
+            </li>
+          }
+        </ul>
+        <div class="divider" aria-hidden="true">◆</div>
+        <h2 id="log-title">Registro mosse</h2>
+        <ol class="log" aria-labelledby="log-title">
+          @for (e of log(); track e.move) {
+            <li [class]="'log-' + e.kind" [class.log--mine]="isMine(e.position)">
+              <app-card [card]="e.card" size="small" />
+              <span
+                ><span class="muted tiny">{{ e.move }}.</span> {{ e.text }}</span
+              >
+            </li>
+          } @empty {
+            <li class="muted">Nessuna mossa: carte appena distribuite.</li>
+          }
+        </ol>
+        <div class="row nav-plays">
+          <button type="button" class="btn" [disabled]="playIndex() === 0" (click)="openPlay(-1)">
+            ‹ Smazzata prec.
+          </button>
+          <button
+            type="button"
+            class="btn"
+            [disabled]="totalPlays() !== null && playIndex() + 1 >= totalPlays()!"
+            (click)="openPlay(1)"
+          >
+            Smazzata succ. ›
+          </button>
+        </div>
+      </aside>
+    </div>
+  } @else if (!error()) {
+    <p class="muted" role="status">Caricamento del replay…</p>
+  }
+</div>
