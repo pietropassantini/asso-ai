@@ -19,7 +19,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P10 | Bench ufficiale | CP10 | 04, 05, 09 | DONE |
 | P11 | Arena backend | CP11 | 10 | DONE |
 | P12 | Arena UI | CP12 | 11 | DONE |
-| P13 | Infrastruttura e laboratori | CP13 | 07, 11 | WAITING_INDEPENDENT_REVIEW |
+| P13 | Infrastruttura e laboratori | CP13 | 07, 11 | APPROVED |
 | P14 | Academy: giornate 1–5 | CP14 | 07, 13 | TODO |
 | P15 | Academy: giornate 6–10 | CP15 | 09, 10, 13, 14 | TODO |
 | P16 | Validazione integrata | CP16 | 12, 15 | TODO |
@@ -809,3 +809,9 @@ P13 CI (2026-12-04): run 145 on `83bcad1` green on all seven jobs; the reworked
 12-student load, 12 entrants active under strict isolation, lab persistence,
 quiesced backup, restore of rows and workspace files, populated-DB refusal).
 Hardware measurements on 4 cores / 8 GiB remain open; status unchanged.
+
+Final gate P13 (2026-12-04): independent recheck **PASS** (reported by the human
+after `83bcad1`; CI run 145 green on all seven jobs) and **human sign-off**
+("Sì, sign-off e merge"). **ADR-0015 Accepted**, P13 **APPROVED**. The 4-core /
+8 GiB measurements remain open and the caps provisional. Merge `p13-infra` →
+`main` follows this record.

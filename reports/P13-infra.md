@@ -1,9 +1,10 @@
 # P13 — Infrastruttura e laboratori · implementation report
 
 Branch `p13-infra` (base `main` @ `29e3994`). Status
-**WAITING_INDEPENDENT_REVIEW**. PASS is **not** declared: it needs an independent
-review, the physical CP13 measurements below and a human sign-off on ADR-0015
-(Proposed). Independent review of `4dcf341` (`docs/review/P13-infra.md`) was
+**APPROVED** (2026-12-04): independent recheck PASS reported by the human after
+`83bcad1` (CI run 145 green; no review record is committed for it) and human
+sign-off, ADR-0015 **Accepted**. The physical CP13 measurements below stay open
+and the resource caps provisional. Earlier independent review of `4dcf341` (`docs/review/P13-infra.md`) was
 **FAIL**; see "Review FAIL rework" below.
 
 ## Scope delivered

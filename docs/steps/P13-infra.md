@@ -2,9 +2,9 @@
 
 | Campo | Valore |
 |---|---|
-| Stato | **WAITING_INDEPENDENT_REVIEW** |
+| Stato | **APPROVED** (review FAIL, rimedio, recheck FAIL su `1420063`, rimedio `83bcad1`, CI 145 verde; recheck PASS riferito dall'utente; sign-off umano 2026-12-04: ADR-0015 Accepted) |
 | Dipendenza | P07 DONE, P11 DONE (P12 DONE) |
-| Riferimenti | PRD §4 P13, §5 (budget), §7; ADR-0007, ADR-0008, ADR-0013, ADR-0014; ADR-0015 (Proposed) |
+| Riferimenti | PRD §4 P13, §5 (budget), §7; ADR-0007, ADR-0008, ADR-0013, ADR-0014; ADR-0015 (Accepted) |
 | Branch | `p13-infra` |
 
 Crea immagini Docker, workspace persistenti, quote, backup, monitoring e guida
@@ -30,7 +30,8 @@ di installazione CPU.
 - [x] Test concorrenza classe pilota di 12 discenti: scenario in-process su
   SQLite (sempre) e PostgreSQL (CI); `loadtest.py` per lo stack distribuito
   — esecuzione sulla macchina di riferimento **da fare** (guida §6, passo 3).
-- [ ] Review indipendente PASS e sign-off umano su ADR-0015.
+- [x] Review indipendente PASS e sign-off umano su ADR-0015 (2026-12-04).
+- Aperto, non chiuso: misure su macchina 4 core/8 GiB (limiti provvisori).
 
 ## Gate
 

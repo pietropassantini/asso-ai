@@ -1,6 +1,6 @@
 # ADR-0015 — Infrastructure and laboratories (P13)
 
-Status: Proposed (needs independent review PASS and human sign-off)
+Status: Accepted (human sign-off 2026-12-04, after independent recheck PASS reported on `83bcad1`; resource caps remain provisional until measured on the 4-core / 8 GiB target)
 Date: 2026-12-04
 
 ## Context
