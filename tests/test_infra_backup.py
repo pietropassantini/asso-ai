@@ -285,3 +285,12 @@ def test_bundle_is_private(tmp_path: Path) -> None:
     assert bundle.stat().st_mode & 0o077 == 0
     for item in bundle.iterdir():
         assert item.stat().st_mode & 0o077 == 0
+
+
+def test_sqlite_url_forms() -> None:
+    """Regression: `////abs.db` (POSIX absolute) broke the read-only URI on Linux CI."""
+    from infra.tools.backup import sqlite_path
+
+    assert sqlite_path("sqlite+aiosqlite:////tmp/a.db") == Path("/tmp/a.db")
+    assert sqlite_path("sqlite+aiosqlite:///var/a.db") == Path("var/a.db")
+    assert sqlite_path("sqlite+aiosqlite:///C:/x/a.db") == Path("C:/x/a.db")

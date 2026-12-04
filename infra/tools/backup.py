@@ -108,12 +108,11 @@ def pg_environment(url: str) -> dict[str, str]:
 
 
 def sqlite_path(url: str) -> Path:
-    path = urlsplit(url).path
-    if path.startswith("/") and len(path) > 2 and path[2] == ":":
-        path = path[1:]  # sqlite+aiosqlite:///C:/x.db
-    if not path or path in ("/", "/:memory:"):
+    """File of a SQLAlchemy SQLite URL: ``///rel.db`` is relative, ``////abs.db`` absolute."""
+    path = unquote(urlsplit(url).path)[1:]
+    if not path or path == ":memory:":
         raise BackupError("an in-memory SQLite database cannot be backed up")
-    return Path(unquote(path))
+    return Path(path)
 
 
 # --- archives --------------------------------------------------------------
@@ -197,7 +196,9 @@ def create_backup(
         parts["database"] = {"file": dump.name, "kind": "pg_dump-custom"}
     else:
         dump = bundle / "database.sqlite"
-        source = sqlite3.connect(f"file:{sqlite_path(database_url).as_posix()}?mode=ro", uri=True)
+        source = sqlite3.connect(
+            f"{sqlite_path(database_url).resolve().as_uri()}?mode=ro", uri=True
+        )
         target = sqlite3.connect(dump)
         try:
             source.backup(target)
