@@ -4,7 +4,8 @@ Branch `p12-arena-ui`, implementation commit `527b570`, remediation commit
 `5dd44c7` (base `main` @ `224d01d`). Status **APPROVED**: independent
 recheck **PASS** on `9be4813` (review `bd01831`, CI run `47066081534` green
 on all six jobs) and human sign-off on 2026-12-04 ("review pass, adr
-approvato"): ADR-0014 **Accepted**. Merge into `main` follows this record. PASS is **not** declared
+approvato"): ADR-0014 **Accepted**. Status **DONE**: merged into `main` as
+`b3d36b9`; exact-merge CI run 138 (`47295612631`) green on all six jobs. PASS is **not** declared
 here: it needs an independent review and a human sign-off on ADR-0014.
 
 ## Scope delivered

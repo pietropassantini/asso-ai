@@ -18,7 +18,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P09 | Self-play e cooperazione | CP09 | 08 | DONE |
 | P10 | Bench ufficiale | CP10 | 04, 05, 09 | DONE |
 | P11 | Arena backend | CP11 | 10 | DONE |
-| P12 | Arena UI | CP12 | 11 | APPROVED |
+| P12 | Arena UI | CP12 | 11 | DONE |
 | P13 | Infrastruttura e laboratori | CP13 | 07, 11 | TODO |
 | P14 | Academy: giornate 1–5 | CP14 | 07, 13 | TODO |
 | P15 | Academy: giornate 6–10 | CP15 | 09, 10, 13, 14 | TODO |
@@ -761,3 +761,9 @@ record `bd01831`; CI run `47066081534` green: Quality 3.12/3.14, Arena UI,
 PostgreSQL integration, secret scan, dependency inventory) and **human
 sign-off** ("review pass, adr approvato"). **ADR-0014 Accepted**, P12
 **APPROVED**. Merge `p12-arena-ui` → `main` follows this record.
+
+Publication 2026-12-04: `main` pushed to `b3d36b9` (merge of
+`p12-arena-ui`, branch head `a3325d8`). Exact-merge CI run 138
+(`47295612631`) **green**: Secret scan, Quality 3.12/3.14, Arena UI (P12),
+Arena PostgreSQL integration, dependency inventory. P12 **APPROVED/DONE**;
+ADR-0014 **Accepted**.

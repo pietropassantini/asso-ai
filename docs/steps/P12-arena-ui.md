@@ -2,7 +2,7 @@
 
 | Campo | Valore |
 |---|---|
-| Stato | **APPROVED** (implementazione `527b570`; review FAIL `2248c31`; rimedio `5dd44c7`; recheck PASS `bd01831` su `9be4813`; sign-off umano 2026-12-04: ADR-0014 Accepted) |
+| Stato | **DONE** (merge in `main` come `b3d36b9`, CI run 138 (`47295612631`) verde su sei job: Secret scan, Quality 3.12/3.14, Arena UI, PostgreSQL integration, dependency inventory; implementazione `527b570`; review FAIL `2248c31`; rimedio `5dd44c7`; recheck PASS `bd01831` su `9be4813`; sign-off umano 2026-12-04: ADR-0014 Accepted) |
 | Dipendenza | P11 DONE, ADR-0013 Accepted |
 | Riferimenti | PRD §1, §4 P12, §7; ADR-0013; ADR-0014 (Accepted) |
 | Branch | `p12-arena-ui` |
