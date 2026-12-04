@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="ASSO AI Championship contributors">
+  <title>Imparare dal teacher e giocare · ASSO Academy</title>
+  <link rel="stylesheet" href="stile.css">
+  <script defer src="lezioni.js"></script>
+</head>
+<body data-day="5">
+  <a class="skip" href="#contenuto">Vai al contenuto</a>
+  <header class="header">
+    <div class="wrap">
+      <a class="brand" href="index.html">ASSO Academy</a>
+      <nav class="days" aria-label="Lezioni">
+        <a href="giorno-1.html">Giorno 1</a>
+      <a href="giorno-2.html">Giorno 2</a>
+      <a href="giorno-3.html">Giorno 3</a>
+      <a href="giorno-4.html">Giorno 4</a>
+      <a href="giorno-5.html" aria-current="page">Giorno 5</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="contenuto">
+    <section class="hero">
+      <p class="kicker">Giorno 5 · Teoria</p>
+      <h1>Imparare dal teacher e giocare</h1>
+      <p>Trasforma i logit in probabilità, vedi come la scelta del teacher cambia la loss e controlla che lo split separi le distribuzioni.</p>
+    </section>
+    <noscript><p class="result">Per aggiornare calcoli e verifiche, abilita JavaScript nel browser.</p></noscript>
+    <div class="layout">
+      <div class="stack">
+        <section class="panel">
+          <h2>Da una decisione a un esempio</h2>
+          <p>Il laboratorio conserva una riga di feature per ogni candidato legale
+            e l’indice della mossa scelta dal teacher. La softmax normalizza i logit
+            all’interno del turno. La loss è −ln della probabilità assegnata
+            alla mossa del teacher.</p>
+          <p>Due turni con numeri diversi di candidati hanno denominatori
+            distinti. Se un turno ha una sola mossa, quella mossa ha probabilità 1.</p>
+        </section>
+        <section class="panel">
+          <h2>Dal training alla partita</h2>
+          <ol>
+            <li>Con <code>asso.lab</code> genera il dataset e separa intere distribuzioni.</li>
+            <li>PyTorch aggiorna i pesi a partire dalle mosse del teacher.</li>
+            <li>Il forward esportato in ONNX entra nel pacchetto <code>.asso</code>.</li>
+            <li>Il runtime calcola uno score per mossa legale. Valida l’export e
+              confronta l’agente in partita.</li>
+          </ol>
+          <p>Accuracy di imitazione, parità numerica e punti di gioco rispondono a domande diverse.</p>
+        </section>
+      </div>
+      <div class="stack">
+        <section class="panel interactive" id="imitazione">
+          <h2>Imita la scelta del teacher</h2>
+          <p>Cambia il target da A a B mantenendo gli score. Quale scelta è più costosa?</p>
+          <div class="controls">
+            <label>Turno <select id="turno">
+              <option value="due">Due mosse</option>
+              <option value="tre">Tre mosse</option>
+              <option value="una">Una mossa</option>
+            </select></label>
+            <label>Mossa del teacher <select id="target">
+              <option value="A">A</option><option value="B">B</option><option value="C" hidden disabled>C</option>
+            </select></label>
+            <label>Logit di A <span id="logit-val" aria-hidden="true">2</span>
+              <input id="logit" type="range" min="-4" max="4" value="2"></label>
+          </div>
+          <table>
+            <thead><tr><th>Id</th><th class="numeric">Logit</th><th class="numeric">Probabilità</th></tr></thead>
+            <tbody id="probabilita">
+              <tr><th scope="row">A</th><td class="numeric">2</td><td class="numeric">88,1%</td></tr>
+              <tr><th scope="row">B</th><td class="numeric">0</td><td class="numeric">11,9%</td></tr>
+            </tbody>
+          </table>
+          <p class="result" id="loss-imitazione" role="status">Loss sul target A: 0,127.</p>
+        </section>
+        <section class="panel interactive" id="split">
+          <h2>Separa le distribuzioni</h2>
+          <p>I primi due turni condividono la distribuzione iniziale D42.
+            Prova lo split iniziale, poi correggilo mantenendo entrambi i gruppi non vuoti.</p>
+          <form id="split-form">
+            <div class="controls">
+              <label>D42 · turno 1 <select data-deal="D42">
+                <option value="train">Train</option><option value="val">Validation</option>
+              </select></label>
+              <label>D42 · turno 2 <select data-deal="D42">
+                <option value="train">Train</option><option value="val" selected>Validation</option>
+              </select></label>
+              <label>D57 · turno 1 <select data-deal="D57">
+                <option value="train">Train</option><option value="val" selected>Validation</option>
+              </select></label>
+              <button type="submit">Verifica lo split</button>
+            </div>
+          </form>
+          <p class="result" id="esito-split" role="status"></p>
+        </section>
+      </div>
+    </div>
+    <section class="panel quiz" aria-labelledby="check">
+      <h2 id="check">Verifica la comprensione</h2>
+      <form data-quiz data-correct="1">
+        <fieldset>
+          <legend>Quale evidenza misura direttamente la forza in partita?</legend>
+          <label class="option"><input type="radio" name="scelta" value="0" required> Il checksum del pacchetto</label>
+          <label class="option"><input type="radio" name="scelta" value="1"> Il confronto paired contro una baseline</label>
+          <label class="option"><input type="radio" name="scelta" value="2"> La loss sul dataset di train</label>
+        </fieldset>
+        <button type="submit">Controlla</button>
+        <p data-feedback class="result" role="status"></p>
+        <p data-explanation hidden>Il confronto misura i punti di gioco sulle stesse distribuzioni a squadre scambiate.</p>
+      </form>
+    </section>
+
+    <nav class="page-links" aria-label="Percorso">
+      <a href="giorno-4.html">← Giorno 4</a>
+      <a href="../day05/dispensa.md">Dispensa completa</a>
+      <a href="index.html">Torna all’indice →</a>
+    </nav>
+  </main>
+  <footer class="footer"><div class="wrap">
+    <span>© ASSO AI Championship contributors · Testi CC BY 4.0 · Codice MIT</span>
+  </div></footer>
+</body>
+</html>

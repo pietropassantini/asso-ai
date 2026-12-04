@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="ASSO AI Championship contributors">
+  <title>Dalle feature alla scelta · ASSO Academy</title>
+  <link rel="stylesheet" href="stile.css">
+  <script defer src="lezioni.js"></script>
+</head>
+<body data-day="2">
+  <a class="skip" href="#contenuto">Vai al contenuto</a>
+  <header class="header">
+    <div class="wrap">
+      <a class="brand" href="index.html">ASSO Academy</a>
+      <nav class="days" aria-label="Lezioni">
+        <a href="giorno-1.html">Giorno 1</a>
+      <a href="giorno-2.html" aria-current="page">Giorno 2</a>
+      <a href="giorno-3.html">Giorno 3</a>
+      <a href="giorno-4.html">Giorno 4</a>
+      <a href="giorno-5.html">Giorno 5</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="contenuto">
+    <section class="hero">
+      <p class="kicker">Giorno 2 · Teoria</p>
+      <h1>Dalle feature alla scelta</h1>
+      <p>Assegna un peso a presa e scopa, osserva gli score e verifica come cambia la mossa scelta.</p>
+    </section>
+    <noscript><p class="result">Per aggiornare calcoli e verifiche, abilita JavaScript nel browser.</p></noscript>
+    <div class="layout">
+      <div class="stack">
+        <section class="panel">
+          <h2>Una riga per azione</h2>
+          <p>L’encoder associa ogni id a una riga di feature. In questo esempio
+            <code>presa</code> e <code>scopa</code> valgono 0 oppure 1.</p>
+          <p>Lo score è la somma dei prodotti feature × peso. La politica
+            sceglie lo score massimo. In caso di parità usa la prima azione in ordine canonico.</p>
+        </section>
+        <section class="panel">
+          <h2>Misura la strategia</h2>
+          <p>Un peso cambia la preferenza in una decisione. Per misurare la
+            prestazione gioca la stessa distribuzione scambiando i posti delle
+            squadre e leggi i punti dal lato della politica che stai valutando.</p>
+          <details><summary>Esempio di confronto paired</summary>
+            <p>Con differenziali +4 e −2, la media della coppia è +1.
+              Le due prove condividono la distribuzione. Ripeti su più coppie e
+              conserva il seed e il differenziale di ciascuna.</p>
+          </details>
+        </section>
+      </div>
+      <div class="stack">
+        <section class="panel interactive" id="scoring">
+          <h2>Cambia i pesi</h2>
+          <p>Porta il peso scopa a zero e prevedi quale id sarà scelto.</p>
+          <div class="controls">
+            <label>Peso della presa <span id="presa-val" aria-hidden="true">2</span>
+              <input id="presa" type="range" min="-5" max="5" value="2"></label>
+            <label>Peso della scopa <span id="scopa-val" aria-hidden="true">3</span>
+              <input id="scopa" type="range" min="-5" max="5" value="3"></label>
+            <button type="button" class="secondary" id="pesi-reset">Ripristina</button>
+          </div>
+          <table>
+            <thead><tr><th>Id</th><th>Presa</th><th>Scopa</th><th class="numeric">Score</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">A</th><td>1</td><td>0</td><td id="score-a" class="numeric">2</td></tr>
+              <tr><th scope="row">B</th><td>1</td><td>1</td><td id="score-b" class="numeric">5</td></tr>
+              <tr><th scope="row">C</th><td>0</td><td>0</td><td id="score-c" class="numeric">0</td></tr>
+            </tbody>
+          </table>
+          <p class="result" id="scoring-risultato" role="status">B ha lo score massimo (5).</p>
+        </section>
+      </div>
+    </div>
+    <section class="panel quiz" aria-labelledby="check">
+      <h2 id="check">Verifica la comprensione</h2>
+      <form data-quiz data-correct="2">
+        <fieldset>
+          <legend>Se A e B hanno lo stesso score massimo, quale id vince?</legend>
+          <label class="option"><input type="radio" name="scelta" value="0" required> B perché viene dopo</label>
+          <label class="option"><input type="radio" name="scelta" value="1"> Un id estratto a caso</label>
+          <label class="option"><input type="radio" name="scelta" value="2"> A perché è il primo nell’ordine canonico</label>
+        </fieldset>
+        <button type="submit">Controlla</button>
+        <p data-feedback class="result" role="status"></p>
+        <p data-explanation hidden>Il contratto risolve la parità usando l’ordine canonico dei candidati.</p>
+      </form>
+    </section>
+
+    <nav class="page-links" aria-label="Percorso">
+      <a href="giorno-1.html">← Giorno 1</a>
+      <a href="../day02/dispensa.md">Dispensa completa</a>
+      <a href="giorno-3.html">Giorno 3 →</a>
+    </nav>
+  </main>
+  <footer class="footer"><div class="wrap">
+    <span>© ASSO AI Championship contributors · Testi CC BY 4.0 · Codice MIT</span>
+  </div></footer>
+</body>
+</html>

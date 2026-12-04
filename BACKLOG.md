@@ -20,7 +20,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P11 | Arena backend | CP11 | 10 | DONE |
 | P12 | Arena UI | CP12 | 11 | DONE |
 | P13 | Infrastruttura e laboratori | CP13 | 07, 11 | DONE |
-| P14 | Academy: giornate 1–5 | CP14 | 07, 13 | TODO |
+| P14 | Academy: giornate 1–5 | CP14 | 07, 13 | APPROVED |
 | P15 | Academy: giornate 6–10 | CP15 | 09, 10, 13, 14 | TODO |
 | P16 | Validazione integrata | CP16 | 12, 15 | TODO |
 | P17 | Pilot didattico | CP17 | 16 | TODO |
@@ -819,3 +819,27 @@ after `83bcad1`; CI run 145 green on all seven jobs) and **human sign-off**
 Publication P13 (2026-12-04): `main` pushed to `0a5a999` (merge of `p13-infra`,
 branch head `009d591`). Exact-merge CI run 148 (`47373827559`) **green**. P13
 **DONE**; ADR-0015 **Accepted**. Open: 4-core / 8 GiB measurements, caps provisional.
+
+Nota P14 (2026-12-04): i cinque pacchetti da 8 ore, il kit discente offline,
+le soluzioni docente e le due Cup sono implementati sul branch `p14-academy`.
+Evidenza in `reports/P14-academy.md`: 1.000 smazzate del giorno 1, modello
+PyTorch CPU esportato e giocabile, 16 replay su 16 per ciascuna Cup.
+La guida prevede una postazione Linux CPU per training e inferenza strict
+del giorno 5. Stato **WAITING_INDEPENDENT_REVIEW**.
+
+Integrazione teorica P14 (2026-12-04): aggiunti la mappa di costruzione
+dell'agente e il quadro degli strumenti, ampliate le cinque lezioni da
+90 minuti con esempi svolti e prove di comprensione, aggiornato lo ZIP
+discente. P14 resta **WAITING_INDEPENDENT_REVIEW**.
+
+Integrazione HTML P14 (2026-12-04): aggiunti indice offline e cinque
+lezioni interattive con simulatori e riscontro immediato. Il kit discente
+include gli HTML e i relativi asset. Prove browser in
+`reports/P14-academy.md`. P14 resta **WAITING_INDEPENDENT_REVIEW**.
+
+Gate P14 (2026-12-04): Pietro ha comunicato il PASS e autorizzato
+l'integrazione sul commit `49a99e4`. La CI #154 ha rilevato
+un'incompatibilità tra FastAPI 0.165.0 e OpenTelemetry API 1.46.0.
+Il branch integra il backlog aggiornato di P13 e fissa OpenTelemetry API
+a 1.45.3 negli extra `arena` e `dev`. Il merge su `main` richiede la CI
+verde sul commit che include il pin.

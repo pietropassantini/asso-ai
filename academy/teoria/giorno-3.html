@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="ASSO AI Championship contributors">
+  <title>Come calcola uno score la rete · ASSO Academy</title>
+  <link rel="stylesheet" href="stile.css">
+  <script defer src="lezioni.js"></script>
+</head>
+<body data-day="3">
+  <a class="skip" href="#contenuto">Vai al contenuto</a>
+  <header class="header">
+    <div class="wrap">
+      <a class="brand" href="index.html">ASSO Academy</a>
+      <nav class="days" aria-label="Lezioni">
+        <a href="giorno-1.html">Giorno 1</a>
+      <a href="giorno-2.html">Giorno 2</a>
+      <a href="giorno-3.html" aria-current="page">Giorno 3</a>
+      <a href="giorno-4.html">Giorno 4</a>
+      <a href="giorno-5.html">Giorno 5</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="contenuto">
+    <section class="hero">
+      <p class="kicker">Giorno 3 · Teoria</p>
+      <h1>Come calcola uno score la rete</h1>
+      <p>Segui una riga attraverso due strati e la ReLU. Osserva cosa succede se cambia un peso o resta un solo candidato.</p>
+    </section>
+    <noscript><p class="result">Per aggiornare calcoli e verifiche, abilita JavaScript nel browser.</p></noscript>
+    <div class="layout">
+      <div class="stack">
+        <section class="panel">
+          <h2>Tre calcoli, un id per riga</h2>
+          <ol>
+            <li>Moltiplica il batch X per W₁ e aggiungi il bias b₁.</li>
+            <li>Applica ReLU: ogni valore negativo o nullo diventa 0.</li>
+            <li>Calcola lo score con W₂ e b₂. L’uscita affine può essere negativa.</li>
+          </ol>
+          <p>L’argmax restituisce l’indice della riga con score massimo.
+            Usa lo stesso indice nella lista ordinata degli id legali.</p>
+        </section>
+        <section class="panel">
+          <h2>Leggi le forme</h2>
+          <p>X ha forma [N,D], con N candidati e D feature. W₁ ha forma [D,H], con H
+            unità nascoste. Le attivazioni hanno forma [N,H]. Uno score per azione
+            produce il vettore [N], che conserva la forma [1] con un solo candidato.</p>
+          <details><summary>I numeri usati nel simulatore</summary>
+            <p>W₁ è l’identità 2 × 2, b₁ = [−0,5; −0,5], W₂ ha due coefficienti (2
+              e il peso che controlli) e b₂ = −1.</p>
+          </details>
+        </section>
+      </div>
+      <div class="stack">
+        <section class="panel interactive" id="rete">
+          <h2>Segui il forward</h2>
+          <p>Ogni riga è una coppia osservazione–azione. Inverti le righe per seguire gli id. La parità continua a seguire l’ordine canonico.</p>
+          <div class="controls">
+            <label>Candidati <select id="batch">
+              <option value="tutti">A, B, C</option>
+              <option value="solo">Solo B</option>
+              <option value="inverso">C, B, A</option>
+            </select></label>
+            <label>Secondo coefficiente di W₂ <span id="coeff-val" aria-hidden="true">3</span>
+              <input id="coeff" type="range" min="-5" max="5" value="3"></label>
+          </div>
+          <table>
+            <thead><tr><th>Id</th><th>X</th><th>XW₁+b₁</th><th>ReLU</th><th class="numeric">Score</th></tr></thead>
+            <tbody id="forward-righe">
+              <tr><th scope="row">A</th><td>1; 0</td><td>0,5; −0,5</td><td>0,5; 0</td><td class="numeric">0</td></tr>
+              <tr><th scope="row">B</th><td>1; 1</td><td>0,5; 0,5</td><td>0,5; 0,5</td><td class="numeric">1,5</td></tr>
+              <tr><th scope="row">C</th><td>0; 0</td><td>−0,5; −0,5</td><td>0; 0</td><td class="numeric">−1</td></tr>
+            </tbody>
+          </table>
+          <p class="result" id="forward-risultato" role="status"></p>
+        </section>
+      </div>
+    </div>
+    <section class="panel quiz" aria-labelledby="check">
+      <h2 id="check">Verifica la comprensione</h2>
+      <form data-quiz data-correct="0">
+        <fieldset>
+          <legend>Se in un turno rimane un solo candidato, quale forma ha il vettore degli score?</legend>
+          <label class="option"><input type="radio" name="scelta" value="0" required> [1]</label>
+          <label class="option"><input type="radio" name="scelta" value="1"> [0]</label>
+          <label class="option"><input type="radio" name="scelta" value="2"> [2,2]</label>
+        </fieldset>
+        <button type="submit">Controlla</button>
+        <p data-feedback class="result" role="status"></p>
+        <p data-explanation hidden>Il vettore conserva uno score per riga, anche per N = 1.</p>
+      </form>
+    </section>
+
+    <nav class="page-links" aria-label="Percorso">
+      <a href="giorno-2.html">← Giorno 2</a>
+      <a href="../day03/dispensa.md">Dispensa completa</a>
+      <a href="giorno-4.html">Giorno 4 →</a>
+    </nav>
+  </main>
+  <footer class="footer"><div class="wrap">
+    <span>© ASSO AI Championship contributors · Testi CC BY 4.0 · Codice MIT</span>
+  </div></footer>
+</body>
+</html>
