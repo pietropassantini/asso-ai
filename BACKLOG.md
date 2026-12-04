@@ -803,3 +803,9 @@ aligned (disk quota detected not enforced, no overclaimed seccomp evidence,
 `src/asso/arena` amendments recorded). Evidence in `reports/P13-infra.md`.
 Status stays **WAITING_INDEPENDENT_REVIEW**; the new CI run, the 4-core/8 GiB
 clean install and the hardware measurements remain for the reviewer/human.
+
+P13 CI (2026-12-04): run 145 on `83bcad1` green on all seven jobs; the reworked
+`Infrastructure (P13)` job passed every step (onboarding, 12 distinct packages,
+12-student load, 12 entrants active under strict isolation, lab persistence,
+quiesced backup, restore of rows and workspace files, populated-DB refusal).
+Hardware measurements on 4 cores / 8 GiB remain open; status unchanged.

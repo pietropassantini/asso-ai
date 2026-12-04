@@ -160,3 +160,14 @@ runner **and the lab containers** for the backup and restart them after
 dockerignore entries, guide ordering and lab stop. Still unrun: the CI job
 past the build (strict isolation in Compose, load, restore) and the 4-core /
 8 GiB measurements.
+
+### CI evidence after the rework
+
+| Run | Commit | Result |
+|---|---|---|
+| 144 (`47358060019`) | `1420063` | Infrastructure failed at the Docker build (0700 backups dir in the context) |
+| 145 (`47362785173`) | `83bcad1` | **all seven jobs success.** Infrastructure (P13): build, start and health, onboarding of 12 students, 12 distinct packages, 12-student load, all 12 entrants `active` (strict validation inside Compose), lab write/recreate/persistence, labstress with 3 labs, backup with runner and labs stopped, verify + drill, restore of rows and workspace files, populated database refused without `--force` |
+
+This supersedes the "unrun" note on the reworked job. Still not measured: the
+4-core / 8 GiB machine (memory, torch training in a 384 MiB lab, p95 on the
+target). Step status unchanged: WAITING_INDEPENDENT_REVIEW.
