@@ -1,9 +1,44 @@
-# academy/
+# ASSO Academy · Giorni 1–5
 
-Academy course material (steps P14/P15).
+Percorso di 40 ore per programmatori. Servono dimestichezza con funzioni, test
+e terminale. Le giornate introducono progressivamente Python, NumPy e PyTorch.
+Ogni giorno dedica 90 minuti alla teoria, 90 all'esempio guidato, 60 al
+laboratorio, 120 alla missione, 60 all'ottimizzazione e 60 al checkpoint.
+Il pranzo è escluso dalle otto ore.
 
-`academy/` holds the 10-day course content: lesson.md, dispense, notebook
-guidato, starter, test, quiz, challenge, benchmark, journal template, guida
-docente and checkpoint di recupero. Empty at P00.
-Academy course material is licensed **CC BY 4.0** (original content; do not
-inherit upstream licenses). See `docs/ADR/0002-license-selection.md`.
+| Giorno | Tema | Consegna |
+|---|---|---|
+| [1](day01/lesson.md) | Agente casuale | 1.000 smazzate legali e replay verificati |
+| [2](day02/lesson.md) | Euristiche | Scorer deterministico, confronto paired e Rookie Cup |
+| [3](day03/lesson.md) | Rete neurale | Forward vettoriale e verifica numerica |
+| [4](day04/lesson.md) | Apprendimento | Backprop, differenze finite e curve train/validation |
+| [5](day05/lesson.md) | Imitazione | Modello PyTorch, export e Neural Cup |
+
+## Avvio
+
+Nel laboratorio P13, estrai lo ZIP del docente in una directory del workspace
+ed entra nella directory che contiene `academy/`. Da un clone completo puoi
+operare nella radice del repository. Per l'ambiente locale usa Python 3.12+ e,
+dalla radice del repository, installa le dipendenze CPU già fissate dal progetto.
+
+```bash
+python -m pip install -e '.[lab]' --extra-index-url https://download.pytorch.org/whl/cpu
+```
+
+Per ogni giorno apri `lesson.md`, esegui il notebook guidato e poi lavora su
+`starter.py`. Il notebook contiene un esempio su un altro problema. Puoi usare
+Jupyter se già disponibile oppure eseguirlo senza installare nulla nel workspace.
+
+```bash
+python -m academy.notebook 01
+python -m unittest -v academy.day01.checkpoint
+```
+
+I test del checkpoint esercitano il tuo starter e falliscono fino al completamento.
+Usa sempre `python -m …` dalla directory che contiene `academy/`. Scrivi gli
+artefatti in `var/p14/` o in un'altra directory di lavoro e compila il
+[journal](journal.md) per documentare il metodo. La [rubrica](rubric.md) serve
+per l'autovalutazione. Consulta il docente per i checkpoint di recupero.
+
+Testi e notebook originali © ASSO AI Championship contributors · CC BY 4.0.
+Il codice Python e la configurazione di esempio sono MIT (LICENSE).

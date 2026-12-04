@@ -6,6 +6,12 @@ scope, trains it, exports it and races it in tournaments — with no promise of
 reaching human-expert level. The course evaluates understanding and method,
 beyond raw play strength. See `docs/PRD.md` for the full product requirements.
 
+## Academy
+
+[Days 1–5](academy/README.md) cover the first 40 hours, from a random agent to
+a playable supervised model. The [instructor guide](academy/teacher/README.md)
+explains how to distribute the learner kit and run the Rookie and Neural Cups.
+
 ## Repository layout
 
 ```
