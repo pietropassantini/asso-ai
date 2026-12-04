@@ -1,6 +1,6 @@
 # ADR-0014 — Arena UI (P12) and its API contract
 
-Status: Proposed (human sign-off required: contract additions to ADR-0013)
+Status: Accepted (human sign-off 2026-12-04, after independent recheck PASS on `9be4813`)
 Date: 2026-12-03
 
 ## Context
@@ -66,7 +66,8 @@ and Sirio WebKit as placeholders.
 ## Consequences
 
 - API contract grows by three GET endpoints and two error codes
-  (`replay_unavailable` 409, `play_not_found` 404): **needs human sign-off**.
+  (`replay_unavailable` 409, `play_not_found` 404), signed off by a human
+  on 2026-12-04.
 - Draft tournaments return an empty `roster` until start (P11 behaviour):
   the UI confirms each enrollment but cannot list pending enrollments.
 - A coach can only enroll entrants they uploaded (P11 rule); the UI lists all
