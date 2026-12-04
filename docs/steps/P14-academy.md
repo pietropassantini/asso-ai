@@ -2,7 +2,7 @@
 
 | Campo | Valore |
 |---|---|
-| Stato | APPROVED |
+| Stato | DONE |
 | Branch | `p14-academy` |
 | Dipendenze | P07 DONE, P13 DONE |
 | Specifica | PRD §4 P14, §5 e §6 |

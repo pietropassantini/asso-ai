@@ -1,6 +1,6 @@
 # P14 — Academy: giornate 1–5
 
-**Stato** `APPROVED` · **Branch** `p14-academy`
+**Stato** `DONE` · **Branch** `p14-academy`
 
 Base `0a5a9990d933b83134a186c4a86f67a3ee55a9f6`. P07 DONE (`40fecec`),
 P13 APPROVED e integrato (`0a5a999`). Entrambi gli ancestor sono verificati
@@ -127,4 +127,13 @@ training e inferenza strict a una postazione Linux CPU per il giorno 5. Rimangon
 nel container P13 e le misure di aula su 4 core e 8 GiB. La prova a due
 entranti copre il flusso dei tornei didattici su distribuzioni pubbliche.
 Tempi d'aula, carico della classe e rendimento strategico richiedono le
-rispettive verifiche. Il merge segue la CI del commit di integrazione.
+rispettive verifiche. La PR #1 ha integrato P14 in `main` al commit `7f6b158`.
+
+## Integrazione su main · 2026-12-04
+
+La [CI #155](https://github.com/pietropassantini/asso-ai/actions/runs/47400254696)
+e la [CI #156 della PR](https://github.com/pietropassantini/asso-ai/actions/runs/47400311831)
+sono verdi sul commit `e4a52f9`. In locale, `python -m pytest` ha
+completato 1.338 test, con 8 skip e 18 deselezionati. `pip check`,
+Ruff e mypy sono verdi. Il merge della PR #1 è `7f6b158` e ha
+lo stesso tree verificato del branch di integrazione.

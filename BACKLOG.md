@@ -20,7 +20,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P11 | Arena backend | CP11 | 10 | DONE |
 | P12 | Arena UI | CP12 | 11 | DONE |
 | P13 | Infrastruttura e laboratori | CP13 | 07, 11 | DONE |
-| P14 | Academy: giornate 1–5 | CP14 | 07, 13 | APPROVED |
+| P14 | Academy: giornate 1–5 | CP14 | 07, 13 | DONE |
 | P15 | Academy: giornate 6–10 | CP15 | 09, 10, 13, 14 | TODO |
 | P16 | Validazione integrata | CP16 | 12, 15 | TODO |
 | P17 | Pilot didattico | CP17 | 16 | TODO |
@@ -843,3 +843,7 @@ un'incompatibilità tra FastAPI 0.165.0 e OpenTelemetry API 1.46.0.
 Il branch integra il backlog aggiornato di P13 e fissa OpenTelemetry API
 a 1.45.3 negli extra `arena` e `dev`. Il merge su `main` richiede la CI
 verde sul commit che include il pin.
+
+Chiusura P14 (2026-12-04): PR #1 integrata in `main` al commit
+`7f6b158`, con tree identico al branch validato `e4a52f9`. CI #155
+e #156 verdi. Suite locale: 1.338 test passati. P14 **DONE**.
