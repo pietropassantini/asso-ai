@@ -30,7 +30,7 @@ No change to `src/asso`, the API, protocol or any frozen contract.
 | `ruff check .` | All checks passed |
 | `ruff format --check .` | 190 files already formatted |
 | `mypy` | no issues in 172 source files |
-| Docker / compose | **not run: `docker` is not installed on this machine** |
+| Docker / compose | not run locally (`docker` not installed); run by CI, see "CI evidence" |
 | PostgreSQL tests (`arena_postgres`) | skipped locally (no database); run by the CI `arena` job, which now also picks up the two PostgreSQL pilot-class tests |
 
 Previous baseline (P12): 1182 passed / 10 skipped. This step adds **91 tests**
@@ -62,6 +62,21 @@ bundle-mode test (Windows).
   in the compose file; stale `.lock` files not archived; quota walk does not
   follow symlinks; default validation quota degrades to 429, never 5xx.
 
+## CI evidence
+
+| Run | Commit | Result |
+|---|---|---|
+| 140 (`47304618472`) | `5286b1a` | `Infrastructure (P13)` success (config, 12-learner override, build of the three images, start and health, probe, lab image imports torch/ORT offline, backup + verify + drill, PostgreSQL restore into a scratch DB); **`Quality` 3.12 and 3.14 FAILED** at the Tests step |
+| 141 (`47306681818`) | `1f7f2ea` | **all seven jobs success**: Quality 3.12/3.14, Infrastructure (P13), Arena PostgreSQL integration (including the two PostgreSQL pilot-class tests), Arena UI, dependency inventory, secret scan |
+
+The run-140 failure was a bug of mine, reproduced on Linux (WSL, stdlib probe;
+the CI log needs a login, so the exact failing test was not read): an absolute
+POSIX SQLite URL (`sqlite+aiosqlite:////tmp/x.db`) produced an invalid
+read-only URI in `backup.py`. Fixed in `1f7f2ea` (`sqlite_path` follows the
+SQLAlchemy convention; `file:` URI built with `Path.as_uri()`), regression
+`test_sqlite_url_forms`. It had been invisible on Windows, where the POSIX
+cases skip or take another path. A full suite on Linux was not run locally.
+
 ## Findings made during the work
 
 - The first budget run **failed** on CPU caps (2.44x with 0.5 CPU workspaces):
@@ -82,10 +97,12 @@ first number to check on the real machine.
 
 ## Limits and open points
 
-1. **Docker never ran here.** Images, compose, nginx, PGDG client install, the
-   `up` sequence, strict isolation under the container runtime's seccomp, and
-   the PostgreSQL `restore` are verified only by the new CI job `infra`, which
-   has not run yet. Static tests pin the file-level properties.
+1. **Docker did not run on the implementer machine**; the CI job `infra` ran
+   it (see "CI evidence"). It does **not** exercise strict isolation inside the
+   container: no validation job or tournament is executed there, so the
+   container runtime's seccomp behaviour with the runner is still unverified
+   (first thing to check on the reference machine: upload a package and see it
+   validated, not failed with "strict isolation unavailable").
 2. **CP13 physical items are open**: clean install and memory measurement on a
    4-core / 8 GiB machine, and the deployed load run (`docs/install-cpu.md` §6).
 3. The in-process load test measures the API/DB path, not network, nginx or the

@@ -777,9 +777,11 @@ generated from a roster, a resource budget model, backup/verify/restore/drill
 tools, a monitoring probe with Prometheus textfile output, a 12-learner
 concurrency scenario (SQLite and PostgreSQL), the Italian installation guide
 `docs/install-cpu.md` and a CI job `infra` that builds and runs the stack.
-Evidence in `reports/P13-infra.md`. **Not verified here:** Docker was not
-installed on the implementer machine, so images and compose were checked by
-static tests only; CP13 clean install on 4 cores / 8 GiB and the deployed load
-run are the reviewer's/human's measurements (guide §6). ADR-0015 **Proposed**:
+Evidence in `reports/P13-infra.md`. CI: run 141 on `1f7f2ea` green on all seven
+jobs, including `Infrastructure (P13)` (images built, stack up, backup/drill/
+PostgreSQL restore); run 140 had failed Quality on a Linux-only SQLite URL bug,
+fixed in `1f7f2ea`. **Not verified:** strict isolation inside the container (no
+validation job is run by the CI job), CP13 clean install on 4 cores / 8 GiB and
+the deployed load run are the reviewer's/human's measurements (guide §6). ADR-0015 **Proposed**:
 needs independent review PASS and human sign-off. Status
 **WAITING_INDEPENDENT_REVIEW**; no self-approval, no merge.
