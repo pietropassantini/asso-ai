@@ -58,7 +58,6 @@ def _make_installation(root: Path) -> tuple[str, Path]:
             sizing_reference="a" * 64,
         )
     )
-    (edition / "holdout-ledger.jsonl.lock").write_text("123\n", encoding="utf-8")  # stale lock
     return f"sqlite+aiosqlite:///{db.as_posix()}", storage
 
 
@@ -85,13 +84,12 @@ def test_roundtrip_restores_database_storage_and_workspaces(tmp_path: Path) -> N
         storage_dir=tmp_path / "restored" / "storage",
         workspaces_dir=tmp_path / "restored" / "workspaces",
     )
-    assert restored["storage_files"] == 2  # key + ledger; the stale lock is not archived
+    assert restored["storage_files"] == 2  # key + ledger
     assert sqlite3.connect(new_db).execute("SELECT COUNT(*) FROM entrants").fetchone() == (2,)
     assert (tmp_path / "restored" / "workspaces" / "ada" / "notes.md").read_text() == "journal"
     original = (storage / "editions" / "ed1" / "holdout-ledger.jsonl").read_bytes()
     copied = tmp_path / "restored" / "storage" / "editions" / "ed1" / "holdout-ledger.jsonl"
     assert copied.read_bytes() == original
-    assert not (copied.parent / "holdout-ledger.jsonl.lock").exists(), "stale lock restored"
 
 
 def test_drill_reverifies_ledger_chain_keys_and_database(tmp_path: Path) -> None:
@@ -163,7 +161,7 @@ def test_restore_refuses_a_database_kind_mismatch(tmp_path: Path) -> None:
             bundle,
             database_url="postgresql://u:p@h/db",
             storage_dir=tmp_path / "x",
-            runner=lambda a, e: None,
+            runner=lambda a, e: "0",
         )
 
 
@@ -225,10 +223,11 @@ def test_symlink_in_storage_is_refused_at_backup_time(tmp_path: Path) -> None:
 def test_postgres_commands_keep_the_password_out_of_argv(tmp_path: Path) -> None:
     calls: list[tuple[list[str], dict[str, str]]] = []
 
-    def runner(args: Sequence[str], env: Mapping[str, str]) -> None:
+    def runner(args: Sequence[str], env: Mapping[str, str]) -> str:
         calls.append((list(args), dict(env)))
         if args[0] == "pg_dump":
             Path(args[args.index("--file") + 1]).write_bytes(b"PGDMP-fake")
+        return "0\n"  # psql: the target database holds no user tables
 
     storage = tmp_path / "storage"
     storage.mkdir()
@@ -239,18 +238,20 @@ def test_postgres_commands_keep_the_password_out_of_argv(tmp_path: Path) -> None
     )
     restore_backup(bundle, database_url=url, storage_dir=tmp_path / "r", runner=runner)
 
-    assert [call[0][0] for call in calls] == ["pg_dump", "pg_restore"]
+    assert [call[0][0] for call in calls] == ["pg_dump", "psql", "pg_restore"]
     for args, env in calls:
         assert not any("s3cr" in part for part in args), "password leaked into argv"
         assert env["PGPASSWORD"] == "s3cr@t"
         assert env["PGHOST"] == "db" and env["PGUSER"] == "asso"
         assert env["PGDATABASE"] == "asso_arena"
-    assert "--exit-on-error" in calls[1][0]
+    restore = calls[2][0]
+    assert "--single-transaction" in restore, "a failed restore must roll back, not half-apply"
+    assert "--clean" not in restore, "an empty target needs no destructive clean"
     assert (bundle / "database.dump").read_bytes() == b"PGDMP-fake"
 
 
 def test_failing_pg_dump_leaves_no_complete_bundle_claim(tmp_path: Path) -> None:
-    def runner(args: Sequence[str], env: Mapping[str, str]) -> None:
+    def runner(args: Sequence[str], env: Mapping[str, str]) -> str:
         raise BackupError("pg_dump failed (exit 1): connection refused")
 
     storage = tmp_path / "storage"
@@ -294,3 +295,117 @@ def test_sqlite_url_forms() -> None:
     assert sqlite_path("sqlite+aiosqlite:////tmp/a.db") == Path("/tmp/a.db")
     assert sqlite_path("sqlite+aiosqlite:///var/a.db") == Path("var/a.db")
     assert sqlite_path("sqlite+aiosqlite:///C:/x/a.db") == Path("C:/x/a.db")
+
+
+class _FakePostgres:
+    """Records commands; ``tables`` is what the target database already holds."""
+
+    def __init__(self, tables: int) -> None:
+        self.tables = tables
+        self.commands: list[list[str]] = []
+
+    def __call__(self, args: Sequence[str], env: Mapping[str, str]) -> str:
+        self.commands.append(list(args))
+        if args[0] == "pg_dump":
+            Path(args[args.index("--file") + 1]).write_bytes(b"PGDMP-fake")
+        if args[0] == "psql":
+            return f"{self.tables}\n"
+        return ""
+
+
+def _pg_bundle(tmp_path: Path) -> tuple[Path, str]:
+    storage = tmp_path / "storage"
+    storage.mkdir()
+    (storage / "f").write_text("x", encoding="utf-8")
+    url = "postgresql://asso:pw@db:5432/asso_arena"
+    return (
+        create_backup(
+            database_url=url,
+            storage_dir=storage,
+            out_dir=tmp_path / "b",
+            runner=_FakePostgres(0),
+            now=NOW,
+        ),
+        url,
+    )
+
+
+def test_restore_never_touches_a_populated_database_without_force(tmp_path: Path) -> None:
+    """Regression (review B4): a fresh storage path used to bypass the confirmation."""
+    bundle, url = _pg_bundle(tmp_path)
+    existing = _FakePostgres(tables=12)
+    with pytest.raises(BackupError, match="database is not empty"):
+        restore_backup(bundle, database_url=url, storage_dir=tmp_path / "fresh", runner=existing)
+    assert [c[0] for c in existing.commands] == ["psql"], "pg_restore must not have run"
+    assert not (tmp_path / "fresh").exists()
+
+
+def test_forced_restore_is_one_transaction_with_clean(tmp_path: Path) -> None:
+    bundle, url = _pg_bundle(tmp_path)
+    existing = _FakePostgres(tables=12)
+    restore_backup(
+        bundle, database_url=url, storage_dir=tmp_path / "fresh", force=True, runner=existing
+    )
+    restore = existing.commands[-1]
+    assert restore[0] == "pg_restore"
+    assert {"--single-transaction", "--clean", "--if-exists"} <= set(restore)
+    assert [c[0] for c in existing.commands] == ["pg_restore"], "force skips the guard query"
+
+
+def test_archives_are_validated_before_the_database_is_touched(tmp_path: Path) -> None:
+    """Regression (review B4): a hostile storage archive must fail before pg_restore."""
+    bundle, url = _pg_bundle(tmp_path)
+    hostile = bundle / "storage.tar.gz"
+    _tar(hostile, lambda t: t.addfile(*_file("../evil")))
+    manifest_path = bundle / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["parts"]["storage"]["sha256"] = backup.sha256_file(hostile)
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    fake = _FakePostgres(tables=0)
+    with pytest.raises(BackupError, match="unsafe"):
+        restore_backup(bundle, database_url=url, storage_dir=tmp_path / "fresh", runner=fake)
+    assert fake.commands == [], "no command (not even the guard query) before validation"
+
+
+def test_unreadable_guard_output_fails_closed(tmp_path: Path) -> None:
+    bundle, url = _pg_bundle(tmp_path)
+    with pytest.raises(BackupError, match="cannot read the target database state"):
+        restore_backup(
+            bundle,
+            database_url=url,
+            storage_dir=tmp_path / "fresh",
+            runner=lambda a, e: "psql: error",
+        )
+
+
+def test_backup_refuses_while_an_official_run_holds_the_ledger_lock(tmp_path: Path) -> None:
+    """The dump and the file-system archive are not one recovery point: quiesce first."""
+    url, storage = _make_installation(tmp_path)
+    lock = storage / "editions" / "ed1" / "holdout-ledger.jsonl.lock"
+    lock.write_text("123\n", encoding="utf-8")
+    with pytest.raises(BackupError, match="ledger lock"):
+        create_backup(database_url=url, storage_dir=storage, out_dir=tmp_path / "b", now=NOW)
+    assert not (tmp_path / "b").exists() or not list((tmp_path / "b").iterdir())
+    lock.unlink()
+    bundle = create_backup(database_url=url, storage_dir=storage, out_dir=tmp_path / "b", now=NOW)
+    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+    assert "not atomic" in manifest["recovery_point"]
+    assert {"taken_utc"} <= set(manifest["parts"]["database"])
+
+
+def test_a_failed_dump_leaves_no_bundle_directory(tmp_path: Path) -> None:
+    storage = tmp_path / "storage"
+    storage.mkdir()
+
+    def boom(args: Sequence[str], env: Mapping[str, str]) -> str:
+        raise BackupError("pg_dump failed")
+
+    with pytest.raises(BackupError):
+        create_backup(
+            database_url="postgresql://u:p@h/db",
+            storage_dir=storage,
+            out_dir=tmp_path / "b",
+            runner=boom,
+            now=NOW,
+        )
+    assert list((tmp_path / "b").iterdir()) == [] if (tmp_path / "b").exists() else True

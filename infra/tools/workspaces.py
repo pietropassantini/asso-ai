@@ -10,7 +10,15 @@ no portable size limit; this is the documented enforcement point).
 CLI::
 
     python -m infra.tools.workspaces generate --roster roster.txt --out compose.workspaces.yml
+    sudo chown -R 10001:10001 workspaces          # the lab UID/GID, see below
+    python -m infra.tools.workspaces verify --root ./workspaces
     python -m infra.tools.workspaces quota --root ./workspaces [--limit 2g]
+
+Permission contract (P13 review B3): the lab runs as ``LAB_UID:LAB_GID``
+(default 10001:10001) and must own its directory to write; directories are
+``0755`` so the backup container (same UID) and the host operator can read
+them. ``generate`` cannot create directories owned by another UID without
+root, so ``verify`` is the gate: it fails with the exact ``chown`` to run.
 """
 
 from __future__ import annotations
@@ -82,7 +90,7 @@ def render_override(learners: list[str], spec: WorkspaceSpec | None = None) -> s
             "    init: true",
             "    network_mode: none",
             "    read_only: true",
-            "    user: '10001:10001'",
+            "    user: '${LAB_UID:-10001}:${LAB_GID:-10001}'",
             "    working_dir: /workspace",
             "    command: ['tail', '-f', '/dev/null']",
             f"    mem_limit: {spec.memory}",
@@ -116,6 +124,33 @@ def directory_usage(path: Path) -> int:
     return total
 
 
+LAB_UID = 10001
+LAB_GID = 10001
+
+
+def verify_permissions(root: Path, uid: int = LAB_UID, gid: int = LAB_GID) -> list[str]:
+    """Problems that would make a workspace read-only to the lab or unreadable to backup."""
+    if os.name == "nt":  # no POSIX ownership: bind-mount semantics differ, nothing to check
+        return []
+    problems: list[str] = []
+    if not root.is_dir():
+        return [f"{root} does not exist"]
+    for entry in sorted(root.iterdir()):
+        if not entry.is_dir() or entry.is_symlink():
+            continue
+        info = entry.stat()
+        if info.st_uid != uid or info.st_gid != gid:
+            problems.append(
+                f"{entry.name}: owned by {info.st_uid}:{info.st_gid}, the lab runs as "
+                f"{uid}:{gid} and could not write (sudo chown -R {uid}:{gid} {root})"
+            )
+        elif not info.st_mode & 0o200:
+            problems.append(f"{entry.name}: not writable by its owner")
+        if (info.st_mode & 0o005) != 0o005:
+            problems.append(f"{entry.name}: others lack r-x, the backup reader could not traverse")
+    return problems
+
+
 def quota_report(root: Path, limit_bytes: int) -> dict[str, object]:
     workspaces: dict[str, dict[str, object]] = {}
     over: list[str] = []
@@ -139,6 +174,10 @@ def main(argv: list[str] | None = None) -> int:
     gen.add_argument("--out", required=True, type=Path)
     gen.add_argument("--memory", default=DEFAULT_MEMORY)
     gen.add_argument("--cpus", type=float, default=DEFAULT_CPUS)
+    check = sub.add_parser("verify", help="check ownership/mode; exit 1 with the fix to run")
+    check.add_argument("--root", required=True, type=Path)
+    check.add_argument("--uid", type=int, default=LAB_UID)
+    check.add_argument("--gid", type=int, default=LAB_GID)
     quota = sub.add_parser("quota", help="report per-workspace disk use; exit 1 when over")
     quota.add_argument("--root", required=True, type=Path)
     quota.add_argument("--limit", default=DEFAULT_DISK)
@@ -149,9 +188,20 @@ def main(argv: list[str] | None = None) -> int:
         spec = WorkspaceSpec(memory=args.memory, cpus=args.cpus)
         args.out.write_text(render_override(learners, spec), encoding="utf-8", newline="\n")
         for learner in learners:
-            (args.out.parent / "workspaces" / learner).mkdir(parents=True, exist_ok=True)
+            directory = args.out.parent / "workspaces" / learner
+            directory.mkdir(parents=True, exist_ok=True)
+            directory.chmod(0o755)
         print(f"wrote {args.out} ({len(learners)} workspaces)")
+        print(
+            f"next: sudo chown -R {LAB_UID}:{LAB_GID} {args.out.parent / 'workspaces'}  "
+            "(then: workspaces verify)"
+        )
         return 0
+    if args.command == "verify":
+        problems = verify_permissions(args.root, args.uid, args.gid)
+        for problem in problems:
+            print(problem, file=sys.stderr)
+        return 1 if problems else 0
     report = quota_report(args.root, parse_size(args.limit))
     print(json.dumps(report, indent=2, sort_keys=True))
     return 1 if report["over_quota"] else 0
@@ -164,6 +214,7 @@ __all__ = [
     "read_roster",
     "render_override",
     "validate_roster",
+    "verify_permissions",
 ]
 
 if __name__ == "__main__":

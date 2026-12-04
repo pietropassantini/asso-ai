@@ -15,7 +15,10 @@ di installazione CPU.
 - `infra/`: `compose.yml`, tre Dockerfile, nginx, `.env.example`, strumenti
   `infra/tools/{budget,workspaces,backup,healthcheck,loadtest}.py`.
 - `docs/install-cpu.md`; job CI `infra`; ADR-0015.
-- **Nessuna modifica** a `src/asso`, API, protocollo o contratti congelati.
+- Strumenti aggiunti dopo la review FAIL: `infra/tools/{onboard,demo_packages,labstress}.py`.
+- Unici ritocchi a `src/asso/arena` (ADR-0015 §9): validazione del token admin
+  `asso_` e upload duplicato concorrente idempotente. Nessuna modifica a
+  protocollo o contratti congelati.
 
 ## Checkpoint CP13
 

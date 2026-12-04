@@ -48,7 +48,8 @@ BACKUP_FORMAT = "asso-backup-0.1.0"
 MAX_RESTORE_BYTES = 8 * 1024**3
 """Decompressed-size cap of one archive (zip-bomb guard)."""
 
-Runner = Callable[[Sequence[str], Mapping[str, str]], None]
+Runner = Callable[[Sequence[str], Mapping[str, str]], str]
+"""Runs a command, returns its stdout; raises :class:`BackupError` on failure."""
 
 
 class BackupError(Exception):
@@ -71,9 +72,12 @@ def _private_file(path: Path) -> None:
         path.chmod(0o600)
 
 
-def _default_runner(args: Sequence[str], env: Mapping[str, str]) -> None:
+def _default_runner(args: Sequence[str], env: Mapping[str, str]) -> str:
     try:
-        subprocess.run(list(args), check=True, env={**os.environ, **env}, capture_output=True)
+        done = subprocess.run(
+            list(args), check=True, env={**os.environ, **env}, capture_output=True
+        )
+        return done.stdout.decode("utf-8", "replace")
     except FileNotFoundError as exc:
         raise BackupError(f"{args[0]} not found: install the PostgreSQL client tools") from exc
     except subprocess.CalledProcessError as exc:
@@ -126,31 +130,46 @@ def pack_directory(source: Path, target: Path) -> int:
             if path.is_symlink():
                 raise BackupError(f"refusing to archive the symlink {path}")
             if path.name.endswith(".lock"):
-                continue  # a stale ledger lock must never be restored (ledger docs)
+                # A ledger lock means an official run is active (or crashed): the
+                # archive would not be a consistent recovery point. Quiesce first.
+                raise BackupError(
+                    f"{path} exists: an official run holds or abandoned the ledger lock; "
+                    "stop the runner (and remove a stale lock after checking) before a backup"
+                )
             if path.is_dir() or path.is_file():
                 archive.add(path, arcname=path.relative_to(source).as_posix(), recursive=False)
                 count += 1
     return count
 
 
-def safe_extract(archive_path: Path, destination: Path) -> int:
-    """Extract ``archive_path`` into ``destination`` or raise, extracting nothing hostile."""
-    root = destination.resolve()
+def check_archive(archive_path: Path) -> int:
+    """Validate every member of a tar.gz without extracting; returns the file count."""
     total = 0
-    count = 0
+    files = 0
     with tarfile.open(archive_path, "r:gz") as archive:
-        members = archive.getmembers()
-        for member in members:
+        for member in archive.getmembers():
             name = member.name
             if name.startswith(("/", "\\")) or ".." in Path(name).parts or ":" in name:
                 raise BackupError(f"unsafe archive member name {name!r}")
             if not (member.isfile() or member.isdir()):
                 raise BackupError(f"archive member {name!r} is not a regular file or directory")
-            if not (root / name).resolve().is_relative_to(root):
-                raise BackupError(f"archive member {name!r} escapes the target")
             total += member.size
+            files += int(member.isfile())
             if total > MAX_RESTORE_BYTES:
                 raise BackupError("archive exceeds the restore size limit")
+    return files
+
+
+def safe_extract(archive_path: Path, destination: Path) -> int:
+    """Extract ``archive_path`` into ``destination`` or raise, extracting nothing hostile."""
+    check_archive(archive_path)
+    root = destination.resolve()
+    count = 0
+    with tarfile.open(archive_path, "r:gz") as archive:
+        members = archive.getmembers()
+        for member in members:
+            if not (root / member.name).resolve().is_relative_to(root):
+                raise BackupError(f"archive member {member.name!r} escapes the target")
         for member in members:
             target = root / member.name
             if member.isdir():
@@ -183,17 +202,47 @@ def create_backup(
     bundle = out_dir / f"asso-backup-{stamp}"
     if bundle.exists():
         raise BackupError(f"{bundle} already exists")
+    kind = database_kind(database_url)
+    if not storage_dir.is_dir():
+        raise BackupError(f"storage directory {storage_dir} does not exist")
+    for lock in sorted(storage_dir.rglob("*.lock")):
+        raise BackupError(
+            f"{lock} exists: an official run holds or abandoned the ledger lock; "
+            "stop the runner (and remove a stale lock after checking) before a backup"
+        )
     bundle.mkdir(parents=True, mode=0o700)
+    try:
+        return _write_bundle(bundle, kind, database_url, storage_dir, workspaces_dir, runner, now)
+    except BaseException:
+        shutil.rmtree(bundle, ignore_errors=True)  # never leave a bundle that looks usable
+        raise
+
+
+def _write_bundle(
+    bundle: Path,
+    kind: str,
+    database_url: str,
+    storage_dir: Path,
+    workspaces_dir: Path | None,
+    runner: Runner,
+    now: datetime | None,
+) -> Path:
     parts: dict[str, dict[str, object]] = {}
 
-    kind = database_kind(database_url)
+    def clock() -> str:
+        return (now or datetime.now(UTC)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
     if kind == "postgresql":
         dump = bundle / "database.dump"
         runner(
             ["pg_dump", "--format=custom", "--no-owner", "--file", str(dump)],
             pg_environment(database_url),
         )
-        parts["database"] = {"file": dump.name, "kind": "pg_dump-custom"}
+        parts["database"] = {
+            "file": dump.name,
+            "kind": "pg_dump-custom",
+            "taken_utc": clock(),
+        }
     else:
         dump = bundle / "database.sqlite"
         source = sqlite3.connect(
@@ -205,17 +254,20 @@ def create_backup(
         finally:
             target.close()
             source.close()
-        parts["database"] = {"file": dump.name, "kind": "sqlite"}
+        parts["database"] = {"file": dump.name, "kind": "sqlite", "taken_utc": clock()}
 
-    if not storage_dir.is_dir():
-        raise BackupError(f"storage directory {storage_dir} does not exist")
     storage = bundle / "storage.tar.gz"
-    parts["storage"] = {"file": storage.name, "files": pack_directory(storage_dir, storage)}
+    parts["storage"] = {
+        "file": storage.name,
+        "files": pack_directory(storage_dir, storage),
+        "taken_utc": clock(),
+    }
     if workspaces_dir is not None and workspaces_dir.is_dir():
         archive = bundle / "workspaces.tar.gz"
         parts["workspaces"] = {
             "file": archive.name,
             "files": pack_directory(workspaces_dir, archive),
+            "taken_utc": clock(),
         }
 
     for entry in parts.values():
@@ -225,8 +277,12 @@ def create_backup(
         _private_file(path)
     manifest = {
         "format": BACKUP_FORMAT,
-        "created_utc": (now or datetime.now(UTC)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "created_utc": clock(),
         "database_kind": kind,
+        "recovery_point": (
+            "not atomic: the database is dumped, then the file systems are archived "
+            "(taken_utc per part); consistent only with the runner stopped"
+        ),
         "contains_secrets": ["holdout keys (storage.tar.gz)"],
         "parts": parts,
     }
@@ -277,6 +333,24 @@ def _require_empty(path: Path, force: bool, what: str) -> None:
         raise BackupError(f"{what} {path} is not empty: pass --force to overwrite")
 
 
+def _pg_has_user_tables(database_url: str, runner: Runner) -> bool:
+    out = runner(
+        [
+            "psql",
+            "--no-psqlrc",
+            "-tA",
+            "-c",
+            "SELECT count(*) FROM information_schema.tables "
+            "WHERE table_schema NOT IN ('pg_catalog', 'information_schema')",
+        ],
+        pg_environment(database_url),
+    )
+    try:
+        return int(out.strip() or "0") > 0
+    except ValueError as exc:
+        raise BackupError(f"cannot read the target database state: {out.strip()[:80]!r}") from exc
+
+
 def restore_backup(
     bundle: Path,
     *,
@@ -286,42 +360,48 @@ def restore_backup(
     force: bool = False,
     runner: Runner = _default_runner,
 ) -> dict[str, object]:
+    """Restore a bundle. Every check runs before the first change to any target.
+
+    Order: bundle checksums, archive member validation (both archives), file-system
+    targets, database target; only then the database restore (one transaction)
+    and the extraction. Without ``force`` any existing content refuses the restore.
+    """
     manifest = verify_backup(bundle)
     parts = manifest["parts"]
     assert isinstance(parts, dict)
     kind = database_kind(database_url)
     if kind != manifest["database_kind"]:
         raise BackupError(f"bundle holds a {manifest['database_kind']} dump, target is {kind}")
+    with_workspaces = workspaces_dir is not None and "workspaces" in parts
+    check_archive(bundle / "storage.tar.gz")
+    if with_workspaces:
+        check_archive(bundle / "workspaces.tar.gz")
     _require_empty(storage_dir, force, "storage directory")
-    if workspaces_dir is not None and "workspaces" in parts:
+    if with_workspaces and workspaces_dir is not None:
         _require_empty(workspaces_dir, force, "workspaces directory")
-
     if kind == "postgresql":
-        runner(
-            [
-                "pg_restore",
-                "--clean",
-                "--if-exists",
-                "--no-owner",
-                "--exit-on-error",
-                "--dbname",
-                pg_environment(database_url)["PGDATABASE"],
-                str(bundle / "database.dump"),
-            ],
-            pg_environment(database_url),
-        )
+        if not force and _pg_has_user_tables(database_url, runner):
+            raise BackupError("the target database is not empty: pass --force to overwrite it")
     else:
         target = sqlite_path(database_url)
         if target.exists() and not force:
             raise BackupError(f"database {target} exists: pass --force to overwrite")
+
+    if kind == "postgresql":
+        command = ["pg_restore", "--single-transaction", "--no-owner"]
+        if force:
+            command += ["--clean", "--if-exists"]
+        env = pg_environment(database_url)
+        runner([*command, "--dbname", env["PGDATABASE"], str(bundle / "database.dump")], env)
+    else:
+        target = sqlite_path(database_url)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(bundle / "database.sqlite", target)
 
     storage_dir.mkdir(parents=True, exist_ok=True)
-    restored: dict[str, object] = {
-        "storage_files": safe_extract(bundle / "storage.tar.gz", storage_dir)
-    }
-    if workspaces_dir is not None and "workspaces" in parts:
+    storage_count = safe_extract(bundle / "storage.tar.gz", storage_dir)
+    restored: dict[str, object] = {"storage_files": storage_count}
+    if with_workspaces and workspaces_dir is not None:
         workspaces_dir.mkdir(parents=True, exist_ok=True)
         restored["workspace_files"] = safe_extract(bundle / "workspaces.tar.gz", workspaces_dir)
     return restored

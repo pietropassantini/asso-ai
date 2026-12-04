@@ -13,8 +13,10 @@ ADR-0013 requires strict isolation (Linux seccomp) for validation and plays and
 treats holdout keys and ledgers as local secrets.
 
 No Docker daemon was available where this step was implemented: images and the
-compose stack are verified by static tests here and built/run by the new CI job
-`infra`. The 4-core / 8 GiB acceptance run is a physical measurement that this
+compose stack are verified by static tests here and built/run by the CI job
+`infra`, which (after the independent review FAIL) also runs the guide's
+onboarding, a 12-package/12-student load, the lab persistence path and the
+backup/restore recovery of database, storage and workspace files. The 4-core / 8 GiB acceptance run is a physical measurement that this
 step prepares (guide §6) but cannot perform.
 
 ## Decision
@@ -53,36 +55,55 @@ step prepares (guide §6) but cannot perform.
    from a roster; `/workspace` is a bind mount of `infra/workspaces/<id>`,
    no network, read-only root, `tmpfs` `/tmp`. Learner ids are validated
    (`^[a-z][a-z0-9-]{1,30}[a-z0-9]$`, at most 24) because they become container
-   names and paths. Docker has no portable volume size limit, so the **disk
-   quota is enforced by an operator-run check** (`workspaces quota`, exit 1
-   when over, also reported by the health probe), not by the kernel.
+   names and paths. The lab runs as `LAB_UID:LAB_GID` (10001) and must own its
+   directory: `workspaces verify` is the gate (exit 1 with the `chown` to run).
+   Docker has no portable volume size limit, so the **disk quota is only
+   *detected* by an operator-run check** (`workspaces quota`, exit 1 when over,
+   also reported by the health probe); *enforcing* it (cron plus action on the
+   learner) is the operator's job, not the kernel's.
    Application quotas are the existing ADR-0013 ones; the compose file sets the
    validation queue to 12 for the class (the runner stays serial).
 6. **Backup.** `infra/tools/backup.py` writes a bundle: `pg_dump -Fc` (or a
    SQLite online backup for local databases), `storage.tar.gz` (ledgers and
    holdout keys — secrets, so `0700`/`0600`), optional `workspaces.tar.gz`,
-   `manifest.json` and `SHA256SUMS`. Passwords reach `pg_*` through
-   `PGPASSWORD`, never argv. Stale ledger `.lock` files are not archived.
-   Restore verifies every checksum and the bundle's file list, refuses non-empty
-   targets without `--force`, extracts with the hostile-archive rules of the
-   `.asso` reader (no absolute paths, `..`, links, devices, bounded size), and
-   the **drill** re-verifies every ledger hash chain from the restored copy.
-   Backups are taken while the stack runs; a PostgreSQL dump is consistent, and
-   the ledger file is append-only with the DB anchor written after it, so a
-   backup racing an official run can at worst show the ledger one entry ahead of
-   the anchor — the divergence check of ADR-0013 then blocks automatic starts
-   until the operator reconciles. Official runs should not overlap the backup.
+   `manifest.json` (per-part `taken_utc` and a `recovery_point` window) and
+   `SHA256SUMS`. Passwords reach `pg_*` through `PGPASSWORD`, never argv. The
+   tool refuses to run while a ledger lock is held and never leaves a partial
+   bundle. **A dump plus a later filesystem archive is not a single recovery
+   point**; the runner (the only background writer) must be stopped for the
+   backup (guide §4), which the CI job does. Restore performs every guard
+   (checksums, file list, non-empty database or directory without `--force`,
+   hostile-archive rules of the `.asso` reader) *before* any destructive step,
+   restores the database in one transaction (`--single-transaction`; `--clean
+   --if-exists` only with `--force`) and the **drill** re-verifies every ledger
+   hash chain. All of it runs in the container, so the bundle owner is
+   consistently uid 10001. The CI job proves recovery of database rows and of
+   workspace files, and that a populated database is refused without `--force`.
 7. **Monitoring** is a probe, not a stack: `healthcheck.py` returns a JSON
    verdict with Nagios-style exit codes and optional Prometheus textfile
    output (API incl. DB-degraded, web, disk, backup age, workspace quotas,
    memory). No new daemon, no credentials, no secrets in the probe.
 8. **Concurrency evidence.** `tests/test_arena/test_arena_pilot_class.py` runs
    12 `student` principals (repeated reads, forbidden upload/listing) and 12
-   concurrent teacher uploads at once, on SQLite always and on PostgreSQL in the
-   CI job: no 5xx, only documented statuses, every student refused on
-   teacher-only endpoints, exactly one entrant and one validation job per
-   accepted upload, 429 back-pressure with the stock quota. `loadtest.py` runs
-   the same scenario against a deployed stack.
+   concurrent teacher uploads of **12 distinct packages** at once, on SQLite
+   always and on PostgreSQL in the CI job: no 5xx, only documented statuses,
+   every student refused on teacher-only endpoints, exactly one entrant and one
+   validation job per accepted upload, 429 back-pressure with the stock quota.
+   `loadtest.py` runs the same scenario against a deployed stack (requires 12
+   students, distinct packages from `demo_packages.py`, reads counted in the
+   p95), and `labstress.py` measures concurrent lab training (exit status,
+   peak memory, OOM). The CI job waits for the 12 entrants to become `active`,
+   which also demonstrates strict isolation (seccomp + TSYNC) on a standard
+   Linux runner inside Compose.
+9. **Amendments to `src/asso/arena` (review B1/B2).** The API refuses to start
+   with an admin bootstrap token that does not start with `asso_` and carry at
+   least 32 further characters (the authenticator could never accept it, and a
+   short one is guessable); and concurrent identical uploads are idempotent via
+   a savepoint around the unique SHA-256 constraint instead of a 500. Both are
+   covered by tests; neither changes a public contract.
+10. **First-admin bootstrap** is documented and tested as the supported path:
+    API startup stores the verifier of `ARENA_ADMIN_BOOTSTRAP_TOKEN`; `onboard`
+    drives `python -m asso.arena.admin` with it (guide §2, CI step).
 
 ## Alternatives considered
 
@@ -104,14 +125,17 @@ step prepares (guide §6) but cannot perform.
 ## Consequences
 
 - New directories/files: `infra/` content (not a Python package of `src/asso`),
-  `docs/install-cpu.md`, CI job `infra`; no change to `src/asso`, the API, the
-  protocol or any frozen contract. The structure test still passes.
+  `docs/install-cpu.md`, CI job `infra`; the only `src/asso` changes are the two
+  amendments of decision 9; no change to the protocol or any frozen contract.
+  The structure test still passes.
 - CP13 is **not** closed by this step: the 4-core / 8 GiB clean-install,
   measured memory and the deployed load run (guide §6) are the human gate. If
   the measurements contradict the budget, the numbers change, not the method.
+- The resource caps stay **provisional** until measured on the target machine.
 - Open limits: TLS is the operator's; official holdout admission needs
   `git`-resolved freeze provenance (`record-freeze`) which the image does not
   contain — an operator step for P16/P18; disk quotas are checked, not enforced
-  by the kernel; certified isolation depends on the container runtime allowing
-  `seccomp(2)` + `TSYNC` (verified only by the CI `infra` job on a standard
-  GitHub runner); the PGDG key is fetched at build time and not pinned by hash.
+  by the kernel (only detected); certified isolation depends on the container
+  runtime allowing `seccomp(2)` + `TSYNC` (exercised by the CI `infra` job's
+  strict validation of 12 entrants on a standard GitHub runner, not on other
+  runtimes); the PGDG key is fetched at build time and not pinned by hash.

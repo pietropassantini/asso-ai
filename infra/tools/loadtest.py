@@ -4,6 +4,13 @@ Library plus CLI: it drives any ``httpx.AsyncClient`` (the in-process ASGI app
 in the test-suite, a real ``base_url`` against a deployed stack with
 ``python -m infra.tools.loadtest --base-url ...``).
 
+CP13 (full capacity) needs **12 distinct student identities and 12 distinct
+packages**: Arena deduplicates on package SHA-256, so a shared package would
+prove one ingestion, not twelve. The CLI refuses anything else. After the
+concurrent phase the teacher's view is audited: every package ingested exactly
+once under its label, and (with an admin token) one validation job per entrant.
+The 429 back-pressure scenario is separate (``--allow-rejections``).
+
 Roles follow ADR-0013: learners hold the ``student`` role (read-only), the
 teacher (``coach``) uploads the models. All of this happens at the same time:
 
@@ -23,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import math
 import sys
@@ -45,6 +53,8 @@ class Samples:
     leaks: int = 0
     uploaded: int = 0
     rejected: int = 0
+    reads_ok: int = 0
+    reads_total: int = 0
 
     def record(self, response: httpx.Response, started: float) -> httpx.Response:
         self.statuses.append(response.status_code)
@@ -63,9 +73,34 @@ class LoadReport:
     rejected: int
     p50_s: float
     p95_s: float
+    reads_ok: int = 0
+    reads_total: int = 0
+    distinct_ingested: int = 0
+    validation_jobs: int | None = None
+    """``None`` when no admin token was given (jobs not audited)."""
 
-    def verdict(self, *, p95_budget_s: float, uploads: int) -> list[str]:
+    def verdict(
+        self,
+        *,
+        p95_budget_s: float,
+        uploads: int,
+        require_all_accepted: bool = False,
+        min_students: int = 1,
+    ) -> list[str]:
         problems: list[str] = []
+        if self.students < min_students:
+            problems.append(f"{self.students} student(s), at least {min_students} required")
+        if self.reads_ok != self.reads_total:
+            problems.append(f"only {self.reads_ok}/{self.reads_total} student reads succeeded")
+        if require_all_accepted:
+            if self.uploaded != uploads:
+                problems.append(f"{self.uploaded}/{uploads} uploads accepted (429 not allowed)")
+            if self.distinct_ingested != uploads:
+                problems.append(
+                    f"{self.distinct_ingested} distinct ingested package(s), expected {uploads}"
+                )
+            if self.validation_jobs is not None and self.validation_jobs < uploads:
+                problems.append(f"{self.validation_jobs} validation job(s) for {uploads} entrants")
         if self.server_errors:
             problems.append(f"{self.server_errors} server error(s)")
         if self.unexpected:
@@ -108,14 +143,16 @@ async def run_student(
     headers = _auth(token)
     for _ in range(READ_ROUNDS):
         started = time.monotonic()
-        samples.record(await client.get("/api/v1/me", headers=headers), started)
+        me = samples.record(await client.get("/api/v1/me", headers=headers), started)
         started = time.monotonic()
-        samples.record(
+        tournaments = samples.record(
             await client.get(
                 "/api/v1/tournaments", params={"edition_id": edition_id}, headers=headers
             ),
             started,
         )
+        samples.reads_total += 2
+        samples.reads_ok += int(me.status_code == 200) + int(tournaments.status_code == 200)
     started = time.monotonic()
     listing = samples.record(
         await client.get("/api/v1/entrants", params={"edition_id": edition_id}, headers=headers),
@@ -152,6 +189,54 @@ async def run_upload(
         samples.rejected += 1
 
 
+async def audit(
+    client: httpx.AsyncClient,
+    coach_token: str,
+    admin_token: str | None,
+    edition_id: str,
+    labels: set[str],
+) -> tuple[int, int | None]:
+    """Distinct ingested packages (by SHA-256) and, if possible, their validation jobs."""
+    listing = await client.get(
+        "/api/v1/entrants",
+        params={"edition_id": edition_id, "limit": 200},
+        headers=_auth(coach_token),
+    )
+    if listing.status_code != 200:
+        return 0, None
+    entrants = [item for item in listing.json()["items"] if item["label"] in labels]
+    seen_labels = {item["label"] for item in entrants}
+    distinct = len({item["package_sha256"] for item in entrants}) if seen_labels == labels else 0
+    if admin_token is None:
+        return distinct, None
+    ids = {item["id"] for item in entrants}
+    jobs = await client.get(
+        "/api/v1/jobs",
+        params={"job_type": "validation", "limit": 200},
+        headers=_auth(admin_token),
+    )
+    if jobs.status_code != 200:
+        return distinct, 0
+    return distinct, len({job["entity_id"] for job in jobs.json()["items"]} & ids)
+
+
+def load_packages(directory: Path, learners: list[str]) -> dict[str, bytes]:
+    """One ``<learner>.asso`` per learner; every package must be a distinct file content."""
+    packages: dict[str, bytes] = {}
+    for learner in learners:
+        path = directory / f"{learner}.asso"
+        if not path.is_file():
+            raise SystemExit(f"missing package {path}")
+        packages[learner] = path.read_bytes()
+    digests = {hashlib.sha256(data).hexdigest() for data in packages.values()}
+    if len(digests) != len(packages):
+        raise SystemExit(
+            "packages are not distinct: Arena deduplicates on SHA-256, a shared package "
+            "proves one ingestion, not one per learner"
+        )
+    return packages
+
+
 async def run_class(
     client: httpx.AsyncClient,
     *,
@@ -159,8 +244,9 @@ async def run_class(
     coach_token: str,
     edition_id: str,
     packages: dict[str, bytes],
+    admin_token: str | None = None,
 ) -> LoadReport:
-    """Run every student and every teacher upload at the same time."""
+    """Run every student and every teacher upload at the same time, then audit."""
     samples = Samples()
     jobs = [
         run_student(client, samples, token=token, edition_id=edition_id, package=packages[learner])
@@ -178,6 +264,9 @@ async def run_class(
         for learner, package in sorted(packages.items())
     ]
     await asyncio.gather(*jobs)
+    distinct, validation_jobs = await audit(
+        client, coach_token, admin_token, edition_id, set(packages)
+    )
     return LoadReport(
         students=len(student_tokens),
         requests=len(samples.statuses),
@@ -188,29 +277,44 @@ async def run_class(
         rejected=samples.rejected,
         p50_s=quantile(samples.latencies, 0.50),
         p95_s=quantile(samples.latencies, 0.95),
+        reads_ok=samples.reads_ok,
+        reads_total=samples.reads_total,
+        distinct_ingested=distinct,
+        validation_jobs=validation_jobs,
     )
 
 
 async def _main(args: argparse.Namespace) -> int:
     document = json.loads(args.tokens_file.read_text(encoding="utf-8"))
-    package = args.package.read_bytes()
-    packages = {learner: package for learner in document["students"]}
+    students: dict[str, str] = document["students"]
+    if len(students) < args.min_students:
+        raise SystemExit(f"{len(students)} students: at least {args.min_students} are required")
+    packages = load_packages(args.packages_dir, sorted(students))
     async with httpx.AsyncClient(base_url=args.base_url, timeout=30.0) as client:
         report = await run_class(
             client,
-            student_tokens=document["students"],
+            student_tokens=students,
             coach_token=document["coach"],
             edition_id=args.edition_id,
             packages=packages,
+            admin_token=document.get("admin"),
         )
-    problems = report.verdict(p95_budget_s=args.p95_budget, uploads=len(packages))
+    problems = report.verdict(
+        p95_budget_s=args.p95_budget,
+        uploads=len(packages),
+        require_all_accepted=not args.allow_rejections,
+        min_students=args.min_students,
+    )
     print(
         json.dumps(
             {
                 "students": report.students,
                 "requests": report.requests,
+                "reads_ok": f"{report.reads_ok}/{report.reads_total}",
                 "uploaded": report.uploaded,
                 "rejected": report.rejected,
+                "distinct_ingested": report.distinct_ingested,
+                "validation_jobs": report.validation_jobs,
                 "p50_s": round(report.p50_s, 4),
                 "p95_s": round(report.p95_s, 4),
                 "problems": problems,
@@ -228,10 +332,21 @@ def main(argv: list[str] | None = None) -> int:
         "--tokens-file",
         type=Path,
         required=True,
-        help='JSON {"coach": token, "students": {learner: token}}',
+        help='JSON {"coach": token, "admin": token (optional), "students": {learner: token}}',
     )
     parser.add_argument("--edition-id", required=True)
-    parser.add_argument("--package", type=Path, required=True, help="a valid .asso file")
+    parser.add_argument(
+        "--packages-dir",
+        type=Path,
+        required=True,
+        help="directory with one distinct <learner>.asso per student",
+    )
+    parser.add_argument("--min-students", type=int, default=12, help="CP13 class size")
+    parser.add_argument(
+        "--allow-rejections",
+        action="store_true",
+        help="quota scenario: 429 on upload is expected back-pressure, not a failure",
+    )
     parser.add_argument("--p95-budget", type=float, default=2.0)
     return asyncio.run(_main(parser.parse_args(argv)))
 

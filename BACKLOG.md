@@ -785,3 +785,21 @@ validation job is run by the CI job), CP13 clean install on 4 cores / 8 GiB and
 the deployed load run are the reviewer's/human's measurements (guide §6). ADR-0015 **Proposed**:
 needs independent review PASS and human sign-off. Status
 **WAITING_INDEPENDENT_REVIEW**; no self-approval, no merge.
+
+Note P13 rework (2026-12-04): independent review `docs/review/P13-infra.md`
+returned **FAIL** (blockers B1-B4 plus ADR/evidence items). Rework on the same
+branch: B1 the API now refuses an admin bootstrap token that is not
+`asso_` + at least 32 characters, the guide and `infra/tools/onboard.py`
+document and drive the first-admin sequence, and the CI job runs it; B2
+concurrent identical uploads are idempotent (savepoint on the unique SHA-256)
+and the load test uses 12 distinct packages and 12 students with reads in the
+p95; B3 lab workspaces are owned by uid/gid 10001 (`workspaces verify`, guide
+and CI chown) and the CI job proves write, recreate and persistence plus a
+`labstress` run; B4 restore guards run before anything destructive, in a single
+transaction, backups refuse a held lock and never leave a partial bundle, the
+guide stops the runner for a quiesced backup, and the CI job proves recovery of
+rows and workspace files and refusal of a populated database. ADR-0015 text
+aligned (disk quota detected not enforced, no overclaimed seccomp evidence,
+`src/asso/arena` amendments recorded). Evidence in `reports/P13-infra.md`.
+Status stays **WAITING_INDEPENDENT_REVIEW**; the new CI run, the 4-core/8 GiB
+clean install and the hardware measurements remain for the reviewer/human.

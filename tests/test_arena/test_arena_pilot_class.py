@@ -11,6 +11,7 @@ simultaneous load.
 from __future__ import annotations
 
 from dataclasses import replace
+from pathlib import Path
 
 import httpx
 import pytest
@@ -21,7 +22,7 @@ from asso.arena.auth import AuthService
 from asso.arena.config import ArenaConfig
 from asso.arena.database import dispose, session_scope
 from asso.arena.models import Entrant, Job, JobType, Role
-from infra.tools.loadtest import LoadReport, run_class
+from infra.tools.loadtest import LoadReport, load_packages, run_class
 from tests.runtime_support import demo_package
 from tests.test_arena.test_arena_postgres import (  # noqa: F401  (fixtures)
     migrated_postgres,
@@ -34,7 +35,17 @@ CLASS_SIZE = 12
 P95_BUDGET_S = 5.0  # in-process on a developer machine; the deployed budget is stricter
 
 
-async def _provision(database_url: str, edition_id: str) -> tuple[dict[str, str], str]:
+def _full(report: LoadReport) -> list[str]:
+    """The CP13 full-capacity verdict: 12 students, nothing rejected, nothing missing."""
+    return report.verdict(
+        p95_budget_s=P95_BUDGET_S,
+        uploads=CLASS_SIZE,
+        require_all_accepted=True,
+        min_students=CLASS_SIZE,
+    )
+
+
+async def _provision(database_url: str, edition_id: str) -> tuple[dict[str, str], str, str]:
     students: dict[str, str] = {}
     async with session_scope(database_url) as session:
         service = AuthService(session)
@@ -47,12 +58,20 @@ async def _provision(database_url: str, edition_id: str) -> tuple[dict[str, str]
         _coach, coach_token = await service.provision(
             label="teacher", role=Role.COACH, edition_id=edition_id
         )
-    return students, coach_token
+        _admin, admin_token = await service.provision(
+            label="operator", role=Role.ADMIN, edition_id=None
+        )
+    return students, coach_token, admin_token
 
 
-async def _scenario(config: ArenaConfig, edition_id: str) -> LoadReport:
-    students, coach_token = await _provision(config.database_url, edition_id)
-    packages = {learner: demo_package(index) for index, learner in enumerate(sorted(students))}
+async def _scenario(
+    config: ArenaConfig, edition_id: str, *, shared_package: bool = False
+) -> LoadReport:
+    students, coach_token, admin_token = await _provision(config.database_url, edition_id)
+    packages = {
+        learner: demo_package(0 if shared_package else index)
+        for index, learner in enumerate(sorted(students))
+    }
     app = create_app(config)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://arena"
@@ -63,6 +82,7 @@ async def _scenario(config: ArenaConfig, edition_id: str) -> LoadReport:
             coach_token=coach_token,
             edition_id=edition_id,
             packages=packages,
+            admin_token=admin_token,
         )
 
 
@@ -93,8 +113,11 @@ async def test_twelve_students_and_teacher_uploads_at_once(
 ) -> None:
     report = await _scenario(_class_config(config), edition_id)
     assert report.students == CLASS_SIZE
-    assert report.verdict(p95_budget_s=P95_BUDGET_S, uploads=CLASS_SIZE) == []
+    assert _full(report) == []
     assert report.uploaded == CLASS_SIZE and report.rejected == 0
+    assert report.distinct_ingested == CLASS_SIZE, "12 distinct ingestions, not one"
+    assert report.validation_jobs == CLASS_SIZE
+    assert report.reads_ok == report.reads_total > 0
     await _assert_consistent(config, CLASS_SIZE)
 
 
@@ -109,6 +132,41 @@ async def test_default_validation_quota_pushes_back_with_429_not_errors(
     assert report.uploaded >= 1
     assert report.rejected >= 1, "the shared validation quota must bite under load"
     await _assert_consistent(config, report.uploaded)
+
+
+@pytest.mark.asyncio
+async def test_one_shared_package_cannot_pass_the_full_capacity_verdict(
+    config: ArenaConfig, edition_id: str
+) -> None:
+    """Regression (review B2): twelve uploads of one package are one ingestion."""
+    report = await _scenario(_class_config(config), edition_id, shared_package=True)
+    assert report.distinct_ingested != CLASS_SIZE
+    problems = _full(report)
+    assert problems, "a shared package must fail CP13"
+    assert report.server_errors == 0, "duplicates must be idempotent, never a 5xx"
+
+
+def test_cli_refuses_a_shared_package_and_missing_files(tmp_path: Path) -> None:
+    learners = ["learner-00", "learner-01"]
+    (tmp_path / "learner-00.asso").write_bytes(demo_package(0))
+    with pytest.raises(SystemExit, match="missing package"):
+        load_packages(tmp_path, learners)
+    (tmp_path / "learner-01.asso").write_bytes(demo_package(0))
+    with pytest.raises(SystemExit, match="not distinct"):
+        load_packages(tmp_path, learners)
+    (tmp_path / "learner-01.asso").write_bytes(demo_package(1))
+    assert set(load_packages(tmp_path, learners)) == set(learners)
+
+
+def test_full_capacity_verdict_requires_twelve_students_and_reads() -> None:
+    few = LoadReport(3, 30, 0, 0, 0, 3, 0, 0.01, 0.02, 30, 30, 3, 3)
+    assert any("at least 12" in p for p in _full(few))
+    broken_reads = LoadReport(12, 100, 0, 0, 0, 12, 0, 0.01, 0.02, 100, 120, 12, 12)
+    assert any("student reads" in p for p in _full(broken_reads))
+    no_jobs = LoadReport(12, 100, 0, 0, 0, 12, 0, 0.01, 0.02, 120, 120, 12, 5)
+    assert any("validation job" in p for p in _full(no_jobs))
+    ok = LoadReport(12, 100, 0, 0, 0, 12, 0, 0.01, 0.02, 120, 120, 12, 12)
+    assert _full(ok) == []
 
 
 @pytest.mark.asyncio
@@ -127,7 +185,8 @@ async def test_a_leaking_endpoint_would_be_reported() -> None:
 async def test_twelve_students_on_postgresql(pg_config: ArenaConfig, pg_edition: str) -> None:  # noqa: F811
     config = _class_config(pg_config)
     report = await _scenario(config, pg_edition)
-    assert report.verdict(p95_budget_s=P95_BUDGET_S, uploads=CLASS_SIZE) == []
+    assert _full(report) == []
+    assert report.distinct_ingested == CLASS_SIZE and report.validation_jobs == CLASS_SIZE
     await _assert_consistent(config, CLASS_SIZE)
 
 

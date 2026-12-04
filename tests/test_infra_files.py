@@ -171,6 +171,26 @@ def test_ci_has_an_infra_job_that_builds_the_images() -> None:
     assert "backup" in commands and "drill" in commands
 
 
+def test_ci_infra_job_exercises_the_review_acceptance_paths() -> None:
+    workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["infra"]["steps"]
+    commands = chr(10).join(str(s.get("run", "")) for s in steps)
+    required = {
+        "asso_ bootstrap token": "ARENA_ADMIN_BOOTSTRAP_TOKEN=asso_",
+        "guide onboarding": "infra.tools.onboard",
+        "12 distinct packages": "infra.tools.demo_packages",
+        "12-student load": "infra.tools.loadtest",
+        "lab ownership gate": "workspaces verify",
+        "lab persistence": "--force-recreate",
+        "lab stress": "infra.tools.labstress",
+        "quiesced backup": "stop runner",
+        "restore recovers workspace files": "--workspaces-dir /tmp/restored-ws",
+        "populated restore refused": "overwrote a populated database",
+    }
+    missing = [name for name, needle in required.items() if needle not in commands]
+    assert not missing, missing
+
+
 @pytest.mark.skipif(shutil.which("docker") is None, reason="docker not installed")
 def test_compose_file_validates_with_docker() -> None:
     env = {"POSTGRES_PASSWORD": "x", "ARENA_ADMIN_BOOTSTRAP_TOKEN": "y"}

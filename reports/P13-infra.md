@@ -3,7 +3,8 @@
 Branch `p13-infra` (base `main` @ `29e3994`). Status
 **WAITING_INDEPENDENT_REVIEW**. PASS is **not** declared: it needs an independent
 review, the physical CP13 measurements below and a human sign-off on ADR-0015
-(Proposed). The changes are in the working tree of the branch, uncommitted.
+(Proposed). Independent review of `4dcf341` (`docs/review/P13-infra.md`) was
+**FAIL**; see "Review FAIL rework" below.
 
 ## Scope delivered
 
@@ -19,17 +20,18 @@ review, the physical CP13 measurements below and a human sign-off on ADR-0015
 | Load | `infra/tools/loadtest.py` + `tests/test_arena/test_arena_pilot_class.py`: 12 students + 12 concurrent teacher uploads |
 | Docs/CI | `docs/install-cpu.md`, ADR-0015, `docs/steps/P13-infra.md`, CI job `infra` |
 
-No change to `src/asso`, the API, protocol or any frozen contract.
+Only `src/asso` changes: the two review amendments below (token validation,
+idempotent duplicate ingest). No protocol or frozen-contract change.
 
 ## Commands and outcomes (Windows 11, Python 3.14.0)
 
 | Command | Outcome |
 |---|---|
-| `.venv/Scripts/python -m pytest` (full) | **1272 passed, 12 skipped, 0 failed** (counted from the progress output: `-q` is set twice by `addopts`, so no summary line is printed) |
+| `.venv/Scripts/python -m pytest` (full) | **1304 passed, 16 skipped, 18 deselected, 0 failed** in 961 s (after the review rework; the 18 deselected are `arena_postgres` tests run by the CI `arena` job) |
 | `pytest tests/test_infra_*.py tests/test_arena/test_arena_pilot_class.py` | all pass; the pilot-class file repeated 3× with no flake |
 | `ruff check .` | All checks passed |
-| `ruff format --check .` | 190 files already formatted |
-| `mypy` | no issues in 172 source files |
+| `ruff format --check .` | 196 files already formatted |
+| `mypy` | no issues in 175 source files |
 | Docker / compose | not run locally (`docker` not installed); run by CI, see "CI evidence" |
 | PostgreSQL tests (`arena_postgres`) | skipped locally (no database); run by the CI `arena` job, which now also picks up the two PostgreSQL pilot-class tests |
 
@@ -38,6 +40,19 @@ Previous baseline (P12): 1182 passed / 10 skipped. This step adds **91 tests**
 which 2 are `arena_postgres` and deselected by the default `addopts`). The two
 new skips are the Docker validation test (no `docker`) and the POSIX-only
 bundle-mode test (Windows).
+
+## Review FAIL rework (blocking findings B1-B4)
+
+| Finding | Fix | Evidence |
+|---|---|---|
+| B1 first admin unusable (token needs `asso_`) | `bootstrap_admin` refuses a token that is not `asso_` + >= 32 chars; `.env.example`, guide §1-2 and `infra/tools/onboard.py` document/drive the supported sequence; the CI job generates `asso_`+token_urlsafe and runs onboarding on the real stack | `tests/test_arena/test_arena_onboarding.py` (guide sequence through `bootstrap_admin` + `admin.main`; unprefixed, placeholder and short tokens refused), `tests/test_infra_onboard.py`, CI step "Guide onboarding" |
+| B2 load test not the pilot class; concurrent duplicate upload gave 500 | savepoint around the unique SHA-256 insert, loser returns the winner idempotently; `loadtest.py` needs 12 students and 12 distinct packages (`demo_packages.py`), counts reads in p95, audits distinct ingests and validation jobs | `test_arena_pilot_class.py`, `tests/test_infra_labstress.py` (distinct valid packages), CI "Pilot-class load test" and "Every entrant validated under strict isolation" |
+| B3 lab UID cannot write bind mounts | lab user `LAB_UID:LAB_GID` 10001; `workspaces verify` gates ownership; guide and CI chown; `labstress.py` measures concurrent training, memory, OOM | `tests/test_infra_workspaces.py`, `tests/test_infra_labstress.py`, CI "Laboratories - write, recreate, persistence" and "Laboratory stress" |
+| B4 restore/backup recoverability | all guards before any destructive step; single-transaction restore, `--clean --if-exists` only with `--force`; lock refusal; per-part `taken_utc` and `recovery_point`; no partial bundle; guide stops the runner and runs verify/drill/restore in the container | `tests/test_infra_backup.py`, CI "Quiesced backup", "Restore ... recovers rows and workspace files", "Restore refuses a populated database" |
+| ADR/doc items | ADR-0015 aligned (quota detected not enforced, seccomp claim bound to the CI evidence, quiescence, arena amendments, caps provisional); nginx limits raised to 100 r/s burst 200 with 429 so a 12-student class is not throttled | ADR-0015, `tests/test_infra_files.py` (`test_ci_infra_job_exercises_the_review_acceptance_paths`) |
+
+None of the CI steps above has run yet on this rework: the new CI run is the
+evidence still to collect (see "Limits").
 
 ## Tests added
 
@@ -97,24 +112,26 @@ first number to check on the real machine.
 
 ## Limits and open points
 
-1. **Docker did not run on the implementer machine**; the CI job `infra` ran
-   it (see "CI evidence"). It does **not** exercise strict isolation inside the
-   container: no validation job or tournament is executed there, so the
-   container runtime's seccomp behaviour with the runner is still unverified
-   (first thing to check on the reference machine: upload a package and see it
-   validated, not failed with "strict isolation unavailable").
+1. **Docker did not run on the implementer machine.** The CI evidence table
+   covers `5286b1a`/`1f7f2ea` only; the reworked job (onboarding, 12 distinct
+   packages validated to `active` under strict isolation in Compose, load, lab
+   persistence, quiesced backup/restore) is **unrun** until the next CI run. If
+   the 12 entrants do not become active there, the runtime blocks seccomp.
 2. **CP13 physical items are open**: clean install and memory measurement on a
    4-core / 8 GiB machine, and the deployed load run (`docs/install-cpu.md` §6).
 3. The in-process load test measures the API/DB path, not network, nginx or the
    serial runner; its p95 budget (5 s) is a developer-machine bound, the
    deployed bound is 2 s in the guide.
-4. Disk quota is checked, not kernel-enforced; TLS is the operator's; official
+4. Disk quota is detected (`workspaces quota`), not enforced; TLS is the operator's; official
    holdout admission needs git-resolved freeze provenance the image lacks
    (operator step, P16/P18); the PGDG signing key is fetched at build time
    without a pinned hash.
-5. A backup racing an official run can capture the ledger one entry ahead of
-   the DB anchor; the ADR-0013 divergence check blocks automatic starts until
-   reconciled (ADR-0015 §6).
+5. A dump plus a later archive is not one recovery point: the guide stops the
+   runner for the backup; an unquiesced backup can capture the ledger ahead of
+   the DB anchor and the ADR-0013 divergence check then blocks automatic starts
+   (ADR-0015 §6).
+6. Workspaces were tested with `numpy`-backend stress in CI; the torch memory
+   footprint of a 384 MiB lab is still the first measurement on the target.
 
 ## File hashes (SHA-256 prefix, LF-normalised)
 
