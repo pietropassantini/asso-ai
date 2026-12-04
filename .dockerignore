@@ -17,3 +17,12 @@ web/dist
 .env
 .env.*
 !.env.example
+# operational data: private (0700, other uid) and never part of an image
+infra/backups
+infra/workspaces
+infra/.env
+**/.env
+!infra/.env.example
+tokens.json
+packages
+roster.txt

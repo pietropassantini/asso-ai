@@ -17,9 +17,13 @@ cp infra/.env.example infra/.env
 python3 -c "import secrets; print(secrets.token_urlsafe(32))"   # POSTGRES_PASSWORD
 python3 -c "import secrets; print('asso_' + secrets.token_urlsafe(32))"   # ARENA_ADMIN_BOOTSTRAP_TOKEN
 $EDITOR infra/.env      # incollare i due valori
-mkdir -p infra/backups && chmod 700 infra/backups
-sudo chown 10001:10001 infra/backups   # il container di backup gira come uid 10001
+# roster unico della classe pilota (12 discenti, fino a 24): usato per onboarding, workspace e pacchetti
+for i in $(seq -w 1 12); do echo "learner-$i"; done > roster.txt   # oppure i vostri id
 ```
+
+La cartella dei backup si prepara **dopo la build** delle immagini (§2): è `0700`
+dell'uid 10001 e il contesto di build non deve leggerla (`.dockerignore` la
+esclude comunque).
 
 `infra/.env` è ignorato da git. Non committare mai i segreti.
 
@@ -31,7 +35,9 @@ quel prefisso e un admin irraggiungibile o indovinabile non è accettabile.
 ## 2. Avvio dello stack
 
 ```bash
-docker compose -f infra/compose.yml --env-file infra/.env up -d --build
+docker compose -f infra/compose.yml --env-file infra/.env build
+mkdir -p infra/backups && sudo chown 10001:10001 infra/backups && sudo chmod 700 infra/backups
+docker compose -f infra/compose.yml --env-file infra/.env up -d
 python3 -m infra.tools.healthcheck --api http://127.0.0.1:8080 --web http://127.0.0.1:8080
 ```
 
@@ -72,7 +78,7 @@ Un container per discente, `/workspace` persistente su `infra/workspaces/<id>`,
 senza rete, root in sola lettura, memoria 384 MiB, 0,3 CPU, 256 processi.
 
 ```bash
-printf '%s\n' ada-lovelace alan-turing grace-hopper > roster.txt     # fino a 24 id
+# usa lo stesso roster.txt del §1
 python3 -m infra.tools.workspaces generate --roster roster.txt --out infra/compose.workspaces.yml
 docker build -f infra/docker/lab.Dockerfile -t asso-lab:local .
 mkdir -p infra/workspaces
@@ -110,10 +116,16 @@ ledger e job). Fermare il runner durante il backup e riavviarlo dopo; il
 bundle registra l'ora di ogni parte (`taken_utc`) e la finestra
 (`recovery_point`) e il backup rifiuta di partire con un lock attivo.
 
+I laboratori scrivono nei workspace: per un punto di ripristino coerente anche
+di quei file vanno **fermati** durante il backup e riavviati dopo.
+
 ```bash
 C="docker compose -f infra/compose.yml --env-file infra/.env"
+LABS=$(docker ps -q --filter name=asso-lab-)
 $C stop runner
+[ -z "$LABS" ] || docker stop $LABS
 $C --profile ops run --rm backup
+[ -z "$LABS" ] || docker start $LABS
 $C start runner
 # cron notturno, ad es. alle 03:00, con le stesse tre righe
 ```

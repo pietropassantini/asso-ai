@@ -171,6 +171,22 @@ def test_ci_has_an_infra_job_that_builds_the_images() -> None:
     assert "backup" in commands and "drill" in commands
 
 
+def test_dockerignore_keeps_private_operational_data_out_of_the_build_context() -> None:
+    lines = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    for private in ("infra/backups", "infra/workspaces", "infra/.env", "tokens.json"):
+        assert private in lines
+
+
+def test_guide_builds_before_locking_backups_and_uses_one_twelve_learner_roster() -> None:
+    guide = (ROOT / "docs" / "install-cpu.md").read_text(encoding="utf-8")
+    assert guide.index("seq -w 1 12") < guide.index("infra.tools.onboard")
+    assert guide.index("compose.yml --env-file infra/.env build") < guide.index(
+        "chmod 700 infra/backups"
+    )
+    assert "ada-lovelace alan-turing" not in guide
+    assert "docker stop $LABS" in guide
+
+
 def test_ci_infra_job_exercises_the_review_acceptance_paths() -> None:
     workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
     steps = workflow["jobs"]["infra"]["steps"]
@@ -184,6 +200,7 @@ def test_ci_infra_job_exercises_the_review_acceptance_paths() -> None:
         "lab persistence": "--force-recreate",
         "lab stress": "infra.tools.labstress",
         "quiesced backup": "stop runner",
+        "labs stopped for backup": "docker stop $labs",
         "restore recovers workspace files": "--workspaces-dir /tmp/restored-ws",
         "populated restore refused": "overwrote a populated database",
     }

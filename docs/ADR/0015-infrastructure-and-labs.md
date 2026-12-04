@@ -70,8 +70,10 @@ step prepares (guide §6) but cannot perform.
    `SHA256SUMS`. Passwords reach `pg_*` through `PGPASSWORD`, never argv. The
    tool refuses to run while a ledger lock is held and never leaves a partial
    bundle. **A dump plus a later filesystem archive is not a single recovery
-   point**; the runner (the only background writer) must be stopped for the
-   backup (guide §4), which the CI job does. Restore performs every guard
+   point**; the runner and every lab container (the writers of ledgers, job rows
+   and workspace files) must be stopped for the backup and restarted after
+   (guide §4), which the CI job does. Snapshots would remove the downtime and
+   are left to operators whose filesystem offers them. Restore performs every guard
    (checksums, file list, non-empty database or directory without `--force`,
    hostile-archive rules of the `.asso` reader) *before* any destructive step,
    restores the database in one transaction (`--single-transaction`; `--clean

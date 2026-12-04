@@ -191,10 +191,8 @@ jobs:
             echo "POSTGRES_PASSWORD=$(python -c 'import secrets; print(secrets.token_hex(16))')"
             echo "ARENA_ADMIN_BOOTSTRAP_TOKEN=asso_$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
           } > infra/.env
-          # backup/arena containers run as uid 10001: the bind mounts must belong to it
-          mkdir -p infra/backups infra/workspaces
-          sudo chown 10001:10001 infra/backups
-          sudo chmod 700 infra/backups
+          # lab containers run as uid 10001: the bind mount must belong to it
+          mkdir -p infra/workspaces
           for i in $(seq -w 1 12); do echo "learner-$i"; done > roster.txt
           python -m infra.tools.workspaces generate --roster roster.txt --out infra/compose.workspaces.yml
           sudo chown -R 10001:10001 infra/workspaces
@@ -209,6 +207,10 @@ jobs:
         run: |
           $COMPOSE build
           docker build -f infra/docker/lab.Dockerfile -t asso-lab:local .
+          # private backup dir (uid 10001, 0700) only after the build context was read
+          mkdir -p infra/backups
+          sudo chown 10001:10001 infra/backups
+          sudo chmod 700 infra/backups
 
       - name: Start the stack and wait for health
         run: |
@@ -295,8 +297,11 @@ jobs:
         run: |
           set -euo pipefail
           # a dump plus a later file archive is one recovery point only when nothing writes between them
+          labs=$(docker ps -q --filter name=asso-lab-)
           $COMPOSE stop runner
+          docker stop $labs
           $COMPOSE --profile ops run --rm backup
+          docker start $labs
           $COMPOSE start runner
           $COMPOSE --profile ops run --rm backup sh -c \
             'python -m infra.tools.backup verify /var/backups/asso/asso-backup-* && python -m infra.tools.backup drill /var/backups/asso/asso-backup-*'

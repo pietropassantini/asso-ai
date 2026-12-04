@@ -145,3 +145,18 @@ No secret in the tree: `.env.example` holds `change-me`; the compose file
 requires the secrets through `${VAR:?}`; the CI job generates throwaway values
 for its own run. gitleaks was not run locally (the CI `secrets` job covers the
 full history).
+
+## Recheck FAIL on `1420063` (CI run 144) - rework
+
+CI run 144 stopped at the Docker build: the workflow made `infra/backups`
+0700 for uid 10001 before BuildKit read the context (`permission denied`).
+Fixes: `.dockerignore` now excludes `infra/backups`, `infra/workspaces`,
+`infra/.env`, `tokens.json`, `packages`, `roster.txt`; CI and the guide create
+the private backup directory only after the build. The guide now creates one
+12-learner `roster.txt` in §1, reused by onboarding, workspaces and packages
+(the 3-learner example is gone). Backup consistency: the guide and CI stop the
+runner **and the lab containers** for the backup and restart them after
+(ADR-0015 §6; snapshots left to operators). New static tests cover the
+dockerignore entries, guide ordering and lab stop. Still unrun: the CI job
+past the build (strict isolation in Compose, load, restore) and the 4-core /
+8 GiB measurements.
