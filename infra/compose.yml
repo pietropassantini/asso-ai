@@ -1,0 +1,161 @@
+# ASSO laboratories on one 4-core / 8 GiB machine (P13, ADR-0015).
+#
+#   cp infra/.env.example infra/.env   # then set the three secrets
+#   docker compose -f infra/compose.yml --env-file infra/.env up -d --build
+#
+# Memory limits are hard and sized with infra/tools/budget.py (a test keeps
+# this file and the 12-learner workspace override inside the machine budget).
+# Learner workspaces live in infra/compose.workspaces.yml (generated).
+
+name: asso
+
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  init: true
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  db:
+    <<: *hardening
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: asso
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/.env}
+      POSTGRES_DB: asso_arena
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1.0
+    pids_limit: 200
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U asso -d asso_arena"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    networks: [backend]
+
+  migrate:
+    image: asso-arena:local
+    build:
+      context: ..
+      dockerfile: infra/docker/arena.Dockerfile
+    command: ["python", "-m", "asso.arena.migrate", "upgrade", "head"]
+    environment:
+      ARENA_DATABASE_URL: postgresql+asyncpg://asso:${POSTGRES_PASSWORD}@db:5432/asso_arena
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+    mem_limit: 256m
+    cpus: 0.5
+    networks: [backend]
+
+  api:
+    <<: *hardening
+    image: asso-arena:local
+    environment: &arena-env
+      ARENA_DATABASE_URL: postgresql+asyncpg://asso:${POSTGRES_PASSWORD}@db:5432/asso_arena
+      ARENA_STORAGE_DIR: /var/lib/asso/arena
+      ARENA_ADMIN_BOOTSTRAP_TOKEN: ${ARENA_ADMIN_BOOTSTRAP_TOKEN:?set ARENA_ADMIN_BOOTSTRAP_TOKEN in infra/.env}
+      ARENA_RATE_LIMIT_PER_MINUTE: ${ARENA_RATE_LIMIT_PER_MINUTE:-300}
+      ARENA_RATE_LIMIT_BURST: ${ARENA_RATE_LIMIT_BURST:-60}
+      ARENA_MAX_ENTRANTS_PER_ACTOR: ${ARENA_MAX_ENTRANTS_PER_ACTOR:-20}
+      # Class of 12: the validation queue holds one package per learner; the
+      # runner stays serial (one isolated worker at a time) by design.
+      ARENA_MAX_CONCURRENT_VALIDATIONS: ${ARENA_MAX_CONCURRENT_VALIDATIONS:-12}
+      ARENA_MAX_BYTES_PER_ACTOR: ${ARENA_MAX_BYTES_PER_ACTOR:-209715200}
+    volumes:
+      - arena-storage:/var/lib/asso/arena
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    mem_limit: 384m
+    memswap_limit: 384m
+    cpus: 1.0
+    pids_limit: 200
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [backend, frontend]
+
+  runner:
+    <<: *hardening
+    image: asso-arena:local
+    command: ["python", "-m", "asso.arena.runner"]
+    environment:
+      <<: *arena-env
+      ARENA_RUNNER_CONCURRENCY: "1"
+    volumes:
+      - arena-storage:/var/lib/asso/arena
+    read_only: true
+    tmpfs: ["/tmp:size=128m"]
+    # Parent process + one isolated worker (512 MiB budget, PRD §5).
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 1.5
+    pids_limit: 400
+    # Strict isolation installs a seccomp filter itself; it must not be blocked
+    # and fails closed otherwise (ADR-0013). Do not add `privileged`.
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [backend]
+
+  web:
+    <<: *hardening
+    image: asso-web:local
+    build:
+      context: ..
+      dockerfile: infra/docker/web.Dockerfile
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    mem_limit: 64m
+    memswap_limit: 64m
+    cpus: 0.25
+    pids_limit: 64
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [frontend]
+
+  # Nightly backup: `docker compose --profile ops run --rm backup`.
+  backup:
+    image: asso-arena:local
+    profiles: [ops]
+    working_dir: /app
+    command:
+      - python
+      - -m
+      - infra.tools.backup
+      - create
+      - --storage-dir
+      - /var/lib/asso/arena
+      - --workspaces-dir
+      - /workspaces
+      - --out
+      - /var/backups/asso
+    environment:
+      BACKUP_DATABASE_URL: postgresql://asso:${POSTGRES_PASSWORD}@db:5432/asso_arena
+    volumes:
+      - arena-storage:/var/lib/asso/arena:ro
+      - ${WORKSPACES_DIR:-./workspaces}:/workspaces:ro
+      - ${BACKUP_DIR:-./backups}:/var/backups/asso
+    restart: "no"
+    mem_limit: 256m
+    cpus: 0.5
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [backend]
+
+networks:
+  # `internal`: the database and the runner have no route to the outside.
+  backend:
+    internal: true
+  frontend: {}
+
+volumes:
+  pgdata: {}
+  arena-storage: {}

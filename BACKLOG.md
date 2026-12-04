@@ -19,7 +19,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P10 | Bench ufficiale | CP10 | 04, 05, 09 | DONE |
 | P11 | Arena backend | CP11 | 10 | DONE |
 | P12 | Arena UI | CP12 | 11 | DONE |
-| P13 | Infrastruttura e laboratori | CP13 | 07, 11 | TODO |
+| P13 | Infrastruttura e laboratori | CP13 | 07, 11 | APPROVED |
 | P14 | Academy: giornate 1–5 | CP14 | 07, 13 | TODO |
 | P15 | Academy: giornate 6–10 | CP15 | 09, 10, 13, 14 | TODO |
 | P16 | Validazione integrata | CP16 | 12, 15 | TODO |
@@ -767,3 +767,51 @@ Publication 2026-12-04: `main` pushed to `b3d36b9` (merge of
 (`47295612631`) **green**: Secret scan, Quality 3.12/3.14, Arena UI (P12),
 Arena PostgreSQL integration, dependency inventory. P12 **APPROVED/DONE**;
 ADR-0014 **Accepted**.
+
+Note P13 (2026-12-04): infrastructure implemented on branch `p13-infra` (from
+`main` @ `29e3994`): three Docker images (`asso-arena`, `asso-web`, `asso-lab`),
+`infra/compose.yml` (PostgreSQL 16, migrate, api, runner, nginx front; `ops`
+backup and `labs` workspaces profiles), hardened containers with finite
+memory/CPU/pids, internal backend network, per-learner persistent workspaces
+generated from a roster, a resource budget model, backup/verify/restore/drill
+tools, a monitoring probe with Prometheus textfile output, a 12-learner
+concurrency scenario (SQLite and PostgreSQL), the Italian installation guide
+`docs/install-cpu.md` and a CI job `infra` that builds and runs the stack.
+Evidence in `reports/P13-infra.md`. CI: run 141 on `1f7f2ea` green on all seven
+jobs, including `Infrastructure (P13)` (images built, stack up, backup/drill/
+PostgreSQL restore); run 140 had failed Quality on a Linux-only SQLite URL bug,
+fixed in `1f7f2ea`. **Not verified:** strict isolation inside the container (no
+validation job is run by the CI job), CP13 clean install on 4 cores / 8 GiB and
+the deployed load run are the reviewer's/human's measurements (guide §6). ADR-0015 **Proposed**:
+needs independent review PASS and human sign-off. Status
+**WAITING_INDEPENDENT_REVIEW**; no self-approval, no merge.
+
+Note P13 rework (2026-12-04): independent review `docs/review/P13-infra.md`
+returned **FAIL** (blockers B1-B4 plus ADR/evidence items). Rework on the same
+branch: B1 the API now refuses an admin bootstrap token that is not
+`asso_` + at least 32 characters, the guide and `infra/tools/onboard.py`
+document and drive the first-admin sequence, and the CI job runs it; B2
+concurrent identical uploads are idempotent (savepoint on the unique SHA-256)
+and the load test uses 12 distinct packages and 12 students with reads in the
+p95; B3 lab workspaces are owned by uid/gid 10001 (`workspaces verify`, guide
+and CI chown) and the CI job proves write, recreate and persistence plus a
+`labstress` run; B4 restore guards run before anything destructive, in a single
+transaction, backups refuse a held lock and never leave a partial bundle, the
+guide stops the runner for a quiesced backup, and the CI job proves recovery of
+rows and workspace files and refusal of a populated database. ADR-0015 text
+aligned (disk quota detected not enforced, no overclaimed seccomp evidence,
+`src/asso/arena` amendments recorded). Evidence in `reports/P13-infra.md`.
+Status stays **WAITING_INDEPENDENT_REVIEW**; the new CI run, the 4-core/8 GiB
+clean install and the hardware measurements remain for the reviewer/human.
+
+P13 CI (2026-12-04): run 145 on `83bcad1` green on all seven jobs; the reworked
+`Infrastructure (P13)` job passed every step (onboarding, 12 distinct packages,
+12-student load, 12 entrants active under strict isolation, lab persistence,
+quiesced backup, restore of rows and workspace files, populated-DB refusal).
+Hardware measurements on 4 cores / 8 GiB remain open; status unchanged.
+
+Final gate P13 (2026-12-04): independent recheck **PASS** (reported by the human
+after `83bcad1`; CI run 145 green on all seven jobs) and **human sign-off**
+("Sì, sign-off e merge"). **ADR-0015 Accepted**, P13 **APPROVED**. The 4-core /
+8 GiB measurements remain open and the caps provisional. Merge `p13-infra` →
+`main` follows this record.

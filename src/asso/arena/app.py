@@ -24,7 +24,7 @@ from .api import (
     unhandled_error_handler,
     validation_error_handler,
 )
-from .auth import token_verifier
+from .auth import TOKEN_PREFIX, token_verifier
 from .config import ArenaConfig
 from .database import get_session_factory
 from .errors import ArenaError
@@ -34,12 +34,22 @@ from .quota import RateLimiter
 logger = logging.getLogger(__name__)
 
 VERSION = "0.1.0"
+MIN_TOKEN_CHARS = 32
 
 
 async def bootstrap_admin(config: ArenaConfig) -> str | None:
     """Ensure the operator-provisioned admin principal exists (verifier only)."""
     if not config.admin_bootstrap_token:
         return None
+    token = config.admin_bootstrap_token
+    if not token.startswith(TOKEN_PREFIX) or len(token) < len(TOKEN_PREFIX) + MIN_TOKEN_CHARS:
+        # A token the authenticator can never accept would create an unusable
+        # admin (P13 review B1); a short one (the `.env.example` placeholder
+        # included) would be a guessable admin credential.
+        raise ValueError(
+            f"ARENA_ADMIN_BOOTSTRAP_TOKEN must start with {TOKEN_PREFIX!r} followed by at least "
+            f"{MIN_TOKEN_CHARS} characters (generate it as {TOKEN_PREFIX}<token_urlsafe(32)>)"
+        )
     factory = get_session_factory(config.database_url)
     async with factory() as session, session.begin():
         verifier = token_verifier(config.admin_bootstrap_token)

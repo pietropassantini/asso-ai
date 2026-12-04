@@ -16,6 +16,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .audit import AuditService
@@ -89,16 +90,7 @@ class EntrantService:
         )
         existing = await self._find_by_hash(sha256)
         if existing is not None:
-            await self._audit.record(
-                actor=actor,
-                action="entrant.ingest.duplicate",
-                resource_type="entrant",
-                resource_id=existing.id,
-                edition_id=edition_id,
-                correlation_id=correlation_id,
-                detail={"package_sha256": sha256, "size": existing.package_size_bytes},
-            )
-            return existing, False
+            return await self._duplicate(existing, actor, edition_id, correlation_id)
 
         await self._quotas.check_entrant_ingestion(actor, len(package_bytes))
         # Validation capacity is a shared quota too: pending/claimed validation
@@ -114,8 +106,18 @@ class EntrantService:
             package_size_bytes=len(package_bytes),
             status=EntrantStatus.PENDING_VALIDATION,
         )
-        self._session.add(entrant)
-        await self._session.flush()
+        try:
+            # Savepoint: two concurrent uploads of the same package both pass the
+            # lookup above; the loser hits the unique hash constraint and must be
+            # idempotent like any other duplicate, never a 500 (P13 review B2).
+            async with self._session.begin_nested():
+                self._session.add(entrant)
+                await self._session.flush()
+        except IntegrityError:
+            winner = await self._find_by_hash(sha256)
+            if winner is None:
+                raise
+            return await self._duplicate(winner, actor, edition_id, correlation_id)
 
         job = await self._jobs.enqueue(
             actor=actor,
@@ -139,6 +141,23 @@ class EntrantService:
             },
         )
         return entrant, True
+
+    async def _duplicate(
+        self, existing: Entrant, actor: Actor, edition_id: str, correlation_id: str | None
+    ) -> tuple[Entrant, bool]:
+        await self._audit.record(
+            actor=actor,
+            action="entrant.ingest.duplicate",
+            resource_type="entrant",
+            resource_id=existing.id,
+            edition_id=edition_id,
+            correlation_id=correlation_id,
+            detail={
+                "package_sha256": existing.package_sha256,
+                "size": existing.package_size_bytes,
+            },
+        )
+        return existing, False
 
     async def apply_validation_result(
         self,

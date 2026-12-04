@@ -167,3 +167,168 @@ jobs:
 
       - name: Production build (strict templates)
         run: npm run build:prod
+
+  infra:
+    name: Infrastructure (P13)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      COMPOSE: docker compose -f infra/compose.yml --env-file infra/.env
+      COMPOSE_LABS: docker compose -f infra/compose.yml -f infra/compose.workspaces.yml --env-file infra/.env --profile labs
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install httpx==0.29.0
+
+      - name: Throwaway environment (secrets exist only for this job)
+        run: |
+          set -euo pipefail
+          {
+            echo "POSTGRES_PASSWORD=$(python -c 'import secrets; print(secrets.token_hex(16))')"
+            echo "ARENA_ADMIN_BOOTSTRAP_TOKEN=asso_$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          } > infra/.env
+          # lab containers run as uid 10001: the bind mount must belong to it
+          mkdir -p infra/workspaces
+          for i in $(seq -w 1 12); do echo "learner-$i"; done > roster.txt
+          python -m infra.tools.workspaces generate --roster roster.txt --out infra/compose.workspaces.yml
+          sudo chown -R 10001:10001 infra/workspaces
+          python -m infra.tools.workspaces verify --root infra/workspaces
+
+      - name: Compose files are valid (stack and 12-learner override)
+        run: |
+          $COMPOSE config -q
+          $COMPOSE_LABS config -q
+
+      - name: Build the images (arena, web, lab)
+        run: |
+          $COMPOSE build
+          docker build -f infra/docker/lab.Dockerfile -t asso-lab:local .
+          # private backup dir (uid 10001, 0700) only after the build context was read
+          mkdir -p infra/backups
+          sudo chown 10001:10001 infra/backups
+          sudo chmod 700 infra/backups
+
+      - name: Start the stack and wait for health
+        run: |
+          set -euo pipefail
+          $COMPOSE up -d
+          # `up --wait` mishandles the one-shot migrate service; poll the front instead.
+          for _ in $(seq 1 60); do
+            if python -m infra.tools.healthcheck --api http://127.0.0.1:8080 >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 4
+          done
+          echo "stack did not become healthy" >&2
+          exit 1
+
+      - name: Monitoring probe (API and web front)
+        run: python -m infra.tools.healthcheck --api http://127.0.0.1:8080 --web http://127.0.0.1:8080
+
+      - name: Guide onboarding (edition, teacher, 12 students via the admin CLI)
+        run: |
+          set -euo pipefail
+          set -a; . infra/.env; set +a
+          python -m infra.tools.onboard --roster roster.txt --edition "CI pilot" --out tokens.json
+
+      - name: Distinct demo packages, produced inside the arena image
+        run: |
+          set -euo pipefail
+          mkdir -p packages
+          chmod 777 packages
+          docker run --rm --network none -v "$PWD/packages:/out" asso-arena:local \
+            python -m infra.tools.demo_packages --out /out --learners $(cat roster.txt)
+          test "$(ls packages/*.asso | wc -l)" -eq 12
+
+      - name: Pilot-class load test against the deployed stack (12 students)
+        run: |
+          set -euo pipefail
+          edition=$(python -c "import json; print(json.load(open('tokens.json'))['edition_id'])")
+          python -m infra.tools.loadtest --base-url http://127.0.0.1:8080 --tokens-file tokens.json \
+            --edition-id "$edition" --packages-dir packages --min-students 12
+
+      - name: Every entrant validated under strict isolation in Compose
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, sys, time, httpx
+          t = json.load(open("tokens.json"))
+          headers = {"Authorization": f"Bearer {t['coach']}"}
+          url = f"http://127.0.0.1:8080/api/v1/entrants?edition_id={t['edition_id']}&limit=200"
+          deadline = time.time() + 300
+          while time.time() < deadline:
+              rows = httpx.get(url, headers=headers).json()["items"]
+              states = sorted({r["status"] for r in rows})
+              if len(rows) >= 12 and states == ["active"]:
+                  print("12 entrants active")
+                  sys.exit(0)
+              time.sleep(5)
+          print("entrants did not all become active:", states, file=sys.stderr)
+          sys.exit(1)
+          PY
+
+      - name: Laboratories - write, recreate, persistence (generated override)
+        run: |
+          set -euo pipefail
+          $COMPOSE_LABS up -d
+          docker exec asso-lab-learner-01 sh -c 'echo persisted > /workspace/proof.txt'
+          docker exec asso-lab-learner-02 sh -c 'echo persisted > /workspace/proof.txt'
+          $COMPOSE_LABS up -d --force-recreate lab-learner-01
+          test "$(docker exec asso-lab-learner-01 cat /workspace/proof.txt)" = persisted
+          python -m infra.tools.workspaces verify --root infra/workspaces
+          python -m infra.tools.workspaces quota --root infra/workspaces
+
+      - name: Laboratory stress (generate + train in 3 labs, memory and OOM sampled)
+        run: >
+          python -m infra.tools.labstress
+          --containers asso-lab-learner-01 asso-lab-learner-02 asso-lab-learner-03
+          --hands 40 --epochs 3 --backend numpy --time-budget 120
+
+      - name: Lab image imports its stack offline
+        run: >
+          docker run --rm --network none asso-lab:local
+          python -c "import numpy, torch, onnxruntime, asso.lab; print(torch.__version__)"
+
+      - name: Quiesced backup (runner stopped), verify, drill
+        run: |
+          set -euo pipefail
+          # a dump plus a later file archive is one recovery point only when nothing writes between them
+          labs=$(docker ps -q --filter name=asso-lab-)
+          $COMPOSE stop runner
+          docker stop $labs
+          $COMPOSE --profile ops run --rm backup
+          docker start $labs
+          $COMPOSE start runner
+          $COMPOSE --profile ops run --rm backup sh -c \
+            'python -m infra.tools.backup verify /var/backups/asso/asso-backup-* && python -m infra.tools.backup drill /var/backups/asso/asso-backup-*'
+
+      - name: Restore into a scratch database recovers rows and workspace files
+        run: |
+          set -euo pipefail
+          $COMPOSE exec -T db createdb -U asso asso_restore
+          pw=$(grep ^POSTGRES_PASSWORD infra/.env | cut -d= -f2)
+          $COMPOSE --profile ops run --rm \
+            -e BACKUP_DATABASE_URL="postgresql://asso:${pw}@db:5432/asso_restore" \
+            backup sh -c 'python -m infra.tools.backup restore /var/backups/asso/asso-backup-* --storage-dir /tmp/restored --workspaces-dir /tmp/restored-ws && test "$(cat /tmp/restored-ws/learner-01/proof.txt)" = persisted'
+          entrants=$($COMPOSE exec -T db psql -U asso -d asso_restore -tAc "select count(*) from entrants")
+          echo "restored entrants: $entrants"
+          test "$entrants" -ge 12
+
+      - name: Restore refuses a populated database without --force
+        run: |
+          set -euo pipefail
+          pw=$(grep ^POSTGRES_PASSWORD infra/.env | cut -d= -f2)
+          if $COMPOSE --profile ops run --rm \
+            -e BACKUP_DATABASE_URL="postgresql://asso:${pw}@db:5432/asso_restore" \
+            backup sh -c 'python -m infra.tools.backup restore /var/backups/asso/asso-backup-* --storage-dir /tmp/restored2'; then
+            echo "restore overwrote a populated database" >&2
+            exit 1
+          fi
+
+      - name: Container logs on failure
+        if: failure()
+        run: $COMPOSE_LABS logs --no-color --tail 200
