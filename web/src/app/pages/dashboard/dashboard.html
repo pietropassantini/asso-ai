@@ -1,0 +1,187 @@
+<div class="page">
+  <div class="row head">
+    <h1>Dashboard docente</h1>
+    <span class="spacer"></span>
+    @if (auth.isAdmin()) {
+      <div class="field inline">
+        <label for="d-edition">Edizione</label>
+        <input id="d-edition" [ngModel]="edition.current()" (ngModelChange)="setEdition($event)" />
+      </div>
+    } @else {
+      <span class="muted"
+        >Edizione <span class="mono">{{ edition.current() }}</span></span
+      >
+    }
+    <button type="button" class="btn" (click)="refresh()">Aggiorna</button>
+  </div>
+
+  @if (error(); as message) {
+    <p class="alert alert--error" role="alert">{{ message }}</p>
+  }
+
+  <ul class="kpis" aria-label="Indicatori">
+    @for (k of kpis(); track k.label) {
+      <li class="panel kpi">
+        <span class="kpi-value">{{ k.value }}</span><span class="muted">{{ k.label }}</span>
+      </li>
+    }
+  </ul>
+
+  <div class="grid-2">
+    <section class="panel" aria-labelledby="dt-title">
+      <h2 id="dt-title">Tornei dell'edizione</h2>
+      @if (!tournaments().length) {
+        <p class="muted">Nessun torneo.</p>
+      } @else {
+        <ul class="list">
+          @for (t of tournaments(); track t.id) {
+            <li>
+              <a [routerLink]="['/tornei', t.id]">{{ t.name }}</a>
+              <app-status-chip [status]="t.status" />
+              <span class="muted small"
+                >{{ t.mode }} ·
+                {{ t.execution_class === 'official' ? 'ufficiale' : 'sviluppo' }}</span
+              >
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    @if (auth.isAdmin()) {
+      <section class="panel" aria-labelledby="new-title">
+        <h2 id="new-title">Nuovo torneo</h2>
+        <form (ngSubmit)="create()" novalidate>
+          <div class="field">
+            <label for="n-name">Nome</label>
+            <input id="n-name" name="name" maxlength="128" [(ngModel)]="draft.name" required />
+          </div>
+          <div class="field">
+            <label for="n-desc">Descrizione</label>
+            <textarea
+              id="n-desc"
+              name="description"
+              rows="2"
+              [(ngModel)]="draft.description"
+            ></textarea>
+          </div>
+          <div class="row">
+            <div class="field grow">
+              <label for="n-mode">Modalità</label>
+              <select id="n-mode" name="mode" [(ngModel)]="draft.mode">
+                <option value="clone">Clone (A+A vs B+B)</option>
+                <option value="mixed">Mixed (rotazione compagni)</option>
+              </select>
+            </div>
+            <div class="field grow">
+              <label for="n-dist">Distribuzioni</label>
+              <input
+                id="n-dist"
+                name="distributions"
+                type="number"
+                min="1"
+                step="1"
+                [(ngModel)]="draft.distributions"
+              />
+            </div>
+          </div>
+          <div class="field">
+            <label for="n-class">Classe</label>
+            <select id="n-class" name="execution_class" [(ngModel)]="draft.execution_class">
+              <option value="development">Sviluppo (seed pubblici, replay disponibile)</option>
+              <option value="official">Ufficiale (holdout, certificabile)</option>
+            </select>
+          </div>
+          @if (draft.execution_class === 'official') {
+            <div class="field">
+              <label for="n-sizing">Digest del pilot di dimensionamento</label>
+              <input
+                id="n-sizing"
+                name="sizing"
+                class="mono"
+                maxlength="64"
+                [(ngModel)]="draft.sizing_reference"
+              />
+              <span class="hint"
+                >results_digest di un torneo di sviluppo concluso con gli stessi iscritti.</span
+              >
+            </div>
+          }
+          @if (formError(); as message) {
+            <p class="alert alert--error" role="alert">{{ message }}</p>
+          }
+          <button type="submit" class="btn btn--gold" [disabled]="creating()">Crea torneo</button>
+        </form>
+      </section>
+    }
+  </div>
+
+  @if (auth.isAdmin()) {
+    <div class="grid-2 lower">
+      <section class="panel" aria-labelledby="jobs-title">
+        <h2 id="jobs-title">Job recenti</h2>
+        @if (failedJobs().length) {
+          <p class="alert alert--error">
+            {{ failedJobs().length }} job falliti o interrotti: richiedono attenzione.
+          </p>
+        }
+        <div class="table-wrap">
+          <table class="data data--stack">
+            <thead>
+              <tr>
+                <th scope="col">Tipo</th>
+                <th scope="col">Stato</th>
+                <th scope="col" class="num">Tentativi</th>
+                <th scope="col">Creato</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (j of jobs(); track j.id) {
+                <tr>
+                  <td data-label="Tipo">
+                    {{ j.job_type === 'validation' ? 'Validazione' : 'Torneo' }}
+                  </td>
+                  <td data-label="Stato">
+                    <app-status-chip [status]="j.status" />
+                    @if (j.last_error) {
+                      <div class="err small">{{ j.last_error }}</div>
+                    }
+                  </td>
+                  <td data-label="Tentativi" class="num">{{ j.attempts }}</td>
+                  <td data-label="Creato">{{ j.created_at | date: 'short' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4" class="muted">Nessun job.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="audit-title">
+        <h2 id="audit-title">Audit</h2>
+        <ol class="audit">
+          @for (a of audit(); track a.id) {
+            <li>
+              <span class="muted small">{{ a.at | date: 'short' }}</span>
+              <span
+                ><strong>{{ a.action }}</strong> · {{ a.resource_type }} ·
+                <span class="muted">{{ a.actor }}</span></span
+              >
+              <span
+                class="chip"
+                [class.chip--ok]="a.outcome === 'success'"
+                [class.chip--failed]="a.outcome !== 'success'"
+                >{{ a.outcome }}</span
+              >
+            </li>
+          } @empty {
+            <li class="muted">Nessun evento.</li>
+          }
+        </ol>
+      </section>
+    </div>
+  }
+</div>

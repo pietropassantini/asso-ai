@@ -1,0 +1,2153 @@
+{
+ "dealer": 4,
+ "frames": [
+  {
+   "capture": [],
+   "card": null,
+   "hands": {
+    "1": [
+     "AS",
+     "2B",
+     "3D",
+     "3S",
+     "5B",
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B",
+     "6C",
+     "6S",
+     "7C",
+     "8S",
+     "10B"
+    ],
+    "3": [
+     "AC",
+     "2S",
+     "4D",
+     "5S",
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C",
+     "6D",
+     "8C",
+     "9C",
+     "9D"
+    ]
+   },
+   "move": 0,
+   "piles": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "position": null,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [],
+   "turn": 1
+  },
+  {
+   "capture": [],
+   "card": "AS",
+   "hands": {
+    "1": [
+     "2B",
+     "3D",
+     "3S",
+     "5B",
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B",
+     "6C",
+     "6S",
+     "7C",
+     "8S",
+     "10B"
+    ],
+    "3": [
+     "AC",
+     "2S",
+     "4D",
+     "5S",
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C",
+     "6D",
+     "8C",
+     "9C",
+     "9D"
+    ]
+   },
+   "move": 1,
+   "piles": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "position": 1,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "AS"
+   ],
+   "turn": 2
+  },
+  {
+   "capture": [],
+   "card": "10B",
+   "hands": {
+    "1": [
+     "2B",
+     "3D",
+     "3S",
+     "5B",
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B",
+     "6C",
+     "6S",
+     "7C",
+     "8S"
+    ],
+    "3": [
+     "AC",
+     "2S",
+     "4D",
+     "5S",
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C",
+     "6D",
+     "8C",
+     "9C",
+     "9D"
+    ]
+   },
+   "move": 2,
+   "piles": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "position": 2,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "AS",
+    "10B"
+   ],
+   "turn": 3
+  },
+  {
+   "capture": [
+    "AS"
+   ],
+   "card": "AC",
+   "hands": {
+    "1": [
+     "2B",
+     "3D",
+     "3S",
+     "5B",
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B",
+     "6C",
+     "6S",
+     "7C",
+     "8S"
+    ],
+    "3": [
+     "2S",
+     "4D",
+     "5S",
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C",
+     "6D",
+     "8C",
+     "9C",
+     "9D"
+    ]
+   },
+   "move": 3,
+   "piles": {
+    "team_a": 2,
+    "team_b": 0
+   },
+   "position": 3,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B"
+   ],
+   "turn": 4
+  },
+  {
+   "capture": [],
+   "card": "9D",
+   "hands": {
+    "1": [
+     "2B",
+     "3D",
+     "3S",
+     "5B",
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B",
+     "6C",
+     "6S",
+     "7C",
+     "8S"
+    ],
+    "3": [
+     "2S",
+     "4D",
+     "5S",
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C",
+     "6D",
+     "8C",
+     "9C"
+    ]
+   },
+   "move": 4,
+   "piles": {
+    "team_a": 2,
+    "team_b": 0
+   },
+   "position": 4,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "9D"
+   ],
+   "turn": 1
+  },
+  {
+   "capture": [],
+   "card": "2B",
+   "hands": {
+    "1": [
+     "3D",
+     "3S",
+     "5B",
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B",
+     "6C",
+     "6S",
+     "7C",
+     "8S"
+    ],
+    "3": [
+     "2S",
+     "4D",
+     "5S",
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C",
+     "6D",
+     "8C",
+     "9C"
+    ]
+   },
+   "move": 5,
+   "piles": {
+    "team_a": 2,
+    "team_b": 0
+   },
+   "position": 1,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "9D",
+    "2B"
+   ],
+   "turn": 2
+  },
+  {
+   "capture": [],
+   "card": "8S",
+   "hands": {
+    "1": [
+     "3D",
+     "3S",
+     "5B",
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B",
+     "6C",
+     "6S",
+     "7C"
+    ],
+    "3": [
+     "2S",
+     "4D",
+     "5S",
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C",
+     "6D",
+     "8C",
+     "9C"
+    ]
+   },
+   "move": 6,
+   "piles": {
+    "team_a": 2,
+    "team_b": 0
+   },
+   "position": 2,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "9D",
+    "2B",
+    "8S"
+   ],
+   "turn": 3
+  },
+  {
+   "capture": [
+    "2B"
+   ],
+   "card": "2S",
+   "hands": {
+    "1": [
+     "3D",
+     "3S",
+     "5B",
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B",
+     "6C",
+     "6S",
+     "7C"
+    ],
+    "3": [
+     "4D",
+     "5S",
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C",
+     "6D",
+     "8C",
+     "9C"
+    ]
+   },
+   "move": 7,
+   "piles": {
+    "team_a": 4,
+    "team_b": 0
+   },
+   "position": 3,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "9D",
+    "8S"
+   ],
+   "turn": 4
+  },
+  {
+   "capture": [
+    "9D"
+   ],
+   "card": "9C",
+   "hands": {
+    "1": [
+     "3D",
+     "3S",
+     "5B",
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B",
+     "6C",
+     "6S",
+     "7C"
+    ],
+    "3": [
+     "4D",
+     "5S",
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C",
+     "6D",
+     "8C"
+    ]
+   },
+   "move": 8,
+   "piles": {
+    "team_a": 4,
+    "team_b": 2
+   },
+   "position": 4,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "8S"
+   ],
+   "turn": 1
+  },
+  {
+   "capture": [],
+   "card": "3D",
+   "hands": {
+    "1": [
+     "3S",
+     "5B",
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B",
+     "6C",
+     "6S",
+     "7C"
+    ],
+    "3": [
+     "4D",
+     "5S",
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C",
+     "6D",
+     "8C"
+    ]
+   },
+   "move": 9,
+   "piles": {
+    "team_a": 4,
+    "team_b": 2
+   },
+   "position": 1,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "8S",
+    "3D"
+   ],
+   "turn": 2
+  },
+  {
+   "capture": [],
+   "card": "7C",
+   "hands": {
+    "1": [
+     "3S",
+     "5B",
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B",
+     "6C",
+     "6S"
+    ],
+    "3": [
+     "4D",
+     "5S",
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C",
+     "6D",
+     "8C"
+    ]
+   },
+   "move": 10,
+   "piles": {
+    "team_a": 4,
+    "team_b": 2
+   },
+   "position": 2,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "8S",
+    "3D",
+    "7C"
+   ],
+   "turn": 3
+  },
+  {
+   "capture": [],
+   "card": "4D",
+   "hands": {
+    "1": [
+     "3S",
+     "5B",
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B",
+     "6C",
+     "6S"
+    ],
+    "3": [
+     "5S",
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C",
+     "6D",
+     "8C"
+    ]
+   },
+   "move": 11,
+   "piles": {
+    "team_a": 4,
+    "team_b": 2
+   },
+   "position": 3,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "8S",
+    "3D",
+    "7C",
+    "4D"
+   ],
+   "turn": 4
+  },
+  {
+   "capture": [
+    "8S"
+   ],
+   "card": "8C",
+   "hands": {
+    "1": [
+     "3S",
+     "5B",
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B",
+     "6C",
+     "6S"
+    ],
+    "3": [
+     "5S",
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C",
+     "6D"
+    ]
+   },
+   "move": 12,
+   "piles": {
+    "team_a": 4,
+    "team_b": 4
+   },
+   "position": 4,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "3D",
+    "7C",
+    "4D"
+   ],
+   "turn": 1
+  },
+  {
+   "capture": [
+    "3D"
+   ],
+   "card": "3S",
+   "hands": {
+    "1": [
+     "5B",
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B",
+     "6C",
+     "6S"
+    ],
+    "3": [
+     "5S",
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C",
+     "6D"
+    ]
+   },
+   "move": 13,
+   "piles": {
+    "team_a": 6,
+    "team_b": 4
+   },
+   "position": 1,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "7C",
+    "4D"
+   ],
+   "turn": 2
+  },
+  {
+   "capture": [],
+   "card": "6S",
+   "hands": {
+    "1": [
+     "5B",
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B",
+     "6C"
+    ],
+    "3": [
+     "5S",
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C",
+     "6D"
+    ]
+   },
+   "move": 14,
+   "piles": {
+    "team_a": 6,
+    "team_b": 4
+   },
+   "position": 2,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "7C",
+    "4D",
+    "6S"
+   ],
+   "turn": 3
+  },
+  {
+   "capture": [],
+   "card": "5S",
+   "hands": {
+    "1": [
+     "5B",
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B",
+     "6C"
+    ],
+    "3": [
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C",
+     "6D"
+    ]
+   },
+   "move": 15,
+   "piles": {
+    "team_a": 6,
+    "team_b": 4
+   },
+   "position": 3,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "7C",
+    "4D",
+    "6S",
+    "5S"
+   ],
+   "turn": 4
+  },
+  {
+   "capture": [
+    "6S"
+   ],
+   "card": "6D",
+   "hands": {
+    "1": [
+     "5B",
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B",
+     "6C"
+    ],
+    "3": [
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C"
+    ]
+   },
+   "move": 16,
+   "piles": {
+    "team_a": 6,
+    "team_b": 6
+   },
+   "position": 4,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "7C",
+    "4D",
+    "5S"
+   ],
+   "turn": 1
+  },
+  {
+   "capture": [
+    "5S"
+   ],
+   "card": "5B",
+   "hands": {
+    "1": [
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B",
+     "6C"
+    ],
+    "3": [
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C"
+    ]
+   },
+   "move": 17,
+   "piles": {
+    "team_a": 8,
+    "team_b": 6
+   },
+   "position": 1,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "7C",
+    "4D"
+   ],
+   "turn": 2
+  },
+  {
+   "capture": [],
+   "card": "6C",
+   "hands": {
+    "1": [
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B"
+    ],
+    "3": [
+     "7D",
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C"
+    ]
+   },
+   "move": 18,
+   "piles": {
+    "team_a": 8,
+    "team_b": 6
+   },
+   "position": 2,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "7C",
+    "4D",
+    "6C"
+   ],
+   "turn": 3
+  },
+  {
+   "capture": [
+    "7C"
+   ],
+   "card": "7D",
+   "hands": {
+    "1": [
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B"
+    ],
+    "3": [
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S",
+     "5C"
+    ]
+   },
+   "move": 19,
+   "piles": {
+    "team_a": 10,
+    "team_b": 6
+   },
+   "position": 3,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "4D",
+    "6C"
+   ],
+   "turn": 4
+  },
+  {
+   "capture": [],
+   "card": "5C",
+   "hands": {
+    "1": [
+     "5D",
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B"
+    ],
+    "3": [
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S"
+    ]
+   },
+   "move": 20,
+   "piles": {
+    "team_a": 10,
+    "team_b": 6
+   },
+   "position": 4,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "4D",
+    "6C",
+    "5C"
+   ],
+   "turn": 1
+  },
+  {
+   "capture": [
+    "5C"
+   ],
+   "card": "5D",
+   "hands": {
+    "1": [
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C",
+     "6B"
+    ],
+    "3": [
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S"
+    ]
+   },
+   "move": 21,
+   "piles": {
+    "team_a": 12,
+    "team_b": 6
+   },
+   "position": 1,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "4D",
+    "6C"
+   ],
+   "turn": 2
+  },
+  {
+   "capture": [
+    "6C"
+   ],
+   "card": "6B",
+   "hands": {
+    "1": [
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C"
+    ],
+    "3": [
+     "8B",
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S"
+    ]
+   },
+   "move": 22,
+   "piles": {
+    "team_a": 12,
+    "team_b": 8
+   },
+   "position": 2,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "4D"
+   ],
+   "turn": 3
+  },
+  {
+   "capture": [],
+   "card": "8B",
+   "hands": {
+    "1": [
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C"
+    ],
+    "3": [
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B",
+     "4S"
+    ]
+   },
+   "move": 23,
+   "piles": {
+    "team_a": 12,
+    "team_b": 8
+   },
+   "position": 3,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "4D",
+    "8B"
+   ],
+   "turn": 4
+  },
+  {
+   "capture": [
+    "4D"
+   ],
+   "card": "4S",
+   "hands": {
+    "1": [
+     "7B",
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C"
+    ],
+    "3": [
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B"
+    ]
+   },
+   "move": 24,
+   "piles": {
+    "team_a": 12,
+    "team_b": 10
+   },
+   "position": 4,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "8B"
+   ],
+   "turn": 1
+  },
+  {
+   "capture": [],
+   "card": "7B",
+   "hands": {
+    "1": [
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B",
+     "4C"
+    ],
+    "3": [
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B"
+    ]
+   },
+   "move": 25,
+   "piles": {
+    "team_a": 12,
+    "team_b": 10
+   },
+   "position": 1,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "8B",
+    "7B"
+   ],
+   "turn": 2
+  },
+  {
+   "capture": [],
+   "card": "4C",
+   "hands": {
+    "1": [
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B"
+    ],
+    "3": [
+     "8D",
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B"
+    ]
+   },
+   "move": 26,
+   "piles": {
+    "team_a": 12,
+    "team_b": 10
+   },
+   "position": 2,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "8B",
+    "7B",
+    "4C"
+   ],
+   "turn": 3
+  },
+  {
+   "capture": [
+    "8B"
+   ],
+   "card": "8D",
+   "hands": {
+    "1": [
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B"
+    ],
+    "3": [
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C",
+     "4B"
+    ]
+   },
+   "move": 27,
+   "piles": {
+    "team_a": 14,
+    "team_b": 10
+   },
+   "position": 3,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "7B",
+    "4C"
+   ],
+   "turn": 4
+  },
+  {
+   "capture": [
+    "4C"
+   ],
+   "card": "4B",
+   "hands": {
+    "1": [
+     "7S",
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B"
+    ],
+    "3": [
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C"
+    ]
+   },
+   "move": 28,
+   "piles": {
+    "team_a": 14,
+    "team_b": 12
+   },
+   "position": 4,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "7B"
+   ],
+   "turn": 1
+  },
+  {
+   "capture": [
+    "7B"
+   ],
+   "card": "7S",
+   "hands": {
+    "1": [
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D",
+     "3B"
+    ],
+    "3": [
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C"
+    ]
+   },
+   "move": 29,
+   "piles": {
+    "team_a": 16,
+    "team_b": 12
+   },
+   "position": 1,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B"
+   ],
+   "turn": 2
+  },
+  {
+   "capture": [],
+   "card": "3B",
+   "hands": {
+    "1": [
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D"
+    ],
+    "3": [
+     "9S",
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C"
+    ]
+   },
+   "move": 30,
+   "piles": {
+    "team_a": 16,
+    "team_b": 12
+   },
+   "position": 2,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "3B"
+   ],
+   "turn": 3
+  },
+  {
+   "capture": [],
+   "card": "9S",
+   "hands": {
+    "1": [
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D"
+    ],
+    "3": [
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C",
+     "3C"
+    ]
+   },
+   "move": 31,
+   "piles": {
+    "team_a": 16,
+    "team_b": 12
+   },
+   "position": 3,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "3B",
+    "9S"
+   ],
+   "turn": 4
+  },
+  {
+   "capture": [
+    "3B"
+   ],
+   "card": "3C",
+   "hands": {
+    "1": [
+     "9B",
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D"
+    ],
+    "3": [
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C"
+    ]
+   },
+   "move": 32,
+   "piles": {
+    "team_a": 16,
+    "team_b": 14
+   },
+   "position": 4,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "9S"
+   ],
+   "turn": 1
+  },
+  {
+   "capture": [
+    "9S"
+   ],
+   "card": "9B",
+   "hands": {
+    "1": [
+     "10S"
+    ],
+    "2": [
+     "AD",
+     "2D"
+    ],
+    "3": [
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C"
+    ]
+   },
+   "move": 33,
+   "piles": {
+    "team_a": 18,
+    "team_b": 14
+   },
+   "position": 1,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B"
+   ],
+   "turn": 2
+  },
+  {
+   "capture": [],
+   "card": "2D",
+   "hands": {
+    "1": [
+     "10S"
+    ],
+    "2": [
+     "AD"
+    ],
+    "3": [
+     "10C",
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C"
+    ]
+   },
+   "move": 34,
+   "piles": {
+    "team_a": 18,
+    "team_b": 14
+   },
+   "position": 2,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "10B",
+    "2D"
+   ],
+   "turn": 3
+  },
+  {
+   "capture": [
+    "10B"
+   ],
+   "card": "10C",
+   "hands": {
+    "1": [
+     "10S"
+    ],
+    "2": [
+     "AD"
+    ],
+    "3": [
+     "10D"
+    ],
+    "4": [
+     "AB",
+     "2C"
+    ]
+   },
+   "move": 35,
+   "piles": {
+    "team_a": 20,
+    "team_b": 14
+   },
+   "position": 3,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 0
+   },
+   "table": [
+    "2D"
+   ],
+   "turn": 4
+  },
+  {
+   "capture": [
+    "2D"
+   ],
+   "card": "2C",
+   "hands": {
+    "1": [
+     "10S"
+    ],
+    "2": [
+     "AD"
+    ],
+    "3": [
+     "10D"
+    ],
+    "4": [
+     "AB"
+    ]
+   },
+   "move": 36,
+   "piles": {
+    "team_a": 20,
+    "team_b": 16
+   },
+   "position": 4,
+   "scopa": true,
+   "scope": {
+    "team_a": 0,
+    "team_b": 1
+   },
+   "table": [],
+   "turn": 1
+  },
+  {
+   "capture": [],
+   "card": "10S",
+   "hands": {
+    "1": [],
+    "2": [
+     "AD"
+    ],
+    "3": [
+     "10D"
+    ],
+    "4": [
+     "AB"
+    ]
+   },
+   "move": 37,
+   "piles": {
+    "team_a": 20,
+    "team_b": 16
+   },
+   "position": 1,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 1
+   },
+   "table": [
+    "10S"
+   ],
+   "turn": 2
+  },
+  {
+   "capture": [],
+   "card": "AD",
+   "hands": {
+    "1": [],
+    "2": [],
+    "3": [
+     "10D"
+    ],
+    "4": [
+     "AB"
+    ]
+   },
+   "move": 38,
+   "piles": {
+    "team_a": 20,
+    "team_b": 16
+   },
+   "position": 2,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 1
+   },
+   "table": [
+    "10S",
+    "AD"
+   ],
+   "turn": 3
+  },
+  {
+   "capture": [
+    "10S"
+   ],
+   "card": "10D",
+   "hands": {
+    "1": [],
+    "2": [],
+    "3": [],
+    "4": [
+     "AB"
+    ]
+   },
+   "move": 39,
+   "piles": {
+    "team_a": 22,
+    "team_b": 16
+   },
+   "position": 3,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 1
+   },
+   "table": [
+    "AD"
+   ],
+   "turn": 4
+  },
+  {
+   "capture": [
+    "AD"
+   ],
+   "card": "AB",
+   "hands": {
+    "1": [],
+    "2": [],
+    "3": [],
+    "4": []
+   },
+   "move": 40,
+   "piles": {
+    "team_a": 22,
+    "team_b": 18
+   },
+   "position": 4,
+   "scopa": false,
+   "scope": {
+    "team_a": 0,
+    "team_b": 1
+   },
+   "table": [],
+   "turn": null
+  }
+ ],
+ "play": {
+  "distribution": 0,
+  "forfeit": null,
+  "index": 0,
+  "points": [
+   3,
+   1
+  ],
+  "rotation": 0,
+  "seats": [
+   "alpha",
+   "beta",
+   "alpha",
+   "beta"
+  ],
+  "swap": 0
+ },
+ "replay_version": "asso-arena-replay-0.1.0",
+ "score": {
+  "carte": {
+   "point_to": "team_a",
+   "team_a": 22,
+   "team_b": 18
+  },
+  "denari": {
+   "point_to": null,
+   "team_a": 5,
+   "team_b": 5
+  },
+  "game_points_after": {
+   "team_a": 3,
+   "team_b": 1
+  },
+  "hand_points": {
+   "team_a": 3,
+   "team_b": 1
+  },
+  "match_over": false,
+  "primiera": {
+   "point_to": "team_a",
+   "team_a": 84,
+   "team_b": 72
+  },
+  "reason": "below_target",
+  "scope_points": {
+   "team_a": 0,
+   "team_b": 1
+  },
+  "settebello": "team_a"
+ },
+ "tournament_id": "fixture-tournament"
+}

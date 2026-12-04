@@ -1,0 +1,73 @@
+<svg viewBox="0 0 60 90" aria-hidden="true" focusable="false">
+  @if (info(); as c) {
+    <rect class="face" x="1" y="1" width="58" height="88" rx="5" />
+    <rect class="inner" x="4" y="4" width="52" height="82" rx="3.5" />
+    <text class="corner" [class]="'corner suit-' + c.suit" x="7" y="13">{{ c.corner }}</text>
+    <text
+      class="corner corner--flip"
+      [class]="'corner corner--flip suit-' + c.suit"
+      x="-53"
+      y="-77"
+      transform="rotate(180)"
+    >
+      {{ c.corner }}
+    </text>
+    @if (c.figure) {
+      <rect class="figure-frame" x="12" y="16" width="36" height="58" rx="3" />
+      <path
+        class="figure-crown"
+        [class]="'figure-crown fig-' + c.value"
+        d="M20 30 L24 22 L30 28 L36 22 L40 30 Z"
+      />
+      <g [attr.transform]="'translate(30 47) scale(1.6)'">
+        <ng-container *ngTemplateOutlet="glyph; context: { $implicit: c.suit }" />
+      </g>
+      <text class="figure-label" x="30" y="70">{{ figureLabel() }}</text>
+    } @else {
+      @for (pip of pips(); track $index) {
+        <g [attr.transform]="'translate(' + pip[0] + ' ' + pip[1] + ') scale(' + pipScale() + ')'">
+          <ng-container *ngTemplateOutlet="glyph; context: { $implicit: c.suit }" />
+        </g>
+      }
+    }
+  } @else {
+    <rect class="back" x="1" y="1" width="58" height="88" rx="5" />
+    <rect class="back-frame" x="5" y="5" width="50" height="80" rx="3" />
+    <circle class="back-rose" cx="30" cy="45" r="13" />
+    <circle class="back-rose back-rose--inner" cx="30" cy="45" r="7" />
+    <path class="back-rose" d="M30 26 L30 64 M11 45 L49 45 M17 32 L43 58 M43 32 L17 58" />
+  }
+</svg>
+
+<ng-template #glyph let-suit>
+  @switch (suit) {
+    @case ('D') {
+      <svg:circle class="denari" r="6" />
+      <svg:circle class="denari-ring" r="3.6" />
+      <svg:circle class="denari-core" r="1.4" />
+    }
+    @case ('C') {
+      <svg:path class="coppe" d="M-5.5 -6 H5.5 Q5.5 0.5 0 1.6 Q-5.5 0.5 -5.5 -6 Z" />
+      <svg:rect class="coppe-stem" x="-0.9" y="1.4" width="1.8" height="3.2" />
+      <svg:ellipse class="coppe" cx="0" cy="5.4" rx="3.6" ry="1.3" />
+    }
+    @case ('S') {
+      <svg:path class="spade" d="M0 -8 L1.8 3 L-1.8 3 Z" />
+      <svg:rect class="spade-guard" x="-4" y="3" width="8" height="1.6" rx="0.6" />
+      <svg:rect class="spade-hilt" x="-0.8" y="4.6" width="1.6" height="3.4" />
+    }
+    @case ('B') {
+      <svg:rect
+        class="bastoni"
+        x="-1.6"
+        y="-8"
+        width="3.2"
+        height="16"
+        rx="1.6"
+        transform="rotate(18)"
+      />
+      <svg:circle class="bastoni-leaf" cx="-1.2" cy="-5" r="1.2" />
+      <svg:circle class="bastoni-leaf" cx="1.6" cy="4" r="1.2" />
+    }
+  }
+</ng-template>

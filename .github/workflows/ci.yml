@@ -140,3 +140,30 @@ jobs:
           path: var/cp11/*.json
           if-no-files-found: warn
           retention-days: 30
+
+  web:
+    name: Arena UI (P12)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install (lockfile, exact pins)
+        run: npm ci --no-audit --no-fund
+
+      - name: Prettier
+        run: npm run format:check
+
+      - name: Unit tests (Vitest)
+        run: npm run test:ci
+
+      - name: Production build (strict templates)
+        run: npm run build:prod

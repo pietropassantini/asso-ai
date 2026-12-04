@@ -108,6 +108,24 @@ class ResultsUnavailable(ArenaError):
         )
 
 
+class ReplayUnavailable(ArenaError):
+    """P12: no replay for this tournament (not completed, holdout or no logs)."""
+
+    def __init__(self, tournament_id: str, reason: str) -> None:
+        super().__init__(
+            f"tournament {tournament_id!r} has no public replay: {reason}",
+            code="replay_unavailable",
+        )
+
+
+class PlayNotFound(ArenaError):
+    def __init__(self, tournament_id: str, index: int) -> None:
+        super().__init__(
+            f"tournament {tournament_id!r} has no play #{index}",
+            code="play_not_found",
+        )
+
+
 # --- Jobs (404 / 409) ---
 
 
@@ -210,6 +228,7 @@ _STATUS_MAP: dict[type[ArenaError], int] = {
     TournamentNotFound: 404,
     JobNotFound: 404,
     EditionNotFound: 404,
+    PlayNotFound: 404,
     EntrantNotRegistrable: 409,
     TournamentConflict: 409,
     SnapshotConflict: 409,
@@ -220,6 +239,7 @@ _STATUS_MAP: dict[type[ArenaError], int] = {
     EditionBusy: 409,
     AdmissionRefused: 409,
     ResultsUnavailable: 409,
+    ReplayUnavailable: 409,
     ArchiveTooLarge: 413,
     BodyTooLarge: 413,
     QuotaExceeded: 429,
@@ -257,8 +277,10 @@ __all__ = [
     "JobLeaseExpired",
     "JobNotFound",
     "LedgerDivergence",
+    "PlayNotFound",
     "QuotaExceeded",
     "RateLimitExceeded",
+    "ReplayUnavailable",
     "ResultsUnavailable",
     "SnapshotConflict",
     "TournamentConflict",

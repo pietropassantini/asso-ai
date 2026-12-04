@@ -1,0 +1,350 @@
+<div class="page">
+  <p><a routerLink="/tornei">← Tornei</a></p>
+
+  @if (error(); as message) {
+    <p class="alert alert--error" role="alert">{{ message }}</p>
+  }
+
+  @if (tournament(); as t) {
+    <section class="panel head">
+      <div class="row">
+        <h1>{{ t.name }}</h1>
+        <app-status-chip [status]="t.status" />
+        @if (results(); as r) {
+          <span class="chip" [class.chip--ok]="r.certified">
+            {{ r.certified ? 'Certificato' : 'Non certificato' }}
+          </span>
+        }
+      </div>
+      @if (t.description) {
+        <p class="muted">{{ t.description }}</p>
+      }
+      <dl class="facts">
+        <div>
+          <dt>Modalità</dt>
+          <dd>
+            {{ t.mode === 'clone' ? 'Clone (A+A contro B+B)' : 'Mixed (rotazione compagni)' }}
+          </dd>
+        </div>
+        <div>
+          <dt>Classe</dt>
+          <dd>{{ t.execution_class === 'official' ? 'Ufficiale (holdout)' : 'Sviluppo' }}</dd>
+        </div>
+        <div>
+          <dt>Distribuzioni</dt>
+          <dd>{{ t.distributions }}</dd>
+        </div>
+        <div>
+          <dt>AI in gara</dt>
+          <dd>{{ t.roster.length || '—' }}</dd>
+        </div>
+        <div>
+          <dt>Creato</dt>
+          <dd>{{ t.created_at | date: 'short' }}</dd>
+        </div>
+        @if (t.completed_at) {
+          <div>
+            <dt>Concluso</dt>
+            <dd>{{ t.completed_at | date: 'short' }}</dd>
+          </div>
+        }
+      </dl>
+      @if (t.failure_reason) {
+        <p class="alert alert--error">Motivo del fallimento: {{ t.failure_reason }}</p>
+      }
+      @if (notice(); as n) {
+        <p class="alert alert--ok" role="status">{{ n }}</p>
+      }
+      @if (canStart()) {
+        <div class="row">
+          <button type="button" class="btn btn--gold" [disabled]="busy()" (click)="start()">
+            Congela iscritti e avvia
+          </button>
+          <span class="muted small"
+            >L'avvio è idempotente: ripeterlo restituisce lo stesso job.</span
+          >
+        </div>
+      }
+    </section>
+
+    <div class="tabs" role="tablist" aria-label="Sezioni del torneo">
+      <button
+        role="tab"
+        type="button"
+        id="tab-classifica"
+        [attr.aria-selected]="tab() === 'classifica'"
+        aria-controls="panel-main"
+        (click)="select('classifica')"
+      >
+        Classifica
+      </button>
+      <button
+        role="tab"
+        type="button"
+        id="tab-risultati"
+        [attr.aria-selected]="tab() === 'risultati'"
+        aria-controls="panel-main"
+        (click)="select('risultati')"
+      >
+        Risultati
+      </button>
+      <button
+        role="tab"
+        type="button"
+        id="tab-partite"
+        [attr.aria-selected]="tab() === 'partite'"
+        aria-controls="panel-main"
+        (click)="select('partite')"
+      >
+        Partite
+      </button>
+      @if (canEnroll()) {
+        <button
+          role="tab"
+          type="button"
+          id="tab-iscrizione"
+          [attr.aria-selected]="tab() === 'iscrizione'"
+          aria-controls="panel-main"
+          (click)="select('iscrizione')"
+        >
+          Iscrizione
+        </button>
+      }
+    </div>
+
+    <section class="panel" id="panel-main" role="tabpanel" [attr.aria-labelledby]="'tab-' + tab()">
+      @switch (tab()) {
+        @case ('classifica') {
+          @if (!completed()) {
+            <p class="muted">La classifica viene pubblicata alla fine del torneo.</p>
+          } @else if (leaderboard(); as board) {
+            <div class="table-wrap">
+              <table class="data data--stack">
+                <caption class="sr-only">
+                  Classifica ({{
+                    board.mode
+                  }})
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col" class="num">#</th>
+                    <th scope="col">AI</th>
+                    <th scope="col" class="num">Rating Elo</th>
+                    <th scope="col">Intervallo 95%</th>
+                    <th scope="col" class="num">Diff. media per smazzata</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of board.leaderboard; track row.entrant) {
+                    <tr [class.top]="row.rank === 1">
+                      <td data-label="#" class="num">{{ row.rank }}</td>
+                      <td data-label="AI">{{ row.entrant }}</td>
+                      <td data-label="Rating" class="num">{{ row.rating | number: '1.0-1' }}</td>
+                      <td data-label="Intervallo 95%">
+                        [{{ row.rating_ci[0] | number: '1.0-1' }} ;
+                        {{ row.rating_ci[1] | number: '1.0-1' }}]
+                      </td>
+                      <td data-label="Diff./smazzata" class="num">
+                        {{
+                          row.mean_diff_per_hand === null
+                            ? '—'
+                            : (row.mean_diff_per_hand | number: '1.2-2')
+                        }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="muted small">
+              Gli intervalli si sovrappongono? Allora la differenza di posizione non è dimostrata:
+              la classifica mostra sempre la propria incertezza.
+            </p>
+          } @else {
+            <p class="muted" role="status">Caricamento…</p>
+          }
+        }
+        @case ('risultati') {
+          @if (!completed()) {
+            <p class="muted">I risultati vengono pubblicati alla fine del torneo.</p>
+          } @else if (results(); as r) {
+            <h2>Riepilogo per AI</h2>
+            <div class="table-wrap">
+              <table class="data data--stack">
+                <thead>
+                  <tr>
+                    <th scope="col">AI</th>
+                    <th scope="col" class="num">Smazzate</th>
+                    <th scope="col" class="num">Vittorie</th>
+                    <th scope="col" class="num">Pareggi</th>
+                    <th scope="col" class="num">Sconfitte</th>
+                    <th scope="col" class="num">Punti medi</th>
+                    <th scope="col" class="num">Forfait</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (e of entrantRows(); track e.name) {
+                    <tr>
+                      <td data-label="AI">{{ e.name }}</td>
+                      <td data-label="Smazzate" class="num">{{ e.hands }}</td>
+                      <td data-label="Vittorie" class="num">{{ e.wins }}</td>
+                      <td data-label="Pareggi" class="num">{{ e.draws }}</td>
+                      <td data-label="Sconfitte" class="num">{{ e.losses }}</td>
+                      <td data-label="Punti medi" class="num">
+                        {{
+                          e.mean_team_points === null ? '—' : (e.mean_team_points | number: '1.2-2')
+                        }}
+                      </td>
+                      <td data-label="Forfait" class="num">{{ e.forfeits_caused }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            @if (r.results.pairs?.length) {
+              <h2>Confronti a coppie</h2>
+              <div class="table-wrap">
+                <table class="data data--stack">
+                  <thead>
+                    <tr>
+                      <th scope="col">Coppia</th>
+                      <th scope="col" class="num">Diff. media</th>
+                      <th scope="col">IC 95%</th>
+                      <th scope="col" class="num">p (Holm)</th>
+                      <th scope="col">Esito</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (p of r.results.pairs; track p.first + p.second) {
+                      <tr>
+                        <td data-label="Coppia">{{ p.first }} vs {{ p.second }}</td>
+                        <td data-label="Diff. media" class="num">
+                          {{ p.mean_diff_per_hand | number: '1.2-2' }}
+                        </td>
+                        <td data-label="IC 95%">
+                          @if (p.block_summary?.ci; as ci) {
+                            [{{ ci[0] | number: '1.2-2' }} ; {{ ci[1] | number: '1.2-2' }}]
+                          } @else {
+                            —
+                          }
+                        </td>
+                        <td data-label="p (Holm)" class="num">
+                          {{ p.p_holm ?? p.p_value ?? '—' }}
+                        </td>
+                        <td data-label="Esito">{{ p.verdict ?? '—' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+
+            <h2>Verifica del report</h2>
+            <p class="muted small">
+              Digest dei risultati: <span class="mono">{{ r.results_digest }}</span>
+            </p>
+            <dl class="verify">
+              @for (v of verification(); track v.key) {
+                <div>
+                  <dt>{{ v.key }}</dt>
+                  <dd>{{ v.value }}</dd>
+                </div>
+              }
+            </dl>
+          } @else {
+            <p class="muted" role="status">Caricamento…</p>
+          }
+        }
+        @case ('partite') {
+          @if (!completed()) {
+            <p class="muted">
+              Le smazzate si possono rivedere solo a torneo concluso: durante la gara le mani
+              restano nascoste.
+            </p>
+          } @else if (playsNote(); as note) {
+            <p class="alert alert--info">{{ note }}</p>
+          } @else {
+            <ul class="plays">
+              @for (p of plays(); track p.index) {
+                <li class="play">
+                  <div>
+                    <strong>Smazzata {{ p.index + 1 }}</strong>
+                    <span class="muted small">
+                      · distribuzione {{ p.distribution }}, rotazione {{ p.rotation }}</span
+                    >
+                  </div>
+                  <div class="small">
+                    {{ teamLabel(p.seats, 0) }}
+                    <strong
+                      >{{ p.points ? p.points[0] : '—' }} –
+                      {{ p.points ? p.points[1] : '—' }}</strong
+                    >
+                    {{ teamLabel(p.seats, 1) }}
+                    @if (p.forfeit) {
+                      <span class="chip chip--failed">Forfait: {{ p.forfeit.entrant }}</span>
+                    }
+                  </div>
+                  <a class="btn" [routerLink]="['/tornei', t.id, 'replay', p.index]">
+                    Guarda<span class="sr-only"> la smazzata {{ p.index + 1 }}</span>
+                  </a>
+                </li>
+              }
+            </ul>
+            <div class="row pager">
+              <button
+                type="button"
+                class="btn"
+                [disabled]="playsOffset() === 0"
+                (click)="loadPlays(playsOffset() - 20)"
+              >
+                Precedenti
+              </button>
+              <span class="muted small" aria-live="polite"
+                >{{ playsOffset() + 1 }}–{{ lastPlayIndex() }} di {{ playsTotal() }}</span
+              >
+              <button
+                type="button"
+                class="btn"
+                [disabled]="lastPlayIndex() >= playsTotal()"
+                (click)="loadPlays(playsOffset() + 20)"
+              >
+                Successive
+              </button>
+            </div>
+          }
+        }
+        @case ('iscrizione') {
+          <h2>Iscrivi una AI</h2>
+          <p class="muted small">
+            Solo modelli validati (stato «Attivo») della stessa edizione. Gli iscritti vengono
+            congelati, in ordine, all'avvio del torneo.
+          </p>
+          <form class="row" (ngSubmit)="enroll()">
+            <div class="field grow">
+              <label for="enroll-entrant">Modello</label>
+              <select id="enroll-entrant" name="entrant" [(ngModel)]="selectedEntrant" required>
+                <option value="" disabled>Scegli…</option>
+                @for (e of entrants(); track e.id) {
+                  <option [value]="e.id">
+                    {{ e.label }} · {{ e.package_sha256.slice(0, 10) }}
+                  </option>
+                }
+              </select>
+            </div>
+            <button type="submit" class="btn btn--gold" [disabled]="busy() || !selectedEntrant">
+              Iscrivi
+            </button>
+          </form>
+          @if (!entrants().length) {
+            <p class="muted">
+              Nessun modello attivo. <a routerLink="/le-mie-ai">Carica un archivio .asso</a>.
+            </p>
+          }
+        }
+      }
+    </section>
+  } @else if (!error()) {
+    <p class="muted" role="status">Caricamento…</p>
+  }
+</div>

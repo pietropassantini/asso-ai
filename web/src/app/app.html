@@ -1,0 +1,73 @@
+<a class="skip" href="#main">Vai al contenuto</a>
+<header class="topbar">
+  <a class="brand" routerLink="/arena" aria-label="ASSO Arena, home">
+    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M16 2 L29 28 H22 L16 15 L10 28 H3 Z" />
+      <path class="brand-cut" d="M12 22 H20" />
+      <circle cx="16" cy="25" r="2.2" />
+    </svg>
+    <span class="brand-text">ASSO <span>ARENA</span></span>
+  </a>
+
+  @if (auth.me(); as me) {
+    <button
+      type="button"
+      class="menu-toggle btn btn--ghost btn--icon"
+      [attr.aria-expanded]="menuOpen()"
+      aria-controls="main-nav"
+      (click)="menuOpen.set(!menuOpen())"
+    >
+      <span class="sr-only">Menu</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+    </button>
+
+    <nav
+      id="main-nav"
+      class="nav"
+      [class.nav--open]="menuOpen()"
+      aria-label="Navigazione principale"
+    >
+      <a routerLink="/arena" routerLinkActive="active" ariaCurrentWhenActive="page">Arena</a>
+      <a routerLink="/tornei" routerLinkActive="active" ariaCurrentWhenActive="page">Tornei</a>
+      @if (auth.isStaff()) {
+        <a routerLink="/le-mie-ai" routerLinkActive="active" ariaCurrentWhenActive="page"
+          >Le mie AI</a
+        >
+        <a routerLink="/docente" routerLinkActive="active" ariaCurrentWhenActive="page"
+          >Dashboard docente</a
+        >
+      }
+    </nav>
+
+    <div class="user">
+      <button
+        type="button"
+        class="user-btn"
+        [attr.aria-expanded]="userOpen()"
+        aria-haspopup="menu"
+        (click)="userOpen.set(!userOpen())"
+      >
+        <span class="avatar" aria-hidden="true">{{ initial(me.label) }}</span>
+        <span class="user-name">{{ me.label }}</span>
+        <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      @if (userOpen()) {
+        <div class="user-menu" role="menu">
+          <p class="user-role">{{ roleLabel[me.role] }}</p>
+          @if (me.edition_id) {
+            <p class="muted small">
+              Edizione <span class="mono">{{ me.edition_id }}</span>
+            </p>
+          }
+          <button type="button" class="btn btn--ghost" role="menuitem" (click)="logout()">
+            Esci
+          </button>
+        </div>
+      }
+    </div>
+  }
+</header>
+
+<main id="main" tabindex="-1">
+  <router-outlet />
+</main>

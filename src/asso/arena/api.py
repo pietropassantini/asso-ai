@@ -30,6 +30,7 @@ from .errors import (
     AuthenticationRequired,
     EditionNotFound,
     EntrantNotFound,
+    ReplayUnavailable,
     ResultsUnavailable,
     TournamentNotFound,
     arena_error_body,
@@ -48,6 +49,7 @@ from .models import (
 )
 from .multipart_stream import read_archive_upload
 from .quota import RateLimiter
+from .replay import build_replay, list_plays
 from .schemas import (
     AuditEventResponse,
     AuditPage,
@@ -58,6 +60,10 @@ from .schemas import (
     JobsPage,
     LeaderboardEntryOut,
     LeaderboardResponse,
+    MeResponse,
+    PlaysPage,
+    PlaySummaryOut,
+    ReplayResponse,
     ResultsResponse,
     RosterEntryOut,
     TournamentCreate,
@@ -468,6 +474,77 @@ async def get_leaderboard(
         mode=report.mode,
         certified=report.certified,
         leaderboard=entries,
+    )
+
+
+# --- Replay (P12): completed development plays only ---------------------------
+
+
+async def _completed_report_payload(
+    service: TournamentService, actor: Actor, tournament_id: str
+) -> dict[str, object]:
+    """The persisted report of a completed, visible tournament (CP12).
+
+    A running or queued tournament never yields frames, so no hand is
+    revealed while play is in progress.
+    """
+    tournament = await service.get_tournament(tournament_id)
+    _visible_tournament_or_404(actor, tournament)
+    if tournament.status != TournamentStatus.COMPLETED:
+        raise ReplayUnavailable(tournament_id, "the tournament is not completed")
+    report = await service.require_report(tournament_id)
+    return dict(report.payload)
+
+
+@router.get(
+    "/tournaments/{tournament_id}/plays",
+    response_model=PlaysPage,
+    summary="Replayable plays of a completed development tournament",
+)
+async def list_tournament_plays(
+    tournament_id: str,
+    actor: AnyActor,
+    session: SessionDep,
+    config: ConfigDep,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> PlaysPage:
+    service = TournamentService(session, config)
+    payload = await _completed_report_payload(service, actor, tournament_id)
+    items, total = list_plays(tournament_id, payload, limit=limit, offset=offset)
+    return PlaysPage(
+        tournament_id=tournament_id,
+        items=[PlaySummaryOut(**item) for item in items],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get(
+    "/tournaments/{tournament_id}/plays/{play_index}",
+    response_model=ReplayResponse,
+    summary="Frame-by-frame replay of one completed play",
+)
+async def get_tournament_replay(
+    tournament_id: str,
+    play_index: int,
+    actor: AnyActor,
+    session: SessionDep,
+    config: ConfigDep,
+) -> ReplayResponse:
+    service = TournamentService(session, config)
+    payload = await _completed_report_payload(service, actor, tournament_id)
+    return ReplayResponse(**build_replay(tournament_id, payload, play_index))
+
+
+# --- Principal (P12) --------------------------------------------------------
+
+
+@router.get("/me", response_model=MeResponse, summary="The authenticated principal")
+async def get_me(actor: AnyActor) -> MeResponse:
+    return MeResponse(
+        id=actor.id, label=actor.label, role=actor.role.value, edition_id=actor.edition_id
     )
 
 

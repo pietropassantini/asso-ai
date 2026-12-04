@@ -1,0 +1,69 @@
+<div class="page">
+  <section class="panel">
+    <div class="row">
+      <h1>Tornei</h1>
+      <span class="spacer"></span>
+    </div>
+    <div class="row filters">
+      <div class="field">
+        <label for="t-status">Stato</label>
+        <select id="t-status" [ngModel]="status()" (ngModelChange)="setStatus($event)">
+          <option value="">Tutti</option>
+          <option value="draft">Bozza</option>
+          <option value="running">In corso</option>
+          <option value="completed">Conclusi</option>
+          <option value="failed">Falliti</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="t-q">Cerca</label>
+        <input id="t-q" type="search" [ngModel]="query()" (ngModelChange)="query.set($event)" />
+      </div>
+    </div>
+
+    @if (error(); as message) {
+      <p class="alert alert--error" role="alert">{{ message }}</p>
+    }
+    @if (loading()) {
+      <p class="muted" role="status">Caricamento…</p>
+    } @else if (!filtered().length) {
+      <p class="muted">Nessun torneo.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="data data--stack">
+          <caption class="sr-only">
+            Elenco tornei
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Nome</th>
+              <th scope="col">Stato</th>
+              <th scope="col">Modalità</th>
+              <th scope="col">Classe</th>
+              <th scope="col" class="num">AI</th>
+              <th scope="col" class="num">Distribuzioni</th>
+              <th scope="col">Creato</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (t of filtered(); track t.id) {
+              <tr>
+                <td data-label="Nome">
+                  <a [routerLink]="['/tornei', t.id]">{{ t.name }}</a>
+                </td>
+                <td data-label="Stato"><app-status-chip [status]="t.status" /></td>
+                <td data-label="Modalità">{{ t.mode === 'clone' ? 'Clone' : 'Mixed' }}</td>
+                <td data-label="Classe">
+                  {{ t.execution_class === 'official' ? 'Ufficiale' : 'Sviluppo' }}
+                </td>
+                <td data-label="AI" class="num">{{ t.roster.length }}</td>
+                <td data-label="Distribuzioni" class="num">{{ t.distributions }}</td>
+                <td data-label="Creato">{{ t.created_at | date: 'short' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>
