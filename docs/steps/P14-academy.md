@@ -2,9 +2,9 @@
 
 | Campo | Valore |
 |---|---|
-| Stato | WAITING_INDEPENDENT_REVIEW |
+| Stato | APPROVED |
 | Branch | `p14-academy` |
-| Dipendenze | P07 DONE, P13 APPROVED e integrato |
+| Dipendenze | P07 DONE, P13 DONE |
 | Specifica | PRD §4 P14, §5 e §6 |
 | ADR applicabili | 0002 licenze, 0005 encoder, 0007 runtime, 0009 Lab, 0012 Bench, 0015 infrastruttura |
 

@@ -1,6 +1,6 @@
 # P14 — Academy: giornate 1–5
 
-**Stato** `WAITING_INDEPENDENT_REVIEW` · **Branch** `p14-academy`
+**Stato** `APPROVED` · **Branch** `p14-academy`
 
 Base `0a5a9990d933b83134a186c4a86f67a3ee55a9f6`. P07 DONE (`40fecec`),
 P13 APPROVED e integrato (`0a5a999`). Entrambi gli ancestor sono verificati
@@ -108,6 +108,16 @@ file. SHA-256 `82d55cb00a857446f0bf032a844529340ff4bd21227e1a368d59e96edd414338`
   25 passati. Il test dello ZIP controlla anche i rimandi e gli asset
   delle sei pagine. Ruff e mypy verdi.
 
+## Esito della revisione e autorizzazione · 2026-12-04
+
+Pietro ha comunicato il PASS di P14 e autorizzato il merge sul commit
+`49a99e4`. La CI #154 ha fallito nei due job Quality, in Arena PostgreSQL
+e in Infrastructure. FastAPI 0.165.0 passa al logger argomenti posizionali
+che OpenTelemetry API 1.46.0 richiede come keyword. Gli extra `dev` e
+`arena` fissano OpenTelemetry API a 1.45.3, la versione dell'ambiente
+locale con cui sono stati verificati i checkpoint. Il pin è incluso nel
+gate CI prima del merge. Il backlog conserva la chiusura di P13 su `main`.
+
 ## Limiti aperti
 
 L'esecuzione documentata usa un host Linux. La misura del training CPU ha
@@ -117,4 +127,4 @@ training e inferenza strict a una postazione Linux CPU per il giorno 5. Rimangon
 nel container P13 e le misure di aula su 4 core e 8 GiB. La prova a due
 entranti copre il flusso dei tornei didattici su distribuzioni pubbliche.
 Tempi d'aula, carico della classe e rendimento strategico richiedono le
-rispettive verifiche. La review indipendente è il gate successivo.
+rispettive verifiche. Il merge segue la CI del commit di integrazione.
