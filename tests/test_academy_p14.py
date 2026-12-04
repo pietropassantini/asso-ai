@@ -67,11 +67,24 @@ def test_learner_release_excludes_teacher_artifacts_and_preserves_a_complete_kit
     distribute.make_zip(path)
     with ZipFile(path) as archive:
         members = archive.namelist()
-        assert len(set(members)) == len(members) == 54
+        assert len(set(members)) == len(members) == 55
         assert archive.testzip() is None
         assert all("/teacher/" not in name and "solution" not in name for name in members)
+        theory = archive.read("academy/teoria.md").decode()
+        assert "(teoria.md)" in archive.read("academy/README.md").decode()
         for day in distribute.DAYS:
+            assert f"(day{day}/dispensa.md)" in theory
+            handout = archive.read(f"academy/day{day}/dispensa.md").decode()
+            assert (
+                sum(
+                    int(line.split()[1])
+                    for line in handout.splitlines()
+                    if line.startswith("## ") and " min · " in line
+                )
+                == 90
+            )
             lesson = archive.read(f"academy/day{day}/lesson.md").decode()
+            assert "(dispensa.md)" in lesson
             assert [
                 int(line.split("|")[1])
                 for line in lesson.splitlines()

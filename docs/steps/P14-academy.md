@@ -12,6 +12,8 @@
 
 - Cinque giornate da 480 minuti con materiali teorici, esempi guidati separati
   dalla missione, starter, checkpoint automatici, quiz, sfide e benchmark.
+- Una mappa del percorso di costruzione dell’agente e cinque dispense da
+  90 minuti con esempi svolti, strumenti per fase e prove di comprensione.
 - Guida docente con soluzioni, chiavi dei quiz e checkpoint di recupero.
 - ZIP discente con lista esplicita di file. Esecuzione dei notebook in shell
   con l'ambiente CPU P13.

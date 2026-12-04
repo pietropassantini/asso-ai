@@ -14,6 +14,10 @@ Il pranzo è escluso dalle otto ore.
 | [4](day04/lesson.md) | Apprendimento | Backprop, differenze finite e curve train/validation |
 | [5](day05/lesson.md) | Imitazione | Modello PyTorch, export e Neural Cup |
 
+Inizia da [Come si costruisce un agente ASSO](teoria.md). Presenta il flusso
+completo, gli strumenti e il motivo per cui entrano nel percorso. Ogni
+giornata ha una dispensa teorica di 90 minuti prima del notebook.
+
 ## Avvio
 
 Nel laboratorio P13, estrai lo ZIP del docente in una directory del workspace
@@ -25,8 +29,8 @@ dalla radice del repository, installa le dipendenze CPU già fissate dal progett
 python -m pip install -e '.[lab]' --extra-index-url https://download.pytorch.org/whl/cpu
 ```
 
-Per ogni giorno apri `lesson.md`, esegui il notebook guidato e poi lavora su
-`starter.py`. Il notebook contiene un esempio su un altro problema. Puoi usare
+Per ogni giorno apri `lesson.md`, leggi la dispensa teorica, esegui il
+notebook guidato e poi lavora su `starter.py`. Il notebook contiene un esempio su un altro problema. Puoi usare
 Jupyter se già disponibile oppure eseguirlo senza installare nulla nel workspace.
 
 ```bash

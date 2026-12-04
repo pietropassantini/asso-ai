@@ -41,8 +41,12 @@ lancia il runner da un clone del repository sull'host Linux.
 
 ## Conduzione e recupero
 
-Apri con la domanda del video. Durante il laboratorio chiedi al discente di
-predire l'output prima di eseguire il codice. Nella missione raccogli un test
+Apri il giorno 1 con [il percorso di costruzione dell'agente](../teoria.md).
+Chiedi ai discenti di indicare quali componenti scriveranno e quali trovano
+nel progetto. Nei primi 90 minuti di ogni giornata segui la dispensa
+indicata in `lesson.md`. Parti dall'obiettivo, svolgi l'esempio a lavagna
+e usa la prova di comprensione finale prima di aprire il notebook.
+Durante il laboratorio chiedi al discente di predire l'output prima di eseguire il codice. Nella missione raccogli un test
 rosso e chiedi quale parte del contratto abbia rilevato. Mantieni libera
 l'ottimizzazione dopo il checkpoint base, con una sola variante per prova.
 Usa la [rubrica](../rubric.md) per assegnare credito alla spiegazione e alla

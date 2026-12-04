@@ -7,7 +7,15 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ACADEMY = Path(__file__).resolve().parents[1]
 DAYS = ("01", "02", "03", "04", "05")
-SHARED = ("README.md", "journal.md", "rubric.md", "notebook.py", "practice.py", "rookie.py")
+SHARED = (
+    "README.md",
+    "teoria.md",
+    "journal.md",
+    "rubric.md",
+    "notebook.py",
+    "practice.py",
+    "rookie.py",
+)
 MATERIALS = (
     "lesson.md",
     "dispensa.md",

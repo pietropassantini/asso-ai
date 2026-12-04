@@ -822,3 +822,8 @@ Evidenza in `reports/P14-academy.md`: 1.000 smazzate del giorno 1, modello
 PyTorch CPU esportato e giocabile, 16 replay su 16 per ciascuna Cup.
 La guida prevede una postazione Linux CPU per training e inferenza strict
 del giorno 5. Stato **WAITING_INDEPENDENT_REVIEW**.
+
+Integrazione teorica P14 (2026-12-04): aggiunti la mappa di costruzione
+dell'agente e il quadro degli strumenti, ampliate le cinque lezioni da
+90 minuti con esempi svolti e prove di comprensione, aggiornato lo ZIP
+discente. P14 resta **WAITING_INDEPENDENT_REVIEW**.

@@ -6,7 +6,7 @@ Base `0a5a9990d933b83134a186c4a86f67a3ee55a9f6`. P07 DONE (`40fecec`),
 P13 APPROVED e integrato (`0a5a999`). Entrambi gli ancestor sono verificati
 su `origin/main`. PRD §4 CP14, §5–6, ADR-0002/0005/0007/0009/0012/0015.
 
-## Consegna
+## Consegna iniziale · `eefc173`
 
 Tree Git di `academy/` verificato: `f53d607c444b2debc55306cd664576a4339a6edd`.
 
@@ -59,6 +59,31 @@ notebook sono stati lanciati dalla directory estratta con
   `mypy --explicit-package-bases src tests academy` verdi.
 - `tests/test_secrets.py` e `gitleaks git --redact --exit-code 1 .` verdi.
   Gitleaks 8.30.1 verificato con il checksum del workflow, 179 commit analizzati.
+
+## Integrazione teorica
+
+Il [percorso di costruzione dell'agente](../academy/teoria.md) introduce
+il contratto tra motore e politica, la progressione da Random a scorer
+appreso e gli strumenti necessari per ogni fase. Le cinque dispense
+seguono i 90 minuti di teoria già previsti per giornata. Includono
+spiegazioni, esempi svolti a lavagna e domande di comprensione prima del
+laboratorio. Il piano docente rimanda alle dispense.
+
+Tree Git di `academy/`: `fdc7e489b6828ac36ac786c0822a700003699805`.
+Lo ZIP discente contiene 55 file. SHA-256
+`60de810f83ec33442c077d9a36b1ea4f7a9422ac127df9bed4548c05c31629dc`.
+
+- `python -m pytest tests/test_academy_p14.py tests/test_secrets.py`: 25
+  passati. Il test dello ZIP verifica indice, cinque rimandi alle dispense,
+  durata teorica di 90 minuti al giorno e assenza di materiale docente.
+- Rimandi controllati nel kit estratto e notebook 01–05 eseguiti dalla
+  directory di estrazione. Verificati i calcoli d'esempio su differenza
+  centrale, aggiornamento del peso e cross-entropy.
+- `ruff check .`, `ruff format --check .`, `mypy` e
+  `mypy --explicit-package-bases src tests academy` verdi.
+
+I 90 minuti indicano il programma di docenza. La durata effettiva in aula
+si misura nel pilot.
 
 ## Limiti aperti
 
