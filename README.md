@@ -1,208 +1,135 @@
 <div align="center">
 
-# 🃏 ASSO AI Championship
+# ASSO AI Championship
 
-**Teach AI engineering through the Italian classic — by building agents that race in Scopone.**
+**Learn AI engineering by building a teammate for Scopone Scientifico.**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Python: ≥ 3.12](https://img.shields.io/badge/python-%E2%89%A53.12-blue.svg)](pyproject.toml)
-[![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-261230.svg)](https://docs.astral.sh/ruff/)
-[![Type check: mypy strict](https://img.shields.io/badge/mypy-strict-blue.svg)](https://mypy-lang.org/)
-<!-- CI badge: uncomment once the public repo URL is fixed
-[![CI](https://img.shields.io/badge/CI-green-brightgreen.svg)](https://github.com/<owner>/<repo>/actions)
--->
+Train an agent on your CPU, export it as a `.asso` model, and replay its
+decisions in a four-player Italian partnership card game.
 
-An 80-hour professional course where programmers with **zero ML background**
-build an original decision model for [Scopone Scientifico](https://en.wikipedia.org/wiki/Scopone),
-train it, export it as a sandboxed `.asso` package, and race it in
-certified tournaments.
+[![CI](https://github.com/pietropassantini/asso-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/pietropassantini/asso-ai/actions/workflows/ci.yml)
+[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB.svg)](pyproject.toml)
+[![MIT license](https://img.shields.io/badge/Code-MIT-0E7764.svg)](LICENSE)
 
-*We promise method, understanding and reproducibility — never that a model
-will outplay a human expert.*
-
-[Quickstart](#-quickstart) · [The journey](#-the-journey-academy) ·
-[Architecture](#-architecture) · [Principles](#-design-principles) ·
-[Roadmap](#-roadmap)
+[Run your first hand](#quickstart) · [Explore the course](#academy) ·
+[See how it works](#architecture) · [Contribute](#contributing)
 
 </div>
 
----
+[![ASSO Arena replay showing four seats, the cards on the table and move-by-move controls](docs/media/arena-replay.webp)](web/README.md)
 
-## Why Scopone?
+*Replay of a completed hand from the local Rookie Cup demo. [Run the Arena demo](web/README.md#run-locally).*
 
-Most AI courses live on toy problems: MNIST, gridworlds, perfect information.
-Scopone Scientifico is different — a 40-card, four-player, partnership game
-with **hidden information**, truces, scoring subtleties and no trivial
-solution. It is:
+Scopone Scientifico is played with 40 cards and two teams of two. Your agent
+sees its own hand and the public moves, then chooses a legal action while
+its partner's and opponents' hands stay hidden. The same engine drives
+training, tournament play and replay, so you can trace a result back to
+the moves that produced it.
 
-- 🧩 **Rich enough to be honest**: imitation, reinforcement learning and
-  self-play all have real something to chew on.
-- 🇮🇹 **Culturally rooted**: a game every Italian knows, from *nonni* to
-  tournament players — a perfect teaching vehicle.
-- 🔬 **Scientifically well-defined**: a frozen, versioned rulebook
-  (`scopone-0.1.0`) and expert-approved fixtures make every experiment
-  auditable.
+## Quickstart
 
-## What you get
-
-| | |
-|---|---|
-| 🎓 **Academy** | 10 days × 8 hours of guided material: from a random agent to DQN, imitation learning and self-play (days 1–5 shipped, see [`academy/`](academy/README.md)) |
-| ⚙️ **Engine** | Pure-Python, deterministic, headless authority on rules, legal moves and replay |
-| 🔌 **Protocol & SDK** | Versioned per-seat observations, canonical encoder, agent interface and conformance tests |
-| 📦 **`.asso` format** | Signed, checksummed model packages (ONNX) that run in an **isolated sandbox worker** — no arbitrary Python in tournaments |
-| 🧪 **Lab** | Datasets, supervised training (NumPy/PyTorch), DQN reinforcement learning, self-play pools and public memory |
-| 🏆 **Bench** | A **frozen statistical protocol** with public dev seeds, private holdout keys, a hash-chained ledger and replayable certified reports |
-| 🏟️ **Arena** | FastAPI + Angular web UI with replays, leaderboards and editions |
-| 🤖 **Agent governance** | The whole repo is built by AI agents under independent review and human sign-off — a live case study of the workflow we teach |
-
-## ✨ Quickstart
-
-Requires **Python ≥ 3.12**.
+Install with **Python 3.12+** and play a seeded hand between the built-in
+Greedy and Classic agents. The command prints the score and a replay digest.
 
 ```bash
-git clone <this repo> && cd asso
+git clone https://github.com/pietropassantini/asso-ai.git
+cd asso-ai
 python -m venv .venv
-.venv/Scripts/python -m pip install -e ".[dev]"
-.venv/Scripts/python -m pytest          # the whole suite
+source .venv/bin/activate
+python -m pip install -e ".[runtime]"
+asso play --seat-agent greedy --opponents classic --seed 23
 ```
 
-Play against the house baselines right away:
+On Windows PowerShell, activate with `.\.venv\Scripts\Activate.ps1` after
+creating the environment. To choose the moves yourself, run
+`asso play --seat 1 --opponents classic --seed 23`.
+
+### Train and export an agent on CPU
+
+Train a small model to imitate the built-in Classic agent. The NumPy
+trainer exports `demo.asso` and writes the training log beside it.
 
 ```bash
-asso play --seat 1 --opponents classic          # one hand, you're the client
-asso match --team-a model.asso --team-b classic --seed 1
+python -m asso.lab generate --out demo.assodset --hands 24 --teacher classic --seed 45000
+python -m asso.lab train --data demo.assodset --backend numpy --out-model demo.asso --epochs 3 --hidden 16
+asso validate demo.asso --json
 ```
 
-Build your first trained model in three commands (CPU-only, optional PyTorch
-via the `lab` extra):
+Package validation uses strict isolation on Linux. For a local diagnostic
+on another platform, use `asso validate demo.asso --diagnostic --json`.
+See [training and export](docs/ADR/0009-lab-datasets-and-training.md) for
+PyTorch, development comparisons and the dataset split.
 
-```bash
-python -m asso.lab generate --out data.assodset --hands 200 --teacher classic
-python -m asso.lab train  --data data.assodset --backend numpy --out-model model.asso
-python -m asso.lab compare --model model.asso --against classic --seeds 32
-```
+## Academy
 
-Race it in the certified bench, inspect and validate packages, serve inference
-over REST — the full CLI tour is in [CLI reference](#-cli-reference).
+The [80-hour curriculum](docs/PRD.md) is designed for programmers new to
+machine learning. This branch includes the first **five days (40 hours)**,
+with offline browser exercises, notebooks, code missions and checkpoints.
+The lessons are in Italian.
 
-## 🎓 The Journey (Academy)
-
-Ten days, eight hours each, for programmers who have never touched ML:
-
-| Day | Theme | You ship |
+| Day | Learn | Build or verify |
 |---|---|---|
-| [1](academy/day01/lesson.md) | Random agent | 1,000 verified legal hands + replay |
-| [2](academy/day02/lesson.md) | Heuristics | Deterministic scorer, paired comparison, Rookie Cup |
-| [3](academy/day03/lesson.md) | Neural network | Vectorized forward pass, numeric verification |
-| [4](academy/day04/lesson.md) | Learning | Backprop, finite differences, train/validation curves |
-| [5](academy/day05/lesson.md) | Imitation | PyTorch model, `.asso` export, Neural Cup |
-| 6–10 | RL, self-play, tournaments, certification | *in progress (P15)* |
+| [1 · Legal moves](academy/day01/lesson.md) | Observations, actions and seeded policies | A random agent with replayable hands |
+| [2 · Heuristics](academy/day02/lesson.md) | Features, weights and fair comparisons | A scorer for the Rookie Cup |
+| [3 · Neural networks](academy/day03/lesson.md) | Batches, activations and forward passes | A vectorized scorer checked against hand calculations |
+| [4 · Learning](academy/day04/lesson.md) | Gradients, backpropagation and validation | A gradient check and a training curve |
+| [5 · Imitation](academy/day05/lesson.md) | A teacher policy, dataset splits and export | A playable PyTorch model for the Neural Cup |
 
-Start with [Come si costruisce un agente ASSO](academy/teoria.md); instructors
-find everything in the [teacher guide](academy/teacher/README.md).
-Course material is in Italian, code and docs in English.
+For the Academy preview, switch to `p14-academy` after cloning and open
+`academy/teoria/index.html` in your browser. The exercises run offline.
+Start with the [learner guide](academy/README.md)
+or use the [instructor guide](academy/teacher/README.md) to prepare a kit
+and run the classroom cups.
 
-## 🏗️ Architecture
+## Architecture
 
-```
-src/asso/
-  engine/     deterministic game authority (rules, legal moves, replay)
-  protocol/   per-seat observations, canonical encoder (asso-canonical@0.1.0)
-  sdk/        agent interface, export, conformance tests
-  runtime/    sandboxed scoring worker — NumPy didactic + ONNX Runtime CPU
-  lab/        datasets, supervised training, RL, self-play
-  bench/      frozen statistical protocol + certified reporting
-  arena/      FastAPI backend for the web Arena
-web/          Arena UI (Angular)
-academy/      10-day course material
-tests/        pytest suite (positive, negative, regression)
-docs/         PRD, ADRs, per-step specs and reviews
-experiments/  research artefacts (not shipped)
-infra/        Docker, CI, lab rollout
-reports/      per-step evidence reports (committed)
-```
+| Layer | What it does |
+|---|---|
+| [Engine, protocol and SDK](src/asso/) | Applies the versioned rules, generates legal moves, exposes a view for each seat and records replays. |
+| [Model runtime](src/asso/runtime/) | Loads checksummed ONNX models in `.asso` archives and scores candidate moves. Official tournament models use a strictly isolated Linux worker. |
+| [Training lab](src/asso/lab/) | Generates teacher datasets and supports imitation learning, DQN and self-play with public memory. |
+| [Bench](src/asso/bench/) | Compares agents on paired deals and supports replay-verifiable holdout reports under a frozen protocol. |
+| [Arena](web/README.md) | Runs a FastAPI and Angular tournament interface with leaderboards, model enrollment and move-by-move replay. |
 
-Every model runs in a **strictly isolated worker** (no network, minimal
-filesystem, CPU/RAM/time budgets — Linux-certified per ADR-0007). Sessions,
-benchmarks and tournaments all consume the same frozen contracts.
+The benchmark reuses the same deal across seat rotations and team swaps
+so both agents play under comparable conditions. Official certification
+uses reserved holdout seeds and a report verified against the ledger and
+replayed under the
+[frozen protocol](docs/ADR/0012-official-bench-protocol.md). The repo
+includes [experiment reports](reports/) with commands, results and limits.
 
-## 🧭 Design principles
+### Technical guides
 
-1. **Honesty over hype.** Benchmarks report descriptive numbers, never
-   strength claims. Official claims require the frozen P10 protocol with
-   private holdout seeds and a replay-verifiable ledger.
-2. **Everything is reproducible.** Seeded RNGs, pinned dependencies,
-   content digests on datasets and models, deterministic replay everywhere.
-3. **Sandbox by default.** Tournament models are data, not code: checksummed
-   ONNX packages scored inside an isolated worker. No pickles, no arbitrary
-   Python, no path traversal, no zip bombs.
-4. **Contracts before code.** Rules, protocol, encoder, bench and file formats
-   are versioned, digested and frozen in ADRs before implementation.
-5. **Evidence or it didn't happen.** Every step ships tests and a report with
-   commands, outcomes, hashes and limits in [`reports/`](reports/).
+- [CLI and local REST API](docs/ADR/0008-cli-and-rest-server.md) · inspect, validate, play, match, measure inference latency and serve.
+- [Reinforcement learning](docs/ADR/0010-lab-reinforcement-learning.md) and [self-play](docs/ADR/0011-selfplay-pools-memory.md) · DQN with team rewards, opponent pools and public memory.
+- [CPU and Docker setup](docs/install-cpu.md) · infrastructure for a local lab and Arena.
 
-## 🤖 Built by agents, verified by agents, approved by humans
+## Roadmap
 
-This repository doubles as a **living demonstration** of the AI-assisted
-workflow the course teaches: one agent implements a step, an independent agent
-reviews it, humans sign off on scope, contracts and thresholds. Statuses move
-through `TODO → IN_PROGRESS → WAITING_INDEPENDENT_REVIEW → APPROVED → DONE`
-with no self-approval and no merge on FAIL. Read the
-[governance contract](AGENTS.md) and the [ADR log](docs/ADR/) — every
-interesting decision is recorded there.
+The engine, model runtime, training lab, benchmark, Arena and infrastructure
+are on `main`. The first five Academy days are under independent review
+(P14). The remaining five days, integrated validation, a teaching pilot
+and the Course Ready release are tracked in the [backlog](BACKLOG.md).
 
-## 📖 CLI reference
+## Contributing
+
+Try a hand, work through a lesson or [open an issue](https://github.com/pietropassantini/asso-ai/issues)
+with the command and seed you used. For development, install the pinned
+dependencies and run the checks.
 
 ```bash
-asso inspect model.asso                 # declared facts only, no inference
-asso validate model.asso --json         # parity + isolated smoke hand
-asso play --seat 1 --opponents classic  # one hand, stdin for the client seat
-asso match --team-a model.asso --team-b classic --seed 1
-asso bench model.asso --observations 64 # latency only, no strength claim
-asso serve --token "$ASSO_API_TOKEN" --port 8765   # REST API (local/didactic)
+python -m pip install -e ".[dev,lab,arena]" --extra-index-url https://download.pytorch.org/whl/cpu
+python -m pytest
+ruff check .
+ruff format --check .
+mypy
 ```
 
-Deep dives live in the contracts and evidence reports:
-[CLI & REST](docs/ADR/0008-cli-and-rest-server.md) ·
-[Lab & training](docs/ADR/0009-lab-datasets-and-training.md) ·
-[RL](docs/ADR/0010-lab-reinforcement-learning.md) ·
-[Self-play](docs/ADR/0011-selfplay-pools-memory.md) ·
-[Official bench](docs/ADR/0012-official-bench-protocol.md)
+The [contributor workflow](AGENTS.md) describes how AI-assisted changes are
+implemented, independently reviewed and approved by humans.
 
-## 🗺️ Roadmap
+**[Star ASSO on GitHub](https://github.com/pietropassantini/asso-ai)** to follow the course as new lessons land.
 
-P00–P13 complete: engine, protocol, SDK, baselines, runtime, CLI, lab, bench,
-Arena and infrastructure — all independently reviewed. Up next: Academy days
-6–10 (P15), integrated validation (P16), didactic pilot (P17) and the
-**Course Ready** release (P18). Track everything in
-[`BACKLOG.md`](BACKLOG.md) and the [PRD](docs/PRD.md).
+## License
 
-## 🧑‍💻 Contributing & development
-
-- Dev dependencies are **pinned exactly** in `pyproject.toml`; no unpinned
-  packages, ever.
-- Lint (`ruff`), strict typing (`mypy`) and tests (`pytest`) must be green:
-
-  ```bash
-  .venv/Scripts/python -m ruff check .
-  .venv/Scripts/python -m ruff format --check .
-  .venv/Scripts/python -m mypy
-  ```
-
-- Every change follows the governance contract in [`AGENTS.md`](AGENTS.md):
-  positive + negative + regression tests, evidence report, independent review.
-- Lab (Docker) setup: [`docs/install-cpu.md`](docs/install-cpu.md).
-
-## 📄 License
-
-Code under **MIT** (see [`LICENSE`](LICENSE)); Academy course materials under
-**CC BY 4.0** (rationale: [ADR-0002](docs/ADR/0002-license-selection.md)).
-
----
-
-<div align="center">
-
-*Scopone: where hidden information meets honest engineering.*
-
-</div>
+Code is [MIT](LICENSE). Academy material is [CC BY 4.0](docs/ADR/0002-license-selection.md).
