@@ -167,3 +167,89 @@ jobs:
 
       - name: Production build (strict templates)
         run: npm run build:prod
+
+  infra:
+    name: Infrastructure (P13)
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE: docker compose -f infra/compose.yml --env-file infra/.env
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Throwaway environment (secrets exist only for this job)
+        run: |
+          set -euo pipefail
+          {
+            echo "POSTGRES_PASSWORD=$(python -c 'import secrets; print(secrets.token_hex(16))')"
+            echo "ARENA_ADMIN_BOOTSTRAP_TOKEN=$(python -c 'import secrets; print(secrets.token_hex(16))')"
+          } > infra/.env
+          mkdir -p infra/backups infra/workspaces
+          chmod 777 infra/backups
+
+      - name: Compose file is valid
+        run: $COMPOSE config -q
+
+      - name: Workspace override for 12 learners validates
+        run: |
+          set -euo pipefail
+          for i in $(seq -w 1 12); do echo "learner-$i"; done > roster.txt
+          python -m infra.tools.workspaces generate --roster roster.txt --out infra/compose.workspaces.yml
+          docker compose -f infra/compose.yml -f infra/compose.workspaces.yml --env-file infra/.env --profile labs config -q
+
+      - name: Build the images (arena, web, lab)
+        run: |
+          $COMPOSE build
+          docker build -f infra/docker/lab.Dockerfile -t asso-lab:local .
+
+      - name: Start the stack and wait for health
+        run: |
+          set -euo pipefail
+          $COMPOSE up -d
+          # `up --wait` mishandles the one-shot migrate service; poll the front instead.
+          for _ in $(seq 1 60); do
+            if python -m infra.tools.healthcheck --api http://127.0.0.1:8080 >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 4
+          done
+          echo "stack did not become healthy" >&2
+          exit 1
+
+      - name: Monitoring probe (API and web front)
+        run: |
+          python -m infra.tools.healthcheck --api http://127.0.0.1:8080 --web http://127.0.0.1:8080
+
+      - name: Lab image imports its stack offline
+        run: >
+          docker run --rm --network none asso-lab:local
+          python -c "import numpy, torch, onnxruntime, asso.lab; print(torch.__version__)"
+
+      - name: Backup, then verify and drill the bundle
+        run: |
+          set -euo pipefail
+          $COMPOSE --profile ops run --rm backup
+          $COMPOSE --profile ops run --rm backup sh -c \
+            'python -m infra.tools.backup verify /var/backups/asso/asso-backup-* && python -m infra.tools.backup drill /var/backups/asso/asso-backup-*'
+
+      - name: PostgreSQL restore into a scratch database
+        run: |
+          set -euo pipefail
+          $COMPOSE exec -T db createdb -U asso asso_restore
+          $COMPOSE --profile ops run --rm \
+            -e BACKUP_DATABASE_URL="postgresql://asso:$(grep ^POSTGRES_PASSWORD infra/.env | cut -d= -f2)@db:5432/asso_restore" \
+            backup sh -c 'python -m infra.tools.backup restore /var/backups/asso/asso-backup-* --storage-dir /tmp/restored'
+          tables=$($COMPOSE exec -T db psql -U asso -d asso_restore -tAc "select count(*) from information_schema.tables where table_schema='public'")
+          echo "restored tables: $tables"
+          test "$tables" -ge 10
+
+      - name: Container logs on failure
+        if: failure()
+        run: $COMPOSE logs --no-color --tail 200
+
+      - name: Tear down
+        if: always()
+        run: $COMPOSE down -v

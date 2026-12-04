@@ -19,7 +19,7 @@ Each step ships `reports/<step>.md`; only APPROVED steps are merged.
 | P10 | Bench ufficiale | CP10 | 04, 05, 09 | DONE |
 | P11 | Arena backend | CP11 | 10 | DONE |
 | P12 | Arena UI | CP12 | 11 | DONE |
-| P13 | Infrastruttura e laboratori | CP13 | 07, 11 | TODO |
+| P13 | Infrastruttura e laboratori | CP13 | 07, 11 | WAITING_INDEPENDENT_REVIEW |
 | P14 | Academy: giornate 1–5 | CP14 | 07, 13 | TODO |
 | P15 | Academy: giornate 6–10 | CP15 | 09, 10, 13, 14 | TODO |
 | P16 | Validazione integrata | CP16 | 12, 15 | TODO |
@@ -767,3 +767,19 @@ Publication 2026-12-04: `main` pushed to `b3d36b9` (merge of
 (`47295612631`) **green**: Secret scan, Quality 3.12/3.14, Arena UI (P12),
 Arena PostgreSQL integration, dependency inventory. P12 **APPROVED/DONE**;
 ADR-0014 **Accepted**.
+
+Note P13 (2026-12-04): infrastructure implemented on branch `p13-infra` (from
+`main` @ `29e3994`): three Docker images (`asso-arena`, `asso-web`, `asso-lab`),
+`infra/compose.yml` (PostgreSQL 16, migrate, api, runner, nginx front; `ops`
+backup and `labs` workspaces profiles), hardened containers with finite
+memory/CPU/pids, internal backend network, per-learner persistent workspaces
+generated from a roster, a resource budget model, backup/verify/restore/drill
+tools, a monitoring probe with Prometheus textfile output, a 12-learner
+concurrency scenario (SQLite and PostgreSQL), the Italian installation guide
+`docs/install-cpu.md` and a CI job `infra` that builds and runs the stack.
+Evidence in `reports/P13-infra.md`. **Not verified here:** Docker was not
+installed on the implementer machine, so images and compose were checked by
+static tests only; CP13 clean install on 4 cores / 8 GiB and the deployed load
+run are the reviewer's/human's measurements (guide §6). ADR-0015 **Proposed**:
+needs independent review PASS and human sign-off. Status
+**WAITING_INDEPENDENT_REVIEW**; no self-approval, no merge.
