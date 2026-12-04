@@ -16,6 +16,7 @@ SHARED = (
     "practice.py",
     "rookie.py",
 )
+THEORY_HTML = ("index.html", "stile.css", "lezioni.js", *(f"giorno-{n}.html" for n in range(1, 6)))
 MATERIALS = (
     "lesson.md",
     "dispensa.md",
@@ -31,6 +32,7 @@ MATERIALS = (
 
 def make_zip(output: Path) -> None:
     paths = [ACADEMY / filename for filename in SHARED]
+    paths.extend(ACADEMY / "teoria" / filename for filename in THEORY_HTML)
     for day in DAYS:
         paths.extend(ACADEMY / f"day{day}" / filename for filename in MATERIALS)
     paths.extend((ACADEMY / "day02/weights.json", ACADEMY / "day05/audit.py"))

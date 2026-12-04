@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="ASSO AI Championship contributors">
+  <title>Dall’osservazione alla mossa · ASSO Academy</title>
+  <link rel="stylesheet" href="stile.css">
+  <script defer src="lezioni.js"></script>
+</head>
+<body data-day="1">
+  <a class="skip" href="#contenuto">Vai al contenuto</a>
+  <header class="header">
+    <div class="wrap">
+      <a class="brand" href="index.html">ASSO Academy</a>
+      <nav class="days" aria-label="Lezioni">
+        <a href="giorno-1.html" aria-current="page">Giorno 1</a>
+      <a href="giorno-2.html">Giorno 2</a>
+      <a href="giorno-3.html">Giorno 3</a>
+      <a href="giorno-4.html">Giorno 4</a>
+      <a href="giorno-5.html">Giorno 5</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="contenuto">
+    <section class="hero">
+      <p class="kicker">Giorno 1 · Teoria</p>
+      <h1>Dall’osservazione alla mossa</h1>
+      <p>Segui un turno di Scopone dal motore all’agente. Cambia il numero di candidati e controlla che la politica restituisca sempre un id ammesso.</p>
+    </section>
+    <noscript><p class="result">Per aggiornare calcoli e verifiche, abilita JavaScript nel browser.</p></noscript>
+    <div class="layout">
+      <div class="stack">
+        <section class="panel">
+          <h2>Chi vede cosa?</h2>
+          <p>Il motore mantiene lo stato della partita, comprese le carte coperte.
+            Il protocollo costruisce una vista per il posto di turno, con la sua mano,
+            il tavolo, i dati pubblici e le mosse legali.</p>
+          <p>La politica riceve quella vista e sceglie un id. Il motore applica la mossa.</p>
+        </section>
+        <section class="panel">
+          <h2>Una carta, più azioni</h2>
+          <p>Due prese diverse con la stessa carta hanno id distinti. Se A e B usano
+            la stessa carta e C ne usa un’altra, ogni id vale 1/3 con una scelta
+            uniforme. La carta comune ad A e B appare quindi con probabilità 2/3.</p>
+          <details><summary>Seed e replay</summary>
+            <p>Il seed della distribuzione governa le carte. Quello della politica
+              governa la scelta. Il replay riapplica la sequenza registrata
+              allo stesso stato iniziale per confrontare lo stato finale.</p>
+          </details>
+        </section>
+      </div>
+      <div class="stack">
+        <section class="panel interactive" id="decisione">
+          <h2>Decidi con il solo input ammesso</h2>
+          <p>Gli id A, B e C sono simbolici. In questo esempio A e B giocano la
+            stessa carta con due prese distinte.</p>
+          <div class="controls">
+            <label>Vista <select id="vista">
+              <option value="posto">Osservazione per posto</option>
+              <option value="motore">Stato del motore</option>
+            </select></label>
+            <label>Scenario <select id="scenario">
+              <option value="3">Tre mosse</option>
+              <option value="1">Una mossa</option>
+              <option value="0">Nessuna mossa</option>
+            </select></label>
+          </div>
+          <p class="result" id="campi" role="status">Mano propria · tavolo · punteggi pubblici · mosse legali.</p>
+          <div class="tiles" id="candidati" role="group" aria-label="Candidati"><span class="tile">A</span>
+            <span class="tile">B</span><span class="tile">C</span></div>
+          <form id="scegli" class="controls">
+            <label>Seed della politica <input type="number" id="seed" value="23" min="0" max="99999" required></label>
+            <button type="submit">Estrai una mossa</button>
+          </form>
+          <p class="result" id="decisione-risultato" role="status"></p>
+        </section>
+      </div>
+    </div>
+    <section class="panel quiz" aria-labelledby="check">
+      <h2 id="check">Verifica la comprensione</h2>
+      <form data-quiz data-correct="1">
+        <fieldset>
+          <legend>Quale valore deve restituire la politica al motore?</legend>
+          <label class="option"><input type="radio" name="scelta" value="0" required> L’intero stato della partita</label>
+          <label class="option"><input type="radio" name="scelta" value="1"> L’id di una mossa legale</label>
+          <label class="option"><input type="radio" name="scelta" value="2"> Il nome della carta in ogni caso</label>
+        </fieldset>
+        <button type="submit">Controlla</button>
+        <p data-feedback class="result" role="status"></p>
+        <p data-explanation hidden>L’id identifica la mossa completa, inclusa l’eventuale presa.</p>
+      </form>
+    </section>
+
+    <nav class="page-links" aria-label="Percorso">
+      <a href="index.html">← Indice</a>
+      <a href="../day01/dispensa.md">Dispensa completa</a>
+      <a href="giorno-2.html">Giorno 2 →</a>
+    </nav>
+  </main>
+  <footer class="footer"><div class="wrap">
+    <span>© ASSO AI Championship contributors · Testi CC BY 4.0 · Codice MIT</span>
+  </div></footer>
+</body>
+</html>

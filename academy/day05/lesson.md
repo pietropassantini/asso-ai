@@ -15,6 +15,7 @@
 
 **Accettazione.** Split disgiunto per distribuzione, metriche finite, export conforme e 40 mosse legali in strict isolation. Nessun requisito di vittoria.
 
+Durante la teoria apri la [lezione interattiva](../teoria/giorno-5.html).
 Avvia l'esempio in shell con `python -m academy.notebook 05`.
 Per il ripasso usa lo [script video](video.md). Registra le prove nel
 [journal](../journal.md) e valuta la consegna con la [rubrica](../rubric.md).

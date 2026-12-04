@@ -15,6 +15,7 @@
 
 **Accettazione.** Gradienti con le forme dei parametri, accordo numerico sul caso fisso, loss train in calo e validation finita su righe separate.
 
+Durante la teoria apri la [lezione interattiva](../teoria/giorno-4.html).
 Avvia l'esempio in shell con `python -m academy.notebook 04`.
 Per il ripasso usa lo [script video](video.md). Registra le prove nel
 [journal](../journal.md) e valuta la consegna con la [rubrica](../rubric.md).

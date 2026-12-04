@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="ASSO AI Championship contributors">
+  <title>Costruire un agente di Scopone · ASSO Academy</title>
+  <link rel="stylesheet" href="stile.css">
+  <script defer src="lezioni.js"></script>
+</head>
+<body>
+  <a class="skip" href="#contenuto">Vai al contenuto</a>
+  <header class="header">
+    <div class="wrap">
+      <a class="brand" href="index.html">ASSO Academy</a>
+      <nav class="days" aria-label="Lezioni">
+        <a href="giorno-1.html">Giorno 1</a>
+      <a href="giorno-2.html">Giorno 2</a>
+      <a href="giorno-3.html">Giorno 3</a>
+      <a href="giorno-4.html">Giorno 4</a>
+      <a href="giorno-5.html">Giorno 5</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="contenuto">
+    <section class="hero">
+      <p class="kicker">Teoria interattiva · Giorni 1–5</p>
+      <h1>Costruire un agente di Scopone</h1>
+      <p>Dal primo id di mossa a un modello addestrato e giocabile. Esplora una
+        decisione alla volta e verifica che cosa cambia quando tocchi dati e parametri.</p>
+    </section>
+    <section aria-labelledby="flusso">
+      <h2 id="flusso">Il ciclo di una decisione</h2>
+      <ol class="flow">
+        <li>Il motore genera le mosse</li>
+        <li>Il protocollo prepara la vista</li>
+        <li>L’agente sceglie un id</li>
+        <li>Il motore applica la mossa</li>
+      </ol>
+    </section>
+    <section aria-labelledby="percorso">
+      <h2 id="percorso">Lezioni</h2>
+      <div class="index-grid">
+        <a class="card" href="giorno-1.html">
+          <span class="kicker">Giorno 1</span>
+          <h3>Dall’osservazione alla mossa</h3>
+          <p>Segui un turno di Scopone dal motore all’agente. Cambia il numero di candidati e controlla che la politica restituisca sempre un id ammesso.</p>
+        </a>
+        <a class="card" href="giorno-2.html">
+          <span class="kicker">Giorno 2</span>
+          <h3>Dalle feature alla scelta</h3>
+          <p>Assegna un peso a presa e scopa, osserva gli score e verifica come cambia la mossa scelta.</p>
+        </a>
+        <a class="card" href="giorno-3.html">
+          <span class="kicker">Giorno 3</span>
+          <h3>Come calcola uno score la rete</h3>
+          <p>Segui una riga attraverso due strati e la ReLU. Osserva cosa succede se cambia un peso o resta un solo candidato.</p>
+        </a>
+        <a class="card" href="giorno-4.html">
+          <span class="kicker">Giorno 4</span>
+          <h3>Come si impara dall’errore</h3>
+          <p>Parti da un solo parametro. Calcola la loss, verifica il gradiente e prova lo stesso aggiornamento con learning rate diversi.</p>
+        </a>
+        <a class="card" href="giorno-5.html">
+          <span class="kicker">Giorno 5</span>
+          <h3>Imparare dal teacher e giocare</h3>
+          <p>Trasforma i logit in probabilità, vedi come la scelta del teacher cambia la loss e controlla che lo split separi le distribuzioni.</p>
+        </a>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="strumenti">
+      <h2 id="strumenti">Gli strumenti, in ordine</h2>
+      <p>Inizi con Python e l’SDK ASSO per scrivere una politica. Usi l’encoder
+        e NumPy per assegnare score. Infine alleni con PyTorch CPU, esporti in
+        ONNX e provi il pacchetto <code>.asso</code> in partita.</p>
+      <p><a href="../teoria.md">Mappa completa degli strumenti</a></p>
+    </section>
+    <div class="page-links"><a href="giorno-1.html">Inizia dal giorno 1 →</a></div>
+  </main>
+  <footer class="footer"><div class="wrap">
+    <span>© ASSO AI Championship contributors · Testi CC BY 4.0 · Codice MIT</span>
+  </div></footer>
+</body>
+</html>

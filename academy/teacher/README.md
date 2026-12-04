@@ -46,6 +46,8 @@ Chiedi ai discenti di indicare quali componenti scriveranno e quali trovano
 nel progetto. Nei primi 90 minuti di ogni giornata segui la dispensa
 indicata in `lesson.md`. Parti dall'obiettivo, svolgi l'esempio a lavagna
 e usa la prova di comprensione finale prima di aprire il notebook.
+Apri [l’indice HTML](../teoria/index.html) dal kit estratto su un browser
+locale e fai prevedere il risultato prima di muovere i controlli.
 Durante il laboratorio chiedi al discente di predire l'output prima di eseguire il codice. Nella missione raccogli un test
 rosso e chiedi quale parte del contratto abbia rilevato. Mantieni libera
 l'ottimizzazione dopo il checkpoint base, con una sola variante per prova.

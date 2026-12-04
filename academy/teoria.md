@@ -6,6 +6,9 @@ addestrare. Parti da un agente casuale funzionante, poi introduci una
 strategia a pesi. Quando puoi misurare gli effetti delle tue scelte,
 sostituisci i pesi manuali con un modello addestrato dai dati.
 
+Apri le [lezioni interattive](teoria/index.html) nel browser dopo aver
+estratto il kit. Puoi provare i calcoli e controllare la comprensione offline.
+
 ## Il turno, dal tavolo alla decisione
 
 1. **Il motore mantiene lo stato della partita.** Conosce le carte, applica

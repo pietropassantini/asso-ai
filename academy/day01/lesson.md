@@ -15,6 +15,7 @@
 
 **Accettazione.** 1.000 smazzate concluse, 40 mosse ciascuna, stato finale valido e replay verificabile. Lo stesso seed produce lo stesso digest.
 
+Durante la teoria apri la [lezione interattiva](../teoria/giorno-1.html).
 Avvia l'esempio in shell con `python -m academy.notebook 01`.
 Per il ripasso usa lo [script video](video.md). Registra le prove nel
 [journal](../journal.md) e valuta la consegna con la [rubrica](../rubric.md).

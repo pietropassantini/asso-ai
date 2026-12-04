@@ -16,7 +16,9 @@ Il pranzo è escluso dalle otto ore.
 
 Inizia da [Come si costruisce un agente ASSO](teoria.md). Presenta il flusso
 completo, gli strumenti e il motivo per cui entrano nel percorso. Ogni
-giornata ha una dispensa teorica di 90 minuti prima del notebook.
+giornata ha una dispensa teorica di 90 minuti prima del notebook. Per
+provare i concetti nel browser, apri le [lezioni HTML](teoria/index.html)
+dalla cartella estratta. CSS e JavaScript sono inclusi nel kit.
 
 ## Avvio
 

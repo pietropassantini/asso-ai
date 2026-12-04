@@ -15,6 +15,7 @@
 
 **Accettazione.** Tie-break sulla prima azione canonica, stesso id a parità di vista, due orientamenti per distribuzione. Almeno una strategia consegnabile alla Cup.
 
+Durante la teoria apri la [lezione interattiva](../teoria/giorno-2.html).
 Avvia l'esempio in shell con `python -m academy.notebook 02`.
 Per il ripasso usa lo [script video](video.md). Registra le prove nel
 [journal](../journal.md) e valuta la consegna con la [rubrica](../rubric.md).

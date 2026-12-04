@@ -15,6 +15,7 @@
 
 **Accettazione.** Un valore finito per candidato nella forma [N]. Errore esplicito su batch vuoto, forme incompatibili o valori non finiti.
 
+Durante la teoria apri la [lezione interattiva](../teoria/giorno-3.html).
 Avvia l'esempio in shell con `python -m academy.notebook 03`.
 Per il ripasso usa lo [script video](video.md). Registra le prove nel
 [journal](../journal.md) e valuta la consegna con la [rubrica](../rubric.md).

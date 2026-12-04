@@ -85,6 +85,29 @@ Lo ZIP discente contiene 55 file. SHA-256
 I 90 minuti indicano il programma di docenza. La durata effettiva in aula
 si misura nel pilot.
 
+## Lezioni HTML interattive
+
+Il kit apre da `academy/teoria/index.html`. Le cinque lezioni usano CSS
+e JavaScript locali. Simulano osservazione e politica, scoring e
+pareggio canonico, forward a batch variabile, gradient descent,
+softmax e split per distribuzione. Ogni giornata comprende una
+verifica di comprensione con feedback.
+
+Tree Git di `academy/`: `baade8512a1790a74a7ebcb8d4d45c7381db76b3`.
+Lo ZIP generato con `python -m academy.teacher.distribute` contiene 63
+file. SHA-256 `82d55cb00a857446f0bf032a844529340ff4bd21227e1a368d59e96edd414338`.
+
+- Chromium 158 su `file://`, dalla cartella estratta e in modalità
+  offline. Verificate le sei pagine a 1280 e 360 px, le risposte corrette
+  ed errate dei cinque quiz, la scelta ripetibile, il caso senza mosse,
+  il pareggio dopo riordino, il singolo candidato, due learning rate,
+  la loss con target variabile e lo split valido o rifiutato. Nessuna
+  richiesta di rete o errore JavaScript.
+- `node --check academy/teoria/lezioni.js` verde.
+  `python -m pytest tests/test_academy_p14.py tests/test_secrets.py`:
+  25 passati. Il test dello ZIP controlla anche i rimandi e gli asset
+  delle sei pagine. Ruff e mypy verdi.
+
 ## Limiti aperti
 
 L'esecuzione documentata usa un host Linux. La misura del training CPU ha

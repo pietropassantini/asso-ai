@@ -827,3 +827,8 @@ Integrazione teorica P14 (2026-12-04): aggiunti la mappa di costruzione
 dell'agente e il quadro degli strumenti, ampliate le cinque lezioni da
 90 minuti con esempi svolti e prove di comprensione, aggiornato lo ZIP
 discente. P14 resta **WAITING_INDEPENDENT_REVIEW**.
+
+Integrazione HTML P14 (2026-12-04): aggiunti indice offline e cinque
+lezioni interattive con simulatori e riscontro immediato. Il kit discente
+include gli HTML e i relativi asset. Prove browser in
+`reports/P14-academy.md`. P14 resta **WAITING_INDEPENDENT_REVIEW**.

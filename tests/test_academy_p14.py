@@ -2,8 +2,10 @@
 """P14 release, learner checkpoints and classroom cup regressions."""
 
 import json
+import posixpath
 import sys
 import unittest
+from html.parser import HTMLParser
 from pathlib import Path
 from types import ModuleType
 from typing import Literal
@@ -31,6 +33,16 @@ from asso.runtime.errors import ArchiveError
 from asso.runtime.graph import load_model
 from asso.runtime.numpy_backend import NumpyBackend
 from asso.sdk.encoder import FEATURE_DIM, FEATURE_NAMES
+
+
+class _HtmlReferences(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.references: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.references.extend(value for key, value in attrs if key in {"href", "src"} and value)
+
 
 ACADEMY = Path(__file__).resolve().parents[1] / "academy"
 
@@ -67,10 +79,19 @@ def test_learner_release_excludes_teacher_artifacts_and_preserves_a_complete_kit
     distribute.make_zip(path)
     with ZipFile(path) as archive:
         members = archive.namelist()
-        assert len(set(members)) == len(members) == 55
+        assert len(set(members)) == len(members) == 63
         assert archive.testzip() is None
         assert all("/teacher/" not in name and "solution" not in name for name in members)
         theory = archive.read("academy/teoria.md").decode()
+        assert "(teoria/index.html)" in theory
+        for filename in ("index.html", *(f"giorno-{n}.html" for n in range(1, 6))):
+            parser = _HtmlReferences()
+            parser.feed(archive.read(f"academy/teoria/{filename}").decode())
+            assert {"stile.css", "lezioni.js"} <= set(parser.references)
+            for reference in parser.references:
+                target = reference.partition("#")[0]
+                if target:
+                    assert posixpath.normpath(posixpath.join("academy/teoria", target)) in members
         assert "(teoria.md)" in archive.read("academy/README.md").decode()
         for day in distribute.DAYS:
             assert f"(day{day}/dispensa.md)" in theory
@@ -85,6 +106,7 @@ def test_learner_release_excludes_teacher_artifacts_and_preserves_a_complete_kit
             )
             lesson = archive.read(f"academy/day{day}/lesson.md").decode()
             assert "(dispensa.md)" in lesson
+            assert f"(../teoria/giorno-{int(day)}.html)" in lesson
             assert [
                 int(line.split("|")[1])
                 for line in lesson.splitlines()
